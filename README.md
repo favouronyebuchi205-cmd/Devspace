@@ -5,7 +5,6 @@ DevSpace is the unified SABI AI workspace: the cross-platform assistant, its age
 ## Monorepo layout
 
 - `apps/web` — responsive SABI AI web application, passwordless sign-in, and chat API.
-- `apps/mobile` — native Android/iOS client workspace (in progress). 
 - `apps/local-runtime` — loopback-only local sandbox service.
 - `packages/agent` — tool registry, policy gate, and sandbox tool adapter.
 - `packages/sandbox` — local-only Docker execution driver with restricted commands and resource controls. 
@@ -51,4 +50,4 @@ SABI has separate offline and online brain adapters. The agent package includes 
 - Existing DevSpace app-builder tables are preserved.
 - Never put service-role or secret API keys in browser code.
 
-The local runtime requires Docker on the user's computer and is not available from a hosted server. The browser Sandbox panel connects only to localhost and requires a local runtime token. The native mobile inference adapter requires a native React Native build and a separately downloaded GGUF model; a complete native mobile app shell/model downloader remains to be built.
+The local runtime requires Docker on the user's computer and is not available from a hosted server. The browser Sandbox panel connects only to localhost and requires a local runtime token. The native mobile inference adapter requires a native React Native build and a separately downloaded GGUF model. The mobile app shell and in-app model downloader remain to be built.
