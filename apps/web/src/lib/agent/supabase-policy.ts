@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AgentPolicy, AgentToolRequest } from "@devspace/agent";
+import type { Database } from "@/lib/supabase/database.types";
 
-export function createSupabaseAgentPolicy(client: SupabaseClient): AgentPolicy {
+export function createSupabaseAgentPolicy(client: SupabaseClient<Database>): AgentPolicy {
   return {
     async canRun(request: AgentToolRequest, userId: string, approvalId?: string) {
       if (request.risk === "low") return "allow";
