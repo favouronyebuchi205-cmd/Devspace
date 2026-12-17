@@ -23,6 +23,13 @@ export class HttpLocalSandboxDriver implements LocalSandboxDriver {
     if (!response.ok) throw new Error(payload.error ?? "Local sandbox runtime request failed.");
     return payload;
   }
+  async startPreview(request: SandboxRunRequest & { containerPort?: number }): Promise<import("./index.js").SandboxPreview> {
+    if (!await this.options.confirmRun(request)) throw new Error("Local user declined sandbox preview.");
+    return this.request("/v1/previews", { method: "POST", body: JSON.stringify({ ...request, confirmed: true }) });
+  }
+  async stopPreview(workspaceId: string, _userId: string): Promise<void> {
+    await this.request("/v1/previews/" + encodeURIComponent(workspaceId), { method: "DELETE", body: JSON.stringify({ confirmed: true }) });
+  }
   async listWorkspaces(_userId: string): Promise<SandboxWorkspace[]> {
     return this.request<SandboxWorkspace[]>("/v1/workspaces");
   }
