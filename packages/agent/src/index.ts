@@ -10,7 +10,8 @@ export class AgentRuntime {
   async execute<T>(request: AgentToolRequest, userId: string, approvalId?: string, signal?: AbortSignal): Promise<T> {
     const tool = this.tools.get(request.name);
     if (!tool) throw new Error(`Unknown agent tool: ${request.name}`);
-    const decision = await this.policy.canRun(request, userId, approvalId);
+    const securedRequest = { ...request, risk: tool.risk };
+    const decision = await this.policy.canRun(securedRequest, userId, approvalId);
     if (decision === "deny") throw new Error("This action is not permitted.");
     if (decision === "approval-required") throw new Error("A valid, user-approved action record is required before this action can run.");
     return tool.execute(request.input, { userId, signal }) as Promise<T>;
