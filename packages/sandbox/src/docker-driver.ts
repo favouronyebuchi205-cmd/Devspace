@@ -114,10 +114,12 @@ export class DockerLocalSandboxDriver implements LocalSandboxDriver {
     if (!Array.isArray(request.args) || request.args.length > 40 || request.args.some(a => typeof a !== "string" || a.length > 2000)) throw new Error("Invalid preview arguments.");
     const limits = this.normalizeLimits(request.limits);
     const containerPort = bounded(request.containerPort ?? 3000, 1024, 65535);
-    const network = await this.execHost(["network", "inspect", "devspace-preview-internal"], 5000);
+    const network = await this.execHost(["network", "inspect", "--format", "{{.Internal}}", "devspace-preview-internal"], 5000);
     if (network.exitCode !== 0) {
       const created = await this.execHost(["network", "create", "--internal", "devspace-preview-internal"], 10000);
       if (created.exitCode !== 0 && !created.stderr.includes("already exists")) throw new Error(created.stderr || "Could not create the isolated preview network.");
+    } else if (network.stdout.trim() !== "true") {
+      throw new Error("The existing preview network is not marked internal; refusing to start a preview with possible internet access.");
     }
     const name = this.previewName(request.workspaceId, request.userId);
     await this.stopPreview(request.workspaceId, request.userId).catch(() => undefined);
