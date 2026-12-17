@@ -1,0 +1,149 @@
+import React, { useRef, useState } from "react";
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, StyleSheet, Text, TextInput, View } from "react-native";
+import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system/legacy";
+import { OnDeviceQwenBrain, type MobileChatMessage } from "@devspace/mobile-brain";
+
+type Message = MobileChatMessage & { id: string };
+const brain = new OnDeviceQwenBrain();
+
+export default function App() {
+  const [modelPath, setModelPath] = useState("");
+  const [modelName, setModelName] = useState("No offline model selected");
+  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [error, setError] = useState("");
+  const listRef = useRef<FlatList<Message>>(null);
+
+  async function importModel() {
+    setError("");
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({ type: "*/*", copyToCacheDirectory: true });
+      if (picked.canceled || !picked.assets?.[0]) return;
+      const asset = picked.assets[0];
+      if (!asset.name.toLowerCase().endsWith(".gguf")) throw new Error("Choose a GGUF model file.");
+      if (!FileSystem.documentDirectory) throw new Error("App storage is unavailable.");
+      const folder = FileSystem.documentDirectory + "models/";
+      await FileSystem.makeDirectoryAsync(folder, { intermediates: true });
+      const safeName = asset.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const target = folder + safeName;
+      const info = await FileSystem.getInfoAsync(asset.uri);
+      if (info.exists && "size" in info && typeof info.size === "number" && info.size > 0) {
+        await FileSystem.copyAsync({ from: asset.uri, to: target });
+      } else {
+        throw new Error("The selected model file could not be read.");
+      }
+      setModelPath(target);
+      setModelName(safeName);
+      setLoaded(false);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not import the model."); }
+  }
+
+  async function loadModel() {
+    if (!modelPath) return;
+    setLoading(true); setError("");
+    try {
+      await brain.load({ modelUri: modelPath, contextSize: 4096, gpuLayers: 0 });
+      setLoaded(true);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not load the model."); }
+    finally { setLoading(false); }
+  }
+
+  async function send() {
+    const content = draft.trim();
+    if (!content || busy || !loaded) return;
+    setDraft(""); setError(""); setBusy(true);
+    const userMessage: Message = { id: String(Date.now()), role: "user", content };
+    const next = [...messages, userMessage];
+    setMessages(next);
+    try {
+      let answer = "";
+      const assistantId = String(Date.now() + 1);
+      setMessages([...next, { id: assistantId, role: "assistant", content: "" }]);
+      for await (const token of brain.stream(next.map(({ role, content: text }) => ({ role, content: text })), { maxTokens: 512 })) {
+        answer += token;
+        setMessages(current => current.map(message => message.id === assistantId ? { ...message, content: answer } : message));
+      }
+    } catch (e) { setError(e instanceof Error ? e.message : "Offline response failed."); }
+    finally { setBusy(false); setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50); }
+  }
+
+  async function unloadModel() {
+    await brain.unload();
+    setLoaded(false);
+  }
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <View style={styles.header}>
+          <View><Text style={styles.brand}>SABI AI</Text><Text style={styles.sub}>PRIVATE · ON-DEVICE INTELLIGENCE</Text></View>
+          <View style={styles.localBadge}><View style={styles.dot}/><Text style={styles.localText}>OFFLINE</Text></View>
+        </View>
+        <View style={styles.modelCard}>
+          <Text style={styles.sectionLabel}>LOCAL BRAIN</Text>
+          <Text style={styles.modelName}>{modelName}</Text>
+          <Text style={styles.helper}>Import a compatible Qwen GGUF model. The model stays in this device's app storage.</Text>
+          <View style={styles.actions}>
+            <Pressable style={styles.secondaryButton} onPress={importModel}><Text style={styles.secondaryText}>Import GGUF</Text></Pressable>
+            {modelPath && !loaded ? <Pressable style={styles.primaryButton} onPress={loadModel} disabled={loading}>{loading ? <ActivityIndicator color="#10251a"/> : <Text style={styles.primaryText}>Load model</Text>}</Pressable> : null}
+            {loaded ? <Pressable style={styles.secondaryButton} onPress={unloadModel}><Text style={styles.secondaryText}>Unload</Text></Pressable> : null}
+          </View>
+          {loaded ? <Text style={styles.ready}>Local model loaded and ready</Text> : null}
+        </View>
+        <FlatList ref={listRef} style={styles.thread} contentContainerStyle={styles.threadContent} data={messages} keyExtractor={item => item.id} renderItem={({ item }) => (
+          <View style={[styles.message, item.role === "user" ? styles.userMessage : styles.assistantMessage]}>
+            <Text style={styles.messageRole}>{item.role === "user" ? "YOU" : "SABI"}</Text>
+            <Text style={styles.messageText}>{item.content || (busy ? "…" : "")}</Text>
+          </View>
+        )} ListEmptyComponent={<View style={styles.empty}><Text style={styles.emptyTitle}>Your private AI, on your device.</Text><Text style={styles.helper}>Load a local GGUF model to start chatting without an internet connection or cloud API key.</Text></View>}/>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <View style={styles.composer}>
+          <TextInput style={styles.input} value={draft} onChangeText={setDraft} placeholder={loaded ? "Message your offline assistant..." : "Load a model to start"} placeholderTextColor="#778494" multiline editable={loaded && !busy}/>
+          <Pressable style={[styles.send, (!loaded || busy || !draft.trim()) && styles.disabled]} onPress={send} disabled={!loaded || busy || !draft.trim()}><Text style={styles.sendText}>{busy ? "…" : "↑"}</Text></Pressable>
+        </View>
+        <Text style={styles.foot}>Offline inference · No model API key · Your prompt stays on this device</Text>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: "#0b0e13" },
+  container: { flex: 1, paddingHorizontal: 18, paddingTop: 18 },
+  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingBottom: 20 },
+  brand: { color: "#eef2f7", fontSize: 19, fontWeight: "800", letterSpacing: 1 },
+  sub: { color: "#7d8b99", fontSize: 8, letterSpacing: 1.5, marginTop: 4 },
+  localBadge: { flexDirection: "row", alignItems: "center", gap: 7, borderColor: "#34503d", borderWidth: 1, borderRadius: 20, paddingVertical: 7, paddingHorizontal: 10 },
+  dot: { width: 7, height: 7, borderRadius: 5, backgroundColor: "#8ed9ad" },
+  localText: { color: "#a8e3bf", fontSize: 9, fontWeight: "700", letterSpacing: 1 },
+  modelCard: { backgroundColor: "#121a22", borderColor: "#2a3742", borderWidth: 1, borderRadius: 13, padding: 15 },
+  sectionLabel: { color: "#9ad9b1", fontSize: 9, fontWeight: "700", letterSpacing: 1.4 },
+  modelName: { color: "#eaf0f4", fontSize: 14, fontWeight: "700", marginTop: 8 },
+  helper: { color: "#8996a4", fontSize: 11, lineHeight: 17, marginTop: 7 },
+  actions: { flexDirection: "row", gap: 9, marginTop: 14, flexWrap: "wrap" },
+  primaryButton: { backgroundColor: "#a9e5c1", borderRadius: 8, paddingVertical: 10, paddingHorizontal: 13, minWidth: 100, alignItems: "center" },
+  primaryText: { color: "#10251a", fontSize: 11, fontWeight: "800" },
+  secondaryButton: { backgroundColor: "#1a2a22", borderColor: "#3b5846", borderWidth: 1, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 13 },
+  secondaryText: { color: "#b9e7c9", fontSize: 11, fontWeight: "700" },
+  ready: { color: "#8ed9ad", fontSize: 10, marginTop: 10 },
+  thread: { flex: 1, marginTop: 12 },
+  threadContent: { paddingVertical: 10, gap: 10 },
+  message: { borderRadius: 11, padding: 12, maxWidth: "94%" },
+  userMessage: { backgroundColor: "#1b2934", alignSelf: "flex-end" },
+  assistantMessage: { backgroundColor: "#142019", borderColor: "#2c4636", borderWidth: 1, alignSelf: "flex-start" },
+  messageRole: { color: "#91bba0", fontSize: 8, fontWeight: "800", letterSpacing: 1 },
+  messageText: { color: "#e3eaf0", fontSize: 13, lineHeight: 19, marginTop: 5 },
+  empty: { alignItems: "center", justifyContent: "center", padding: 30, marginTop: 60 },
+  emptyTitle: { color: "#eaf0f4", fontSize: 18, fontWeight: "700", textAlign: "center" },
+  composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, borderColor: "#34423d", borderWidth: 1, borderRadius: 12, backgroundColor: "#141b24", padding: 9 },
+  input: { flex: 1, color: "#eef2f7", fontSize: 13, maxHeight: 100, padding: 5 },
+  send: { width: 34, height: 34, borderRadius: 9, backgroundColor: "#a9e5c1", alignItems: "center", justifyContent: "center" },
+  sendText: { color: "#10251a", fontSize: 21, fontWeight: "800" },
+  disabled: { opacity: 0.35 },
+  error: { color: "#efb4b4", fontSize: 10, marginVertical: 8 },
+  foot: { color: "#677584", fontSize: 8, textAlign: "center", marginVertical: 10 }
+});
