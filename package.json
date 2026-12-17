@@ -9,6 +9,9 @@
   "scripts": {
     "dev:web": "npm run dev --workspace @devspace/web",
     "build:web": "npm run build --workspace @devspace/web",
-    "dev:local": "npm run dev --workspace @devspace/local-runtime"
+    "dev:local": "npm run dev --workspace @devspace/local-runtime",
+    "dev:mobile": "npm run start --workspace @devspace/mobile",
+    "android:mobile": "npm run android --workspace @devspace/mobile",
+    "ios:mobile": "npm run ios --workspace @devspace/mobile"
   }
 }
