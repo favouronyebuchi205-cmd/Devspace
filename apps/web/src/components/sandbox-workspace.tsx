@@ -19,6 +19,7 @@ export default function SandboxWorkspace() {
   const [status, setStatus] = useState("Not connected");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<RunResult | null>(null);
+  const [previewUrl, setPreviewUrl] = useState("");
   const [error, setError] = useState("");
 
   async function request(path: string, init: RequestInit = {}) {
@@ -66,6 +67,33 @@ export default function SandboxWorkspace() {
     } catch (e) { setError(e instanceof Error ? e.message : "Command failed."); }
     finally { setBusy(false); }
   }
+  async function startPreview() {
+    setBusy(true); setError("");
+    try {
+      if (!workspace) throw new Error("Create a workspace first.");
+      if (!confirmed) throw new Error("Confirm that you want to start this preview.");
+      const command = image === "python:3.12-slim" ? "python3" : "npm";
+      const args = image === "python:3.12-slim"
+        ? ["-m", "http.server", "3000", "--bind", "0.0.0.0"]
+        : ["run", "dev", "--", "--hostname", "0.0.0.0"];
+      const preview = await request("/v1/previews", { method: "POST", body: JSON.stringify({
+        workspaceId: workspace.id, image, command, args, containerPort: 3000, confirmed: true,
+        limits: { cpuTimeMs: 30000, memoryMb: 512, diskMb: 512, timeoutMs: 30000 },
+      }) });
+      setPreviewUrl(preview.url); setConfirmed(false);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not start preview."); }
+    finally { setBusy(false); }
+  }
+  async function stopPreview() {
+    if (!workspace) return;
+    setBusy(true); setError("");
+    try {
+      await request("/v1/previews/" + workspace.id, { method: "DELETE", body: JSON.stringify({ confirmed: true }) });
+      setPreviewUrl("");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not stop preview."); }
+    finally { setBusy(false); }
+  }
+
   async function destroyWorkspace() {
     if (!workspace || !window.confirm("Delete this workspace and all files inside it?")) return;
     setBusy(true); setError("");
@@ -97,6 +125,11 @@ export default function SandboxWorkspace() {
       {result && <div className="sandbox-output"><div><strong>Exit code: {result.exitCode}</strong><span>{result.durationMs} ms</span></div><pre>{[result.stdout,result.stderr].filter(Boolean).join("\n") || "(no output)"}</pre></div>}
       {error && <div className="sandbox-error">{error}</div>}
     </section>
-    <div className="sandbox-footnote"><Code2 size={15}/> Supported starter image: Node.js 22. For more languages, add an approved image and toolchain to the local runtime.</div>
+    <section className="sandbox-panel">
+      <div className="sandbox-panel-title"><div><h2>Live preview</h2><p>Start a local preview after your project dependencies are installed.</p></div></div>
+      {previewUrl ? <div className="preview-link"><a href={previewUrl} target="_blank" rel="noreferrer">{previewUrl}</a><button className="sandbox-danger" onClick={stopPreview} disabled={busy}>Stop preview</button></div> : <button className="sandbox-run" onClick={startPreview} disabled={busy || !workspace || !confirmed}><Play size={15}/>Start local preview</button>}
+      <p className="sandbox-hint">Node uses npm run dev on port 3000. Python starts a simple file server. The preview container is on an internal Docker network with no internet access and is reachable only from this computer.</p>
+    </section>
+    <div className="sandbox-footnote"><Code2 size={15}/> Supported starter images: Node.js 22 and Python 3.12.</div>
   </div>;
 }
