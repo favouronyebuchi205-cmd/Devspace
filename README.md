@@ -20,7 +20,7 @@ All product modules live in this repository and share the existing DevSpace Supa
 1. Install Node.js 22 or newer.
 2. From the repository root, run `npm install --ignore-scripts`. The web app does not need native install scripts; run `npm rebuild llama.rn` only when preparing the mobile native build.
 3. Copy `apps/web/.env.example` to `apps/web/.env.local`.
-4. Add the DevSpace Supabase publishable key to `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+4. Copy the prefilled DevSpace Supabase publishable key from `.env.example`; no service-role key is needed for normal user-authenticated app requests.
 5. Run `npm run dev:web`.
 
 Add your local and deployed app URLs to the Supabase Auth redirect URL allowlist. Sign-in uses a one-time email link.
