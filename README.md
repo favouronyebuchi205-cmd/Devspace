@@ -31,7 +31,7 @@ Set `AI_PROVIDER`, `AI_BASE_URL`, `AI_MODEL`, and (if required) `AI_API_KEY` in 
 
 ## Local sandbox
 
-Install Docker on the same computer, pull `node:22-bookworm-slim` and `python:3.12-slim`, then run `npm run dev:local`. The service listens only on `127.0.0.1:4317` and creates a local token at `~/.devspace/local-runtime.token`. Open the Sandbox tab in your locally running web app and paste that token. Commands run only after explicit confirmation; internet access is off unless separately approved. The preview control starts a local-only web preview with no internet egress. See [apps/local-runtime/README.md](apps/local-runtime/README.md).
+Install Docker on the same computer, pull `node:22-bookworm-slim` and `python:3.12-slim`, then run `npm run dev:local`. The service listens only on `127.0.0.1:4317` and creates a local token at `~/.devspace/local-runtime.token`. Open the Sandbox tab in SABI in the same browser and paste that token. For a hosted SABI URL, add its exact HTTPS origin to DEVSPACE_ALLOWED_ORIGINS before starting the local runtime. Commands run only after explicit confirmation; outbound internet is disabled. The preview control starts a local-only web preview with no internet egress. See [apps/local-runtime/README.md](apps/local-runtime/README.md).
 
 ## Mobile offline app
 
@@ -59,4 +59,4 @@ SABI has separate offline and online brain adapters. The agent package includes 
 - Existing DevSpace app-builder tables are preserved.
 - Never put service-role or secret API keys in browser code.
 
-The local runtime requires Docker on the user's computer and is not available from a hosted server. The browser Sandbox panel connects only to localhost and requires a local runtime token. The native mobile app shell now supports downloading/importing GGUF models, loading/unloading them and offline chat. A native development build is required; run `npm rebuild llama.rn` before building Android/iOS. Supabase login, cloud sync and voice remain follow-on work.
+The local runtime requires Docker on the user's computer and is not available from a hosted server. The browser Sandbox panel connects to the local computer at localhost and requires a local runtime token plus an exact allowed web origin. The native mobile app shell now supports downloading/importing GGUF models, loading/unloading them and offline chat. A native development build is required; run `npm rebuild llama.rn` before building Android/iOS. Supabase login, cloud sync and voice remain follow-on work.
