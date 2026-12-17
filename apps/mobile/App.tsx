@@ -14,6 +14,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
+  const [downloadTarget, setDownloadTarget] = useState("");
   const downloadTask = useRef<any>(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,38 +48,32 @@ export default function App() {
     } catch (e) { setError(e instanceof Error ? e.message : "Could not import the model."); }
   }
 
-  async function downloadRecommendedModel() {
+  async function downloadModel(fileName: string, url: string, minimumFreeBytes: number) {
     setError(""); setDownloading(true); setDownloadProgress(0);
     try {
       if (!FileSystem.documentDirectory) throw new Error("App storage is unavailable.");
       const free = await FileSystem.getFreeDiskStorageAsync();
-      if (free < 1.5 * 1024 * 1024 * 1024) throw new Error("At least 1.5 GB of free storage is required for this model download.");
+      if (free < minimumFreeBytes) throw new Error("There is not enough free storage for this model. Free up space and try again.");
       const folder = FileSystem.documentDirectory + "models/";
       await FileSystem.makeDirectoryAsync(folder, { intermediates: true });
-      const fileName = "Qwen3-1.7B-Q4_K_M.gguf";
       const target = folder + fileName;
+      setDownloadTarget(target);
       const existing = await FileSystem.getInfoAsync(target);
       if (existing.exists) await FileSystem.deleteAsync(target, { idempotent: true });
-      const task = FileSystem.createDownloadResumable(
-        "https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
-        target, {}, progress => {
-          if (progress.totalBytesExpectedToWrite > 0) setDownloadProgress(progress.totalBytesWritten / progress.totalBytesExpectedToWrite);
-        }
-      );
+      const task = FileSystem.createDownloadResumable(url, target, {}, progress => {
+        if (progress.totalBytesExpectedToWrite > 0) setDownloadProgress(progress.totalBytesWritten / progress.totalBytesExpectedToWrite);
+      });
       downloadTask.current = task;
       const result = await task.downloadAsync();
       if (!result?.uri) throw new Error("The model download did not complete.");
       setModelPath(result.uri); setModelName(fileName); setLoaded(false); setDownloadProgress(1);
     } catch (e) { setError(e instanceof Error ? e.message : "Model download failed."); }
-    finally { downloadTask.current = null; setDownloading(false); }
+    finally { downloadTask.current = null; setDownloading(false); setDownloadTarget(""); }
   }
   async function cancelDownload() {
     try { await downloadTask.current?.pauseAsync(); } catch { /* Download may already have completed. */ }
-    if (FileSystem.documentDirectory) {
-      const partial = FileSystem.documentDirectory + "models/Qwen3-1.7B-Q4_K_M.gguf";
-      await FileSystem.deleteAsync(partial, { idempotent: true }).catch(() => undefined);
-    }
-    setDownloading(false); setDownloadProgress(0); downloadTask.current = null;
+    if (downloadTarget) await FileSystem.deleteAsync(downloadTarget, { idempotent: true }).catch(() => undefined);
+    setDownloading(false); setDownloadProgress(0); setDownloadTarget(""); downloadTask.current = null;
   }
 
   async function loadModel() {
@@ -127,7 +122,8 @@ export default function App() {
           <Text style={styles.modelName}>{modelName}</Text>
           <Text style={styles.helper}>Import a compatible Qwen GGUF model. Recommended starter: Qwen3 1.7B Q4_K_M (~1.28 GB). The model stays in this device's app storage.</Text>
           <View style={styles.actions}>
-            <Pressable style={styles.secondaryButton} onPress={downloadRecommendedModel} disabled={downloading}><Text style={styles.secondaryText}>Download Qwen (1.28 GB)</Text></Pressable>
+            <Pressable style={styles.secondaryButton} onPress={() => downloadModel("Qwen3-0.6B-Q4_0.gguf", "https://huggingface.co/ggml-org/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_0.gguf", 650 * 1024 * 1024)} disabled={downloading}><Text style={styles.secondaryText}>Download small Qwen 0.6B · 429 MB</Text></Pressable>
+            <Pressable style={styles.secondaryButton} onPress={() => downloadModel("Qwen3-1.7B-Q4_K_M.gguf", "https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf", 1.5 * 1024 * 1024 * 1024)} disabled={downloading}><Text style={styles.secondaryText}>Download Qwen 1.7B · 1.28 GB</Text></Pressable>
             <Pressable style={styles.secondaryButton} onPress={importModel} disabled={downloading}><Text style={styles.secondaryText}>Import GGUF</Text></Pressable>
             {modelPath && !loaded ? <Pressable style={styles.primaryButton} onPress={loadModel} disabled={loading}>{loading ? <ActivityIndicator color="#10251a"/> : <Text style={styles.primaryText}>Load model</Text>}</Pressable> : null}
             {loaded ? <Pressable style={styles.secondaryButton} onPress={unloadModel}><Text style={styles.secondaryText}>Unload</Text></Pressable> : null}
