@@ -27,7 +27,7 @@ Add your local and deployed app URLs to the Supabase Auth redirect URL allowlist
 
 ## Model provider
 
-Set `OLLAMA_BASE_URL` and `OLLAMA_MODEL` for the local desktop brain. Set `CLOUD_AI_BASE_URL`, `CLOUD_AI_MODEL` and `CLOUD_AI_API_KEY` only when you choose to enable a cloud provider. The chat defaults to offline; selecting Online is an explicit choice. All cloud keys stay server-side.
+Set `OLLAMA_BASE_URL` and `OLLAMA_MODEL` for the local desktop brain; leave the Ollama URL blank until Ollama is installed and running on the same computer as the web server. Set `CLOUD_AI_BASE_URL`, `CLOUD_AI_MODEL` and `CLOUD_AI_API_KEY` only when you choose to enable a cloud provider. The chat defaults to offline; selecting Online is an explicit choice. All cloud keys stay server-side.
 
 ## Local sandbox
 
