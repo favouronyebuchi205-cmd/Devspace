@@ -45,7 +45,7 @@ SABI has separate offline and online brain adapters. The agent package includes 
 
 - Responsive dashboard, streamed chat, saved conversation history, stop-generation and copy-reply controls.
 - Specialist agent library with guided handoff into SABI chat.
-- Private memory workspace with save, search, pin and delete controls.
+- Private memory workspace with save, search, pin and delete controls; relevant saved entries are included as untrusted context in chat.
 - Settings screen with saved default-brain preference and non-secret capability status.
 - Supabase passwordless authentication and session refresh.
 - Per-user conversations and message history in Supabase.
