@@ -55,6 +55,10 @@ const server = createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/health") return send(res, 200, { status: "ok", executionLocation: "local", docker: true }, origin);
   if (!authorized(req, token)) return send(res, 401, { error: "Local runtime authorization required." }, origin);
   try {
+    if (req.method === "GET" && url.pathname === "/v1/workspaces") {
+      const workspaces = await driver.listWorkspaces(LOCAL_USER);
+      return send(res, 200, workspaces, origin);
+    }
     if (req.method === "POST" && url.pathname === "/v1/workspaces") {
       const input = await readBody(req);
       const workspace = await driver.createWorkspace(String(input.label ?? "SABI workspace"), LOCAL_USER);
