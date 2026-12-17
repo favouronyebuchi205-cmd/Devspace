@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Activity, ArrowUp, AudioLines, Bot, Brain, BriefcaseBusiness, ChevronDown, CircleHelp, Code2, Compass, FileText, FolderOpen, House, Menu, Plus, Settings2, ShieldCheck, Sparkles, X } from "lucide-react";
 import ChatWorkspace from "@/components/chat-workspace";
 import SandboxWorkspace from "@/components/sandbox-workspace";
+import MemoryWorkspace from "@/components/memory-workspace";
 
 const nav = [
   { label: "Home", icon: House }, { label: "AI Chat", icon: Bot }, { label: "AI Agents", icon: Sparkles },
@@ -39,7 +40,7 @@ export default function HomePage() {
         <div className="suggestion-grid">{suggestions.map(({icon:Icon,title,text})=><button className="suggestion-card" key={title} onClick={()=>setActive(title==="Build something"?"Sandbox":title==="Research a topic"?"Research":"AI Chat")}><div className="suggestion-icon"><Icon size={19}/></div><strong>{title}</strong><span>{text}</span><ArrowUp className="card-arrow" size={15}/></button>)}</div>
         <div className="bottom-grid"><div className="status-card"><div className="status-heading"><div className="status-icon"><Activity size={17}/></div><strong>System status</strong><span className="status-live">READY</span></div><div className="status-row"><span>AI workspace</span><strong>Ready to use</strong></div><div className="status-row"><span>Local capabilities</span><strong>In development</strong></div><div className="status-row"><span>Cloud connection</span><strong>Configure a model provider</strong></div></div><div className="sandbox-card"><div className="sandbox-top"><div className="sandbox-icon"><Code2 size={18}/></div><span>DEVELOPMENT LAB</span></div><h3>Your ideas deserve a workspace.</h3><p>Build, experiment and test projects in an isolated local sandbox.</p><button onClick={()=>setActive("Sandbox")}>Open Sandbox <ArrowUp size={15}/></button><span className="sandbox-watermark"><AudioLines size={78}/></span></div></div>
         <footer>Made to help you do more. <span>SABI AI · Early build</span></footer>
-      </div> : active==="Sandbox" ? <SandboxWorkspace/> : <div className="placeholder-page"><div className="placeholder-icon"><Bot size={25}/></div><div className="eyebrow">SABI AI WORKSPACE</div><h1>{active}</h1><p>The agent runtime and local sandbox now live in this same DevSpace codebase. Their execution bridge is being built with explicit permissions and local-only execution.</p><div className="module-note"><ShieldCheck size={18}/><span>Designed with local-first privacy and permission controls.</span></div><button className="back-home" onClick={()=>setActive("Home")}>Back to home</button></div>}
+      </div> : active==="Sandbox" ? <SandboxWorkspace/> : active==="Memory" ? <MemoryWorkspace/> : <div className="placeholder-page"><div className="placeholder-icon"><Bot size={25}/></div><div className="eyebrow">SABI AI WORKSPACE</div><h1>{active}</h1><p>The agent runtime and local sandbox now live in this same DevSpace codebase. Their execution bridge is being built with explicit permissions and local-only execution.</p><div className="module-note"><ShieldCheck size={18}/><span>Designed with local-first privacy and permission controls.</span></div><button className="back-home" onClick={()=>setActive("Home")}>Back to home</button></div>}
     </section>
   </main>;
 }
