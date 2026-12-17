@@ -35,6 +35,7 @@ test("creates a user-owned workspace and runs an isolated command", async () => 
   assert.match(args, /--network=none/);
   assert.match(args, /--read-only/);
   assert.match(args, /--cap-drop=ALL/);
+  assert.match(args, /project/);
   await driver.destroyWorkspace(workspace.id, userId);
 });
 
