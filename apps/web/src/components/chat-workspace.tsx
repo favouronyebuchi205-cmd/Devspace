@@ -7,7 +7,7 @@ import { ArrowUp, Bot, Check, Copy, LoaderCircle, MessageSquare, Plus, Sparkles,
 type Message = { id: string; role: "user" | "assistant"; content: string };
 type Conversation = { id: string; title: string; updated_at: string; execution_mode: string };
 
-export default function ChatWorkspace() {
+export default function ChatWorkspace({ initialPrompt = "" }: { initialPrompt?: string }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,6 +31,7 @@ export default function ChatWorkspace() {
     } finally { setHistoryLoading(false); }
   }
   useEffect(() => { void refreshHistory(); }, []);
+  useEffect(() => { if (initialPrompt) setDraft(initialPrompt); }, [initialPrompt]);
 
   async function openConversation(id: string) {
     if (busy) return;
