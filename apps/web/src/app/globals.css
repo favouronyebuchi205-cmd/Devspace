@@ -14,3 +14,5 @@
 @media(max-width:650px){.sandbox-workspace{padding:27px 15px 40px}.sandbox-page-heading{align-items:flex-start;flex-direction:column}.sandbox-page-heading h1{font-size:27px}.sandbox-panel{padding:14px}.sandbox-token-row{flex-direction:column}.sandbox-token-row button{height:37px}.sandbox-command-grid{grid-template-columns:1fr}}
 
 .sandbox-command-grid select{min-width:0;width:100%;border:1px solid #303c49;background:#0c1219;color:#e9eff4;border-radius:7px;padding:10px;font:inherit;font-size:11px;outline:0}.sandbox-command-grid select:focus{border-color:#78b38e}
+
+.preview-link{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border:1px solid #2c4636;background:#142019;border-radius:8px}.preview-link a{font-size:11px;color:#a9e5c1;overflow-wrap:anywhere}.sandbox-hint{font-size:10px;line-height:1.5;color:#8996a4;margin:12px 0 0}
