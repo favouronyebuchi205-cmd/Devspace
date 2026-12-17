@@ -15,7 +15,7 @@ beforeEach(async () => {
   temp = await mkdtemp(path.join(os.tmpdir(), "devspace-sandbox-test-"));
   fakeDocker = path.join(temp, "docker-fake.sh");
   logFile = path.join(temp, "docker-args.log");
-  await writeFile(fakeDocker, '#!/bin/sh\nif [ "$1" = "version" ]; then echo 27.0; exit 0; fi\nprintf "%s\\n" "$@" > "$SANDBOX_ARGS_LOG"\necho "sandbox ok"\n');
+  await writeFile(fakeDocker, '#!/bin/sh\nif [ "$1" = "version" ]; then echo 27.0; exit 0; fi\nif [ "$1" = "network" ] && [ "$2" = "inspect" ]; then exit 1; fi\nif [ "$1" = "network" ] && [ "$2" = "create" ]; then echo network-id; exit 0; fi\nif [ "$1" = "port" ]; then echo 127.0.0.1:45678; exit 0; fi\nif [ "$1" = "rm" ]; then exit 0; fi\nprintf "%s\\n" "$@" > "$SANDBOX_ARGS_LOG"\nif [ "$1" = "run" ] && [ "$2" = "-d" ]; then echo preview-container-id; else echo "sandbox ok"; fi\n');
   await chmod(fakeDocker, 0o755);
   process.env.SANDBOX_ARGS_LOG = logFile;
 });
@@ -57,4 +57,19 @@ test("requires a valid owner-scoped workspace and allowlisted command", async ()
   const workspace = await driver.createWorkspace("owner test", userId);
   await assert.rejects(() => driver.run({ workspaceId: workspace.id, userId: "another-user", command: "node", args: [], limits }));
   await assert.rejects(() => driver.run({ workspaceId: workspace.id, userId, command: "curl", args: [], limits }), /allowlist/i);
+});
+
+test("starts a local-only preview container and returns a loopback URL", async () => {
+  const driver = new DockerLocalSandboxDriver({ rootDirectory: path.join(temp, "workspaces"), dockerBinary: fakeDocker });
+  await driver.initialize();
+  const workspace = await driver.createWorkspace("preview test", userId);
+  const preview = await driver.startPreview({
+    workspaceId: workspace.id, userId, command: "npm", args: ["run", "dev"],
+    image: "node:22-bookworm-slim", containerPort: 3000, limits,
+  });
+  assert.equal(preview.url, "http://127.0.0.1:45678");
+  const args = await readFile(logFile, "utf8");
+  assert.match(args, /devspace-preview-internal/);
+  assert.match(args, /127.0.0.1::3000/);
+  await driver.stopPreview(workspace.id, userId);
 });
