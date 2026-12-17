@@ -19,6 +19,10 @@ jobs:
         with:
           node-version: 22
       - run: npm install --ignore-scripts
+      - name: Report dependency advisories
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e 'const report=require("./npm-audit.json"); for (const [name, item] of Object.entries(report.vulnerabilities || {})) { const via=(item.via || []).map(v => typeof v === "string" ? v : {title:v.title, url:v.url, range:v.range}); console.log(JSON.stringify({name, severity:item.severity, range:item.range, fixAvailable:item.fixAvailable, via})); }'
       - run: npm run test:sandbox
       - run: npm run typecheck:mobile
       - run: npm run build:web
