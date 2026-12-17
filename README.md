@@ -47,7 +47,7 @@ SABI has separate offline and online brain adapters. The agent package includes 
 - Supabase passwordless authentication and session refresh.
 - Per-user conversations and message history in Supabase.
 - Agent tool registry with server-verified approval records.
-- Local Docker sandbox driver and loopback-only local runtime with explicit command confirmation. 
+- Local Docker sandbox with persistent workspaces, text-file editing, command execution and loopback previews; outbound network disabled. 
 - Native on-device llama.cpp adapter for React Native.
 - RLS enabled on every SABI-owned table.
 
