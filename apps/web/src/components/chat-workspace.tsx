@@ -12,6 +12,7 @@ export default function ChatWorkspace() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [brainMode, setBrainMode] = useState<"offline" | "online">("offline");
   const endRef = useRef<HTMLDivElement>(null);
 
   async function send(event?: FormEvent) {
@@ -27,9 +28,9 @@ export default function ChatWorkspace() {
     try {
       const response = await fetch("/api/chat", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, conversationId }),
+        body: JSON.stringify({ message: text, conversationId, brainMode }),
       });
-      if (!response.ok || !response.body) throw new Error("SABI could not start this response. Check the server and try again.");
+      if (!response.ok || !response.body) { const failure = await response.json().catch(() => ({})); throw new Error(failure.error ?? "SABI could not start this response. Check the server and try again."); }
       const savedConversationId = response.headers.get("X-SABI-CONVERSATION-ID");
       if (savedConversationId) setConversationId(savedConversationId);
       const reader = response.body.getReader();
@@ -41,6 +42,8 @@ export default function ChatWorkspace() {
         answer += decoder.decode(value, { stream: true });
         setMessages(current => current.map(m => m.id === assistantId ? { ...m, content: answer } : m));
       }
+      answer += decoder.decode();
+      if (answer) setMessages(current => current.map(m => m.id === assistantId ? { ...m, content: answer } : m));
     } catch (error) {
       const reason = error instanceof Error ? error.message : "Something went wrong.";
       setNotice(reason);
@@ -59,6 +62,7 @@ export default function ChatWorkspace() {
       <div ref={endRef}/>
     </div>
     {notice && <div className="chat-notice">{notice}</div>}
+    <div className="chat-brain-picker"><label htmlFor="sabi-brain-mode">Response brain</label><select id="sabi-brain-mode" value={brainMode} onChange={e => setBrainMode(e.target.value as "offline" | "online")} disabled={busy}><option value="offline">Offline · private local model</option><option value="online">Online · cloud model (explicit)</option></select><span>{brainMode === "offline" ? "Uses the local Ollama brain on this web server. No cloud fallback." : "Sends this message to your configured cloud provider."}</span></div>
     <form className="chat-composer" onSubmit={send}><textarea value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Message SABI..." rows={2}/><div className="chat-compose-bottom"><span>Enter to send · Shift + Enter for a new line</span><button className="send-button" disabled={busy || !draft.trim()} aria-label="Send message">{busy ? <LoaderCircle className="spin" size={17}/> : <ArrowUp size={18}/>}</button></div></form>
     <p className="chat-disclaimer">SABI can make mistakes. Check important information.</p>
   </div>;
