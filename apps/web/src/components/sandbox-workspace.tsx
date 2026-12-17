@@ -5,6 +5,7 @@ import { Code2, FileCode2, LoaderCircle, Play, Plus, Save, ShieldCheck, Trash2 }
 
 type Workspace = { id: string; rootPath: string; createdAt: string };
 type RunResult = { exitCode: number; stdout: string; stderr: string; durationMs: number };
+type WorkspaceFile = { path: string; size: number; modifiedAt: string };
 
 const RUNTIME = "http://127.0.0.1:4317";
 export default function SandboxWorkspace() {
@@ -22,6 +23,7 @@ export default function SandboxWorkspace() {
   const [filePath, setFilePath] = useState("README.md");
   const [fileContent, setFileContent] = useState("");
   const [fileStatus, setFileStatus] = useState("");
+  const [files, setFiles] = useState<WorkspaceFile[]>([]);
   const [error, setError] = useState("");
 
   async function request(path: string, init: RequestInit = {}) {
@@ -34,6 +36,10 @@ export default function SandboxWorkspace() {
     if (!response.ok) throw new Error(data.error ?? "Local runtime request failed.");
     return data;
   }
+  async function loadFiles(workspaceId: string) {
+    const data = await request("/v1/files?workspaceId=" + encodeURIComponent(workspaceId));
+    setFiles(Array.isArray(data.files) ? data.files : []);
+  }
   async function checkConnection() {
     setBusy(true); setError("");
     try {
@@ -41,7 +47,10 @@ export default function SandboxWorkspace() {
       if (!response.ok) throw new Error("Local runtime is not responding.");
       const health = await response.json();
       const workspaces = await request("/v1/workspaces");
-      if (Array.isArray(workspaces) && workspaces.length > 0) { setWorkspace(workspaces[0]); setLabel(workspaces[0].label ?? "SABI workspace"); }
+      if (Array.isArray(workspaces) && workspaces.length > 0) {
+        setWorkspace(workspaces[0]); setLabel(workspaces[0].label ?? "SABI workspace");
+        await loadFiles(workspaces[0].id);
+      }
       setStatus(health.executionLocation === "local" ? "Local runtime online" : "Unexpected runtime");
     } catch (e) { setStatus("Offline"); setError(e instanceof Error ? e.message : "Cannot reach local runtime."); }
     finally { setBusy(false); }
@@ -50,7 +59,7 @@ export default function SandboxWorkspace() {
     setBusy(true); setError(""); setResult(null);
     try {
       const created = await request("/v1/workspaces", { method: "POST", body: JSON.stringify({ label }) });
-      setWorkspace(created); setStatus("Workspace ready"); setConfirmed(false);
+      setWorkspace(created); setStatus("Workspace ready"); setConfirmed(false); setFiles([]);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not create workspace."); }
     finally { setBusy(false); }
   }
@@ -70,6 +79,7 @@ export default function SandboxWorkspace() {
       if (!workspace) throw new Error("Create a workspace first.");
       await request("/v1/file", { method: "PUT", body: JSON.stringify({ workspaceId: workspace.id, path: filePath, content: fileContent, confirmed: true }) });
       setFileStatus("Saved to local workspace");
+      await loadFiles(workspace.id);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save file."); }
     finally { setBusy(false); }
   }
@@ -121,7 +131,7 @@ export default function SandboxWorkspace() {
     setBusy(true); setError("");
     try {
       await request("/v1/workspaces/" + workspace.id, { method: "DELETE", body: JSON.stringify({ confirmed: true }) });
-      setWorkspace(null); setResult(null); setStatus("Workspace deleted");
+      setWorkspace(null); setResult(null); setFiles([]); setStatus("Workspace deleted");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not delete workspace."); }
     finally { setBusy(false); }
   }
@@ -141,6 +151,7 @@ export default function SandboxWorkspace() {
     <section className="sandbox-panel">
       <div className="sandbox-panel-title"><div><h2>Workspace files</h2><p>Open or create text files inside your local project. Maximum 1 MB per file.</p></div><FileCode2 size={18}/></div>
       <div className="sandbox-token-row"><input value={filePath} onChange={e=>setFilePath(e.target.value)} placeholder="src/index.ts"/><button onClick={openFile} disabled={busy || !workspace || !token.trim()}>Open file</button></div>
+      {workspace && <div className="sandbox-file-list"><div className="sandbox-file-list-title">PROJECT FILES <span>{files.length} shown · max 300</span></div>{files.length === 0 ? <p>No files yet. Save a file or create one with a command.</p> : files.map(file => <button key={file.path} onClick={() => {setFilePath(file.path); void openFile();}} disabled={busy}><FileCode2 size={13}/><span>{file.path}</span><small>{file.size < 1024 ? file.size + " B" : (file.size / 1024).toFixed(1) + " KB"}</small></button>)}</div>}
       <textarea className="sandbox-editor" rows={12} value={fileContent} onChange={e=>setFileContent(e.target.value)} placeholder="File content..."/>
       <div className="sandbox-panel-title"><span className="sandbox-hint">{fileStatus || "Save creates the file if it does not exist."}</span><button onClick={saveFile} disabled={busy || !workspace || !token.trim()}><Save size={14}/> Save file</button></div>
     </section>
