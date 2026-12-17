@@ -5,11 +5,11 @@ The sandbox is a local execution service, not a cloud function. It uses a short-
 ## Security defaults
 
 - Container per command, removed after execution.
-- No network by default; internet egress is opt-in and requires a separate explicit confirmation for that run.
+- No network access; outbound internet remains disabled until a domain-allowlisted egress proxy is implemented.
 - Read-only container root; only the workspace is writable.
 - Non-root UID, no Linux capabilities, no-new-privileges, PID limit.
 - Memory, CPU share, wall-clock timeout, temporary filesystem and output caps.
-- Owner-scoped workspace paths and path canonicalization.
+- Owner-scoped workspace paths, canonicalization, symbolic-link checks, and a 1 MB text-file editor.
 - Approved Node.js 22 and Python 3.12 base images and executable names only.
 - No host home directory, production environment variables, Supabase keys or Docker socket mounted into containers.
 
@@ -25,7 +25,7 @@ The driver clamps memory, timeout and temporary filesystem sizes. It can also la
 
 ## Supported commands
 
-Node/npm or Python/pip (select the matching runtime image), Git, shell and basic file utilities. Shell runs inside the isolated container, not on the host. Network is disabled by default. For dependency installation, the UI can explicitly approve outbound internet for that individual run; bridge networking does not provide a domain allowlist, so do not enable it for untrusted code.
+Node/npm or Python/pip (select the matching runtime image), Git, shell and basic file utilities. Shell runs inside the isolated container, not on the host. Network is disabled by default. Outbound internet is intentionally unavailable until a controlled, domain-allowlisted egress proxy is implemented.
 
 ## Important
 
