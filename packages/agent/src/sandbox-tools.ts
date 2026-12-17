@@ -22,7 +22,7 @@ export function createSandboxAgentTools(driver: LocalSandboxDriver): AgentTool[]
       description: "Run a command inside an isolated local sandbox workspace.",
       risk: "high",
       async execute(input: unknown, context): Promise<SandboxRunResult> {
-        const payload = input as { workspaceId?: unknown; command?: unknown; args?: unknown; limits?: SandboxLimits; networkAccess?: "none" | "internet" };
+        const payload = input as { workspaceId?: unknown; command?: unknown; args?: unknown; limits?: SandboxLimits; image?: string; networkAccess?: "none" | "internet" };
         if (!payload || typeof payload.workspaceId !== "string" || typeof payload.command !== "string" || !Array.isArray(payload.args)) {
           throw new Error("Invalid sandbox command request.");
         }
@@ -31,7 +31,7 @@ export function createSandboxAgentTools(driver: LocalSandboxDriver): AgentTool[]
         }
         const requested = payload.limits && typeof payload.limits === "object" ? payload.limits as Partial<SandboxLimits> : {};
         const limits: SandboxLimits = { cpuTimeMs: requested.cpuTimeMs ?? 30000, memoryMb: requested.memoryMb ?? 512, diskMb: requested.diskMb ?? 512, timeoutMs: requested.timeoutMs ?? 30000 };
-        return driver.run({ workspaceId: payload.workspaceId, command: payload.command, args: payload.args as string[], limits, networkAccess: payload.networkAccess === "internet" ? "internet" : "none", userId: context.userId });
+        return driver.run({ workspaceId: payload.workspaceId, command: payload.command, args: payload.args as string[], limits, image: payload.image === "python:3.12-slim" ? "python:3.12-slim" : "node:22-bookworm-slim", networkAccess: payload.networkAccess === "internet" ? "internet" : "none", userId: context.userId });
       },
     },
     {
