@@ -1,9 +1,23 @@
 import { NextRequest } from "next/server";
+import { BrainRouter, OllamaBrain, OpenAICompatibleBrain } from "@devspace/agent";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
-
 type StoredMessage = { role: "user" | "assistant"; content: string };
+
+function configuredBrains() {
+  const legacyProvider = process.env.AI_PROVIDER ?? "openai-compatible";
+  const localBase = process.env.OLLAMA_BASE_URL ?? (legacyProvider === "ollama" ? process.env.AI_BASE_URL : undefined);
+  const localModel = process.env.OLLAMA_MODEL ?? (legacyProvider === "ollama" ? process.env.AI_MODEL : undefined);
+  const cloudBase = process.env.CLOUD_AI_BASE_URL ?? (legacyProvider === "ollama" ? undefined : process.env.AI_BASE_URL);
+  const cloudKey = process.env.CLOUD_AI_API_KEY ?? (legacyProvider === "ollama" ? undefined : process.env.AI_API_KEY);
+  const cloudModel = process.env.CLOUD_AI_MODEL ?? (legacyProvider === "ollama" ? undefined : process.env.AI_MODEL);
+  const local = localBase && localModel ? new OllamaBrain(localBase, localModel) : undefined;
+  const cloud = cloudBase && cloudModel && cloudKey
+    ? new OpenAICompatibleBrain({ baseUrl: cloudBase, apiKey: cloudKey, model: cloudModel })
+    : undefined;
+  return { router: new BrainRouter({ local, cloud }), offlineAvailable: Boolean(local), onlineConfigured: Boolean(cloud) };
+}
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
@@ -12,6 +26,7 @@ export async function POST(request: NextRequest) {
 
   let message: string;
   let conversationId: string | null;
+  let brainMode: "offline" | "online";
   try {
     const body = await request.json();
     if (typeof body.message !== "string" || !body.message.trim() || body.message.length > 12000) {
@@ -19,8 +34,19 @@ export async function POST(request: NextRequest) {
     }
     message = body.message.trim();
     conversationId = typeof body.conversationId === "string" ? body.conversationId : null;
+    brainMode = body.brainMode === "online" ? "online" : "offline";
   } catch {
     return Response.json({ error: "Invalid chat request." }, { status: 400 });
+  }
+
+  const brains = configuredBrains();
+  const selectedAvailable = brainMode === "offline" ? brains.offlineAvailable : brains.onlineConfigured;
+  if (!selectedAvailable) {
+    return Response.json({
+      error: brainMode === "offline"
+        ? "Offline brain is not configured for this web server. Connect Ollama on this computer, or use the native mobile app's on-device model."
+        : "Online brain is not configured yet. Add your cloud provider URL, model and API key to the server environment.",
+    }, { status: 503 });
   }
 
   if (conversationId) {
@@ -38,7 +64,6 @@ export async function POST(request: NextRequest) {
     .select("role,content").eq("conversation_id", conversationId)
     .order("created_at", { ascending: true }).limit(40);
   const history = (previous ?? []) as StoredMessage[];
-
   const { error: saveUserError } = await supabase.from("sabi_messages").insert({
     conversation_id: conversationId, user_id: user.id, role: "user", content: message,
   });
@@ -49,105 +74,41 @@ export async function POST(request: NextRequest) {
     "Cache-Control": "no-cache, no-transform",
     "X-Content-Type-Options": "nosniff",
     "X-SABI-CONVERSATION-ID": conversationId,
+    "X-SABI-BRAIN": brainMode,
   };
   const persistAssistant = async (content: string) => {
-    if (content.trim()) {
-      await supabase.from("sabi_messages").insert({
-        conversation_id: conversationId, user_id: user.id, role: "assistant", content,
-      });
-      await supabase.from("sabi_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
-    }
+    if (!content.trim()) return;
+    await supabase.from("sabi_messages").insert({
+      conversation_id: conversationId, user_id: user.id, role: "assistant", content,
+    });
+    await supabase.from("sabi_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
   };
-
-  const baseUrl = process.env.AI_BASE_URL;
-  const apiKey = process.env.AI_API_KEY;
-  const model = process.env.AI_MODEL;
-  const provider = process.env.AI_PROVIDER ?? "openai-compatible";
-  const useOllama = provider === "ollama";
-
-  if (baseUrl && model) {
-    try {
-      const normalizedBase = baseUrl.replace(/\/$/, "");
-      const endpoint = useOllama ? (normalizedBase.endsWith("/api") ? normalizedBase + "/chat" : normalizedBase + "/api/chat") : normalizedBase + "/chat/completions";
-      const upstream = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(!useOllama && apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
-        body: JSON.stringify({
-          model,
-          messages: [
-            { role: "system", content: "You are SABI, a helpful, thoughtful, privacy-conscious AI assistant. Be clear, useful and honest about your capabilities. Never claim to have performed actions you have not performed." },
-            ...history,
-            { role: "user", content: message },
-          ],
-          stream: true,
-        }),
-        signal: AbortSignal.timeout(90000),
-      });
-      if (!upstream.ok || !upstream.body) {
-        return Response.json({ error: `AI provider returned ${upstream.status}.` }, { status: 502 });
+  const output = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const encoder = new TextEncoder();
+      let assistantText = "";
+      try {
+        const messages = [
+          { role: "system" as const, content: "You are SABI, a helpful, thoughtful, privacy-conscious AI assistant. Be clear, useful and honest about your capabilities. Never claim to have performed actions you have not performed." },
+          ...history,
+          { role: "user" as const, content: message },
+        ];
+        for await (const token of brains.router.stream(
+          { messages, signal: request.signal, maxTokens: 1024 },
+          { preferred: brainMode, offlineAvailable: brains.offlineAvailable, onlineConfigured: brains.onlineConfigured },
+        )) {
+          assistantText += token;
+          controller.enqueue(encoder.encode(token));
+        }
+        await persistAssistant(assistantText);
+        controller.close();
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : "Unknown model error.";
+        controller.enqueue(encoder.encode("\n\n[SABI provider error: " + detail + "]"));
+        await persistAssistant(assistantText);
+        controller.close();
       }
-      const output = new ReadableStream<Uint8Array>({
-        async start(controller) {
-          const reader = upstream.body!.getReader();
-          const decoder = new TextDecoder();
-          const encoder = new TextEncoder();
-          let buffer = "";
-          let assistantText = "";
-          try {
-            while (true) {
-              const { value, done } = await reader.read();
-              if (done) break;
-              buffer += decoder.decode(value, { stream: true });
-              const lines = buffer.split("\n");
-              buffer = lines.pop() ?? "";
-              for (const line of lines) {
-                if (!line.trim()) continue;
-                try {
-                  let token: unknown;
-                  if (useOllama) {
-                    const event = JSON.parse(line) as { message?: { content?: string } };
-                    token = event.message?.content;
-                  } else {
-                    if (!line.startsWith("data:")) continue;
-                    const payload = line.slice(5).trim();
-                    if (!payload || payload === "[DONE]") continue;
-                    token = JSON.parse(payload)?.choices?.[0]?.delta?.content;
-                  }
-                  if (typeof token === "string" && token) {
-                    assistantText += token;
-                    controller.enqueue(encoder.encode(token));
-                  }
-                } catch { /* Ignore malformed or non-token provider events. */ }
-              }
-            }
-            if (buffer.trim()) {
-              try {
-                let token: unknown;
-                if (useOllama) {
-                  token = (JSON.parse(buffer) as { message?: { content?: string } }).message?.content;
-                } else if (buffer.startsWith("data:")) {
-                  const payload = buffer.slice(5).trim();
-                  if (payload && payload !== "[DONE]") token = JSON.parse(payload)?.choices?.[0]?.delta?.content;
-                }
-                if (typeof token === "string" && token) {
-                  assistantText += token;
-                  controller.enqueue(encoder.encode(token));
-                }
-              } catch { /* Ignore a final incomplete provider event. */ }
-            }
-            await persistAssistant(assistantText);
-            controller.close();
-          } catch (error) { controller.error(error); }
-          finally { reader.releaseLock(); }
-        },
-      });
-      return new Response(output, { headers });
-    } catch {
-      return Response.json({ error: "Could not reach the configured AI provider. Check its URL and availability." }, { status: 502 });
-    }
-  }
-
-  const fallback = "I'm SABI AI. Your chat is now connected to your DevSpace account and conversation history. To enable real AI responses, configure AI_BASE_URL and AI_MODEL in the web app's server environment (and AI_API_KEY if your provider requires one). You can use a hosted OpenAI-compatible endpoint or a local model gateway.\n\nI received your message: “" + message.slice(0, 500) + "”\n\nThe next step is connecting the local/cloud model router.";
-  await persistAssistant(fallback);
-  return new Response(fallback, { headers: { ...headers, "Cache-Control": "no-store", "X-SABI-MODE": "unconfigured" } });
+    },
+  });
+  return new Response(output, { headers });
 }
