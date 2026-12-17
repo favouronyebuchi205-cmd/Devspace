@@ -64,6 +64,24 @@ const server = createServer(async (req, res) => {
       const workspace = await driver.createWorkspace(String(input.label ?? "SABI workspace"), LOCAL_USER);
       return send(res, 201, workspace, origin);
     }
+    if (req.method === "POST" && url.pathname === "/v1/previews") {
+      const input = await readBody(req);
+      if (input.confirmed !== true) return send(res, 403, { error: "Explicit user confirmation is required before starting a preview." }, origin);
+      const preview = await driver.startPreview({
+        workspaceId: String(input.workspaceId ?? ""), userId: LOCAL_USER,
+        command: String(input.command ?? ""), args: Array.isArray(input.args) ? input.args : [],
+        image: input.image === "python:3.12-slim" ? "python:3.12-slim" : "node:22-bookworm-slim",
+        limits: input.limits ?? { cpuTimeMs: 30000, memoryMb: 512, diskMb: 512, timeoutMs: 30000 },
+        containerPort: Number(input.containerPort ?? 3000),
+      });
+      return send(res, 201, preview, origin);
+    }
+    if (req.method === "DELETE" && url.pathname.startsWith("/v1/previews/")) {
+      const input = await readBody(req);
+      if (input.confirmed !== true) return send(res, 403, { error: "Explicit confirmation is required before stopping a preview." }, origin);
+      await driver.stopPreview(url.pathname.split("/").pop() ?? "", LOCAL_USER);
+      return send(res, 200, { stopped: true }, origin);
+    }
     if (req.method === "POST" && url.pathname === "/v1/run") {
       const input = await readBody(req);
       if (input.confirmed !== true) return send(res, 403, { error: "Explicit user confirmation is required before code execution." }, origin);
