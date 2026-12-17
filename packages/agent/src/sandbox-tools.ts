@@ -29,7 +29,8 @@ export function createSandboxAgentTools(driver: LocalSandboxDriver): AgentTool[]
         if (payload.args.length > 40 || payload.args.some(arg => typeof arg !== "string" || arg.length > 2000)) {
           throw new Error("Sandbox command arguments exceed the allowed limits.");
         }
-        const requested = payload.limits && typeof payload.limits === "object" ? payload.limits as Partial<SandboxLimits> : {};\n        const limits: SandboxLimits = { cpuTimeMs: requested.cpuTimeMs ?? 30000, memoryMb: requested.memoryMb ?? 512, diskMb: requested.diskMb ?? 512, timeoutMs: requested.timeoutMs ?? 30000 };\n        return driver.run({ workspaceId: payload.workspaceId, command: payload.command, args: payload.args as string[], limits, networkAccess: payload.networkAccess === "internet" ? "internet" : "none", userId: context.userId });
+        const requested = payload.limits && typeof payload.limits === "object" ? payload.limits as Partial<SandboxLimits> : {};
+        const limits: SandboxLimits = { cpuTimeMs: requested.cpuTimeMs ?? 30000, memoryMb: requested.memoryMb ?? 512, diskMb: requested.diskMb ?? 512, timeoutMs: requested.timeoutMs ?? 30000 };\n        return driver.run({ workspaceId: payload.workspaceId, command: payload.command, args: payload.args as string[], limits, networkAccess: payload.networkAccess === "internet" ? "internet" : "none", userId: context.userId });
       },
     },
     {
