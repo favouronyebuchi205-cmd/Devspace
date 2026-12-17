@@ -62,12 +62,16 @@ export async function POST(request: NextRequest) {
   const baseUrl = process.env.AI_BASE_URL;
   const apiKey = process.env.AI_API_KEY;
   const model = process.env.AI_MODEL;
+  const provider = process.env.AI_PROVIDER ?? "openai-compatible";
+  const useOllama = provider === "ollama";
 
   if (baseUrl && model) {
     try {
-      const upstream = await fetch(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
+      const normalizedBase = baseUrl.replace(/\/$/, "");
+      const endpoint = useOllama ? (normalizedBase.endsWith("/api") ? normalizedBase + "/chat" : normalizedBase + "/api/chat") : normalizedBase + "/chat/completions";
+      const upstream = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
+        headers: { "Content-Type": "application/json", ...(!useOllama && apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
         body: JSON.stringify({
           model,
           messages: [
@@ -97,16 +101,23 @@ export async function POST(request: NextRequest) {
               const lines = buffer.split("\n");
               buffer = lines.pop() ?? "";
               for (const line of lines) {
-                if (!line.startsWith("data:")) continue;
-                const payload = line.slice(5).trim();
-                if (!payload || payload === "[DONE]") continue;
+                if (!line.trim()) continue;
                 try {
-                  const token = JSON.parse(payload)?.choices?.[0]?.delta?.content;
-                  if (typeof token === "string") {
+                  let token: unknown;
+                  if (useOllama) {
+                    const event = JSON.parse(line) as { message?: { content?: string } };
+                    token = event.message?.content;
+                  } else {
+                    if (!line.startsWith("data:")) continue;
+                    const payload = line.slice(5).trim();
+                    if (!payload || payload === "[DONE]") continue;
+                    token = JSON.parse(payload)?.choices?.[0]?.delta?.content;
+                  }
+                  if (typeof token === "string" && token) {
                     assistantText += token;
                     controller.enqueue(encoder.encode(token));
                   }
-                } catch { /* Ignore non-token provider events. */ }
+                } catch { /* Ignore malformed or non-token provider events. */ }
               }
             }
             await persistAssistant(assistantText);
