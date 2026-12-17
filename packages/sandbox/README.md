@@ -5,7 +5,7 @@ The sandbox is a local execution service, not a cloud function. It uses a short-
 ## Security defaults
 
 - Container per command, removed after execution.
-- No network by default.
+- No network by default; internet egress is opt-in and requires a separate explicit confirmation for that run.
 - Read-only container root; only the workspace is writable.
 - Non-root UID, no Linux capabilities, no-new-privileges, PID limit.
 - Memory, CPU share, wall-clock timeout, temporary filesystem and output caps.
@@ -25,7 +25,7 @@ The driver clamps memory, timeout and temporary filesystem sizes. Writable works
 
 ## Supported commands
 
-Node/npm, Python/pip, Git, shell and basic file utilities. Shell runs inside the isolated container, not on the host. Network is disabled, so package installation from public registries requires a future explicit egress feature.
+Node/npm, Python/pip, Git, shell and basic file utilities. Shell runs inside the isolated container, not on the host. Network is disabled by default. For dependency installation, the UI can explicitly approve outbound internet for that individual run; bridge networking does not provide a domain allowlist, so do not enable it for untrusted code.
 
 ## Important
 
