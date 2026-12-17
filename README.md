@@ -5,9 +5,9 @@ DevSpace is the unified SABI AI workspace: the cross-platform assistant, its age
 ## Monorepo layout
 
 - `apps/web` — responsive SABI AI web application, passwordless sign-in, and chat API.
-- `apps/mobile` — planned Android and iOS clients.
+- `apps/mobile` — native Android/iOS client workspace (in progress).\n- `apps/local-runtime` — loopback-only local sandbox service.
 - `packages/agent` — tool registry, policy gate, and sandbox tool adapter.
-- `packages/sandbox` — local-only sandbox contracts and execution driver interface.
+- `packages/sandbox` — local-only Docker execution driver with restricted commands and resource controls.\n- `packages/mobile-brain` — native llama.cpp / llama.rn offline inference adapter.
 - `packages/shared` — shared message and capability contracts.
 - `supabase/migrations` — schema migrations for the existing DevSpace Supabase project.
 
@@ -37,7 +37,7 @@ SABI is being built with separate offline and online brain providers. The agent 
 - Supabase passwordless authentication and session refresh.
 - Per-user conversations and message history in Supabase.
 - Agent tool registry with server-verified approval records.
-- Local sandbox tool adapter, ready for a platform-specific isolated driver.
+- Local Docker sandbox driver and loopback-only local runtime with explicit command confirmation.\n- Native on-device llama.cpp adapter for React Native.
 - RLS enabled on every SABI-owned table.
 
 ## Safety boundaries
@@ -48,4 +48,4 @@ SABI is being built with separate offline and online brain providers. The agent 
 - Existing DevSpace app-builder tables are preserved.
 - Never put service-role or secret API keys in browser code.
 
-The local sandbox driver is not yet implemented. The current package defines its contract and the agent bridge; a secure desktop/local runtime is the next sandbox milestone.
+The local runtime requires Docker on the user's computer and is not available from a hosted server. The browser Sandbox panel connects only to localhost and requires a local runtime token. The native mobile inference adapter requires a native React Native build and a separately downloaded GGUF model; a complete native mobile app shell/model downloader remains to be built.
