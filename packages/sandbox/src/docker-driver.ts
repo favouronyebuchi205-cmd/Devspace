@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, realpath, rm, stat, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, realpath, rm, stat, readdir, readFile, writeFile, lstat, open } from "node:fs/promises";
+import { constants } from "node:fs";
 import path from "node:path";
 import type { LocalSandboxDriver, SandboxLimits, SandboxRunRequest, SandboxRunResult, SandboxWorkspace } from "./index.js";
 
@@ -99,6 +100,56 @@ export class DockerLocalSandboxDriver implements LocalSandboxDriver {
       } catch { /* Ignore incomplete or tampered workspace folders. */ }
     }
     return workspaces.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  private async resolveWorkspaceFile(workspaceId: string, userId: string, relativePath: string, createParents: boolean): Promise<string> {
+    if (!relativePath || relativePath.length > 512 || relativePath.includes("\0") || relativePath.includes("\\") || path.isAbsolute(relativePath)) {
+      throw new Error("Invalid workspace file path.");
+    }
+    const segments = relativePath.split("/");
+    if (segments.some(segment => !segment || segment === "." || segment === ".." || segment.length > 255 || segment.includes(":"))) {
+      throw new Error("Workspace paths must be relative and cannot contain traversal segments.");
+    }
+    const root = await this.workspacePath(workspaceId, userId);
+    let parent = root;
+    for (const segment of segments.slice(0, -1)) {
+      parent = path.join(parent, segment);
+      try {
+        const info = await lstat(parent);
+        if (info.isSymbolicLink() || !info.isDirectory()) throw new Error("Workspace path contains a non-directory or symbolic link.");
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT" || !createParents) throw error;
+        await mkdir(parent, { mode: 0o700 });
+      }
+      const resolvedParent = await realpath(parent);
+      if (!resolvedParent.startsWith(root + path.sep)) throw new Error("Workspace path escaped its project directory.");
+    }
+    const target = path.join(parent, segments[segments.length - 1]);
+    try {
+      const info = await lstat(target);
+      if (info.isSymbolicLink() || !info.isFile()) throw new Error("Workspace file must be a regular file, not a link or directory.");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT" || !createParents) throw error;
+    }
+    return target;
+  }
+
+  async readWorkspaceFile(workspaceId: string, userId: string, relativePath: string): Promise<string> {
+    const target = await this.resolveWorkspaceFile(workspaceId, userId, relativePath, false);
+    const handle = await open(target, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    try {
+      const info = await handle.stat();
+      if (!info.isFile() || info.size > 1_000_000) throw new Error("Only regular files up to 1 MB can be opened in the editor.");
+      return await handle.readFile({ encoding: "utf8" });
+    } finally { await handle.close(); }
+  }
+
+  async writeWorkspaceFile(workspaceId: string, userId: string, relativePath: string, content: string): Promise<void> {
+    if (typeof content !== "string" || Buffer.byteLength(content, "utf8") > 1_000_000) throw new Error("Workspace editor files are limited to 1 MB.");
+    const target = await this.resolveWorkspaceFile(workspaceId, userId, relativePath, true);
+    const handle = await open(target, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0), 0o600);
+    try { await handle.writeFile(content, "utf8"); }
+    finally { await handle.close(); }
   }
 
   private previewName(workspaceId: string, userId: string): string {
