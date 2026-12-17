@@ -12,6 +12,7 @@ export default function SandboxWorkspace() {
   const [label, setLabel] = useState("SABI project");
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [command, setCommand] = useState("node");
+  const [image, setImage] = useState("node:22-bookworm-slim");
   const [argsText, setArgsText] = useState('[ "--version" ]');
   const [confirmed, setConfirmed] = useState(false);
   const [networkAccess, setNetworkAccess] = useState(false);
@@ -57,7 +58,7 @@ export default function SandboxWorkspace() {
       if (!Array.isArray(args) || args.some(value => typeof value !== "string")) throw new Error("Arguments must be a JSON array of strings.");
       const output = await request("/v1/run", {
         method: "POST",
-        body: JSON.stringify({ workspaceId: workspace.id, command, args, confirmed: true, limits: { cpuTimeMs: 30000, memoryMb: 512, diskMb: 512, timeoutMs: 30000 }, networkAccess: networkAccess ? "internet" : "none", confirmedNetworkAccess: networkAccess && confirmed }),
+        body: JSON.stringify({ workspaceId: workspace.id, command, args, image, confirmed: true, limits: { cpuTimeMs: 30000, memoryMb: 512, diskMb: 512, timeoutMs: 30000 }, networkAccess: networkAccess ? "internet" : "none", confirmedNetworkAccess: networkAccess && confirmed }),
       });
       setResult(output); setStatus("Command finished"); setConfirmed(false);
     } catch (e) { setError(e instanceof Error ? e.message : "Command failed."); }
@@ -87,7 +88,7 @@ export default function SandboxWorkspace() {
     </section>
     <section className="sandbox-panel">
       <h2>Run a command</h2><p>Commands execute inside the container, not on your host computer. Network access is disabled unless you separately approve it.</p>
-      <div className="sandbox-command-grid"><label>Command<input value={command} onChange={e=>setCommand(e.target.value)} placeholder="node"/></label><label>Arguments (JSON array)<textarea rows={2} value={argsText} onChange={e=>setArgsText(e.target.value)}/></label></div>
+      <div className="sandbox-command-grid"><label>Runtime image<select value={image} onChange={e=>setImage(e.target.value)}><option value="node:22-bookworm-slim">Node.js 22</option><option value="python:3.12-slim">Python 3.12</option></select></label><label>Command<input value={command} onChange={e=>setCommand(e.target.value)} placeholder="node"/></label><label>Arguments (JSON array)<textarea rows={2} value={argsText} onChange={e=>setArgsText(e.target.value)}/></label></div>
       <label className="sandbox-confirm"><input type="checkbox" checked={networkAccess} onChange={e=>setNetworkAccess(e.target.checked)}/> Allow outbound internet for dependency installation (only when this command is approved).</label>
       <label className="sandbox-confirm"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I understand this runs code inside my local sandbox and I approve this command.</label>
       <button className="sandbox-run" onClick={runCommand} disabled={busy || !workspace || !token.trim() || !confirmed}><Play size={15}/>{busy?"Running...":"Run command"}</button>
