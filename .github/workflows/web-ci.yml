@@ -20,6 +20,7 @@ jobs:
           node-version: 22
       - run: npm install --ignore-scripts
       - run: npm run test:sandbox
+      - run: npm run typecheck:mobile
       - run: npm run build:web
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://nkwgtbesbcgyyawaqyik.supabase.co
