@@ -31,7 +31,7 @@ export class HttpLocalSandboxDriver implements LocalSandboxDriver {
     return this.request<SandboxRunResult>("/v1/run", {
       method: "POST",
       body: JSON.stringify({
-        workspaceId: request.workspaceId, command: request.command, args: request.args,
+        workspaceId: request.workspaceId, command: request.command, args: request.args, image: request.image,
         limits: request.limits, confirmed: true,
         networkAccess: request.networkAccess === "internet" ? "internet" : "none",
         confirmedNetworkAccess: request.networkAccess === "internet",
