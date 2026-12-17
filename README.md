@@ -27,6 +27,10 @@ Add your local and deployed app URLs to the Supabase Auth redirect URL allowlist
 
 Set `AI_BASE_URL`, `AI_MODEL`, and (if required) `AI_API_KEY` in `apps/web/.env.local`. The API expects an OpenAI-compatible `/chat/completions` endpoint. Provider secrets stay server-side.
 
+## AI brains
+
+SABI is being built with separate offline and online brain providers. The agent package now includes a provider contract, local Ollama adapter for desktop development, and routing preference logic. See [docs/AI-BRAINS.md](docs/AI-BRAINS.md) for the model recommendations and the planned native llama.cpp integration. Gemini or Grok can be configured later as a cloud provider; their API keys will remain server-side.
+
 ## Current implementation
 
 - Responsive dashboard and streamed chat UI.
