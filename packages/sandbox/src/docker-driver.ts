@@ -57,10 +57,14 @@ export class DockerLocalSandboxDriver implements LocalSandboxDriver {
 
   private async workspacePath(workspaceId: string, userId: string): Promise<string> {
     assertId(workspaceId);
-    const ownerRoot = await realpath(this.userRoot(userId));
-    const resolved = await realpath(path.join(ownerRoot, workspaceId));
-    if (!resolved.startsWith(ownerRoot + path.sep)) throw new Error("Workspace path escaped its owner directory.");
-    return resolved;
+    const ownerPath = this.userRoot(userId);
+    const ownerRoot = await realpath(ownerPath);
+    if (ownerRoot !== ownerPath) throw new Error("Invalid sandbox owner directory.");
+    const workspaceRoot = await realpath(path.join(ownerRoot, workspaceId));
+    if (!workspaceRoot.startsWith(ownerRoot + path.sep)) throw new Error("Workspace path escaped its owner directory.");
+    const projectPath = await realpath(path.join(workspaceRoot, "project"));
+    if (!projectPath.startsWith(workspaceRoot + path.sep)) throw new Error("Project path escaped its workspace.");
+    return projectPath;
   }
 
   async createWorkspace(label: string, userId: string): Promise<SandboxWorkspace> {
