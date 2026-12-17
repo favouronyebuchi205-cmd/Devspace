@@ -37,7 +37,7 @@ async function readBody(req: IncomingMessage): Promise<any> {
   let raw = "";
   for await (const chunk of req) {
     raw += chunk.toString();
-    if (raw.length > 32_000) throw new Error("Request body too large.");
+    if (raw.length > 1_100_000) throw new Error("Request body too large.");
   }
   return raw ? JSON.parse(raw) : {};
 }
@@ -55,6 +55,18 @@ const server = createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/health") return send(res, 200, { status: "ok", executionLocation: "local", docker: true }, origin);
   if (!authorized(req, token)) return send(res, 401, { error: "Local runtime authorization required." }, origin);
   try {
+    if (req.method === "GET" && url.pathname === "/v1/file") {
+      const workspaceId = url.searchParams.get("workspaceId") ?? "";
+      const relativePath = url.searchParams.get("path") ?? "";
+      const content = await driver.readWorkspaceFile(workspaceId, LOCAL_USER, relativePath);
+      return send(res, 200, { content }, origin);
+    }
+    if (req.method === "PUT" && url.pathname === "/v1/file") {
+      const input = await readBody(req);
+      if (input.confirmed !== true) return send(res, 403, { error: "Explicit confirmation is required before saving a workspace file." }, origin);
+      await driver.writeWorkspaceFile(String(input.workspaceId ?? ""), LOCAL_USER, String(input.path ?? ""), String(input.content ?? ""));
+      return send(res, 200, { saved: true }, origin);
+    }
     if (req.method === "GET" && url.pathname === "/v1/workspaces") {
       const workspaces = await driver.listWorkspaces(LOCAL_USER);
       return send(res, 200, workspaces, origin);
