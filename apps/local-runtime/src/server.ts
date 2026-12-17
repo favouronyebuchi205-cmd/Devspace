@@ -11,7 +11,7 @@ const CONFIG_DIR = path.join(os.homedir(), ".devspace");
 const TOKEN_FILE = path.join(CONFIG_DIR, "local-runtime.token");
 const WORKSPACE_ROOT = path.join(CONFIG_DIR, "sandbox-workspaces");
 const LOCAL_USER = "local-device-owner";
-const ALLOWED_ORIGINS = new Set(["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:19006", "http://127.0.0.1:19006"]);
+const ALLOWED_ORIGINS = new Set(["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:19006", "http://127.0.0.1:19006", ...(process.env.DEVSPACE_ALLOWED_ORIGINS ?? "").split(",").map(value => value.trim()).filter(Boolean)]);
 async function getToken(): Promise<string> {
   await mkdir(CONFIG_DIR, { recursive: true, mode: 0o700 });
   try { return (await readFile(TOKEN_FILE, "utf8")).trim(); }
@@ -48,7 +48,7 @@ const server = createServer(async (req, res) => {
   const origin = req.headers.origin;
   if (origin && !ALLOWED_ORIGINS.has(origin)) return send(res, 403, { error: "Origin not allowed." });
   if (req.method === "OPTIONS") {
-    res.writeHead(204, { "Access-Control-Allow-Origin": origin && ALLOWED_ORIGINS.has(origin) ? origin : "null", "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS", "Access-Control-Allow-Headers": "Authorization,Content-Type", "Access-Control-Max-Age": "600", Vary: "Origin" });
+    res.writeHead(204, { "Access-Control-Allow-Origin": origin && ALLOWED_ORIGINS.has(origin) ? origin : "null", "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS", "Access-Control-Allow-Headers": "Authorization,Content-Type", "Access-Control-Allow-Private-Network": "true", "Access-Control-Max-Age": "600", Vary: "Origin" });
     return res.end();
   }
   const url = new URL(req.url ?? "/", "http://" + HOST + ":" + PORT);
