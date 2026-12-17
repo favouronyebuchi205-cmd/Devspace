@@ -25,9 +25,9 @@ Ollama normally listens on 127.0.0.1:11434. Never expose this port publicly. In 
 
 Sizes are approximate and depend on the Ollama tag/quantization. RAM use is higher than the file size. Speed depends on the device, context length and thermal limits. The small model is a fallback, not equivalent to a large hosted model.
 
-## Online brain (later)
+## Online brain (when keys are supplied)
 
-Gemini, Grok, or another provider can be added through a separate cloud adapter. The provider base URL, model name and API key belong in server environment variables or a secret manager. Never put provider secrets in browser code, mobile app bundles, Git commits or Supabase client configuration.
+Gemini, Grok, or another OpenAI-compatible provider can be configured through the existing cloud adapter using `CLOUD_AI_BASE_URL`, `CLOUD_AI_MODEL` and `CLOUD_AI_API_KEY`. The provider base URL, model name and API key belong in server environment variables or a secret manager. Never put provider secrets in browser code, mobile app bundles, Git commits or Supabase client configuration.
 
 ## Routing rules
 
@@ -39,4 +39,4 @@ Gemini, Grok, or another provider can be added through a separate cloud adapter.
 
 ## Implementation status
 
-The repository now has brain provider contracts, provider selection logic and a desktop Ollama adapter. The Next.js chat route is not yet wired to the brain router. Native Android/iOS llama.rn integration is not yet implemented because the current client is web-only and the mobile workspace is not present. This is a reusable foundation, not a claim that offline inference already runs inside the SABI app.
+The repository includes provider contracts, an explicit offline/online router, a desktop Ollama adapter, an OpenAI-compatible cloud adapter, and a Next.js chat route that calls the router. The web chat defaults to offline and does not silently fall back to cloud; selecting Online is an explicit per-chat choice. A native Android/iOS Expo app uses llama.rn for on-device GGUF inference and includes model download/import, load/unload and local chat. Native device builds still need to be produced and tested on real Android/iOS hardware.
