@@ -1,0 +1,56 @@
+import { afterEach, beforeEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { DockerLocalSandboxDriver } from "../src/docker-driver.js";
+
+let temp: string;
+let fakeDocker: string;
+let logFile: string;
+const userId = "test-user";
+const limits = { cpuTimeMs: 5000, memoryMb: 512, diskMb: 512, timeoutMs: 5000 };
+
+beforeEach(async () => {
+  temp = await mkdtemp(path.join(os.tmpdir(), "devspace-sandbox-test-"));
+  fakeDocker = path.join(temp, "docker-fake.sh");
+  logFile = path.join(temp, "docker-args.log");
+  await writeFile(fakeDocker, '#!/bin/sh\nif [ "$1" = "version" ]; then echo 27.0; exit 0; fi\nprintf "%s\\n" "$@" > "$SANDBOX_ARGS_LOG"\necho "sandbox ok"\n');
+  await chmod(fakeDocker, 0o755);
+  process.env.SANDBOX_ARGS_LOG = logFile;
+});
+afterEach(async () => {
+  delete process.env.SANDBOX_ARGS_LOG;
+  await rm(temp, { recursive: true, force: true });
+});
+
+test("creates a user-owned workspace and runs an isolated command", async () => {
+  const driver = new DockerLocalSandboxDriver({ rootDirectory: path.join(temp, "workspaces"), dockerBinary: fakeDocker });
+  await driver.initialize();
+  const workspace = await driver.createWorkspace("test project", userId);
+  const result = await driver.run({ workspaceId: workspace.id, userId, command: "node", args: ["--version"], limits });
+  assert.equal(result.exitCode, 0);
+  assert.match(result.stdout, /sandbox ok/);
+  const args = await readFile(logFile, "utf8");
+  assert.match(args, /--network=none/);
+  assert.match(args, /--read-only/);
+  assert.match(args, /--cap-drop=ALL/);
+  await driver.destroyWorkspace(workspace.id, userId);
+});
+
+test("rejects unapproved internet access", async () => {
+  const driver = new DockerLocalSandboxDriver({ rootDirectory: path.join(temp, "workspaces"), dockerBinary: fakeDocker });
+  await driver.initialize();
+  const workspace = await driver.createWorkspace("network test", userId);
+  await assert.rejects(() => driver.run({
+    workspaceId: workspace.id, userId, command: "npm", args: ["install"], limits, networkAccess: "internet",
+  }), /explicit user confirmation/i);
+});
+
+test("requires a valid owner-scoped workspace and allowlisted command", async () => {
+  const driver = new DockerLocalSandboxDriver({ rootDirectory: path.join(temp, "workspaces"), dockerBinary: fakeDocker });
+  await driver.initialize();
+  const workspace = await driver.createWorkspace("owner test", userId);
+  await assert.rejects(() => driver.run({ workspaceId: workspace.id, userId: "another-user", command: "node", args: [], limits }));
+  await assert.rejects(() => driver.run({ workspaceId: workspace.id, userId, command: "curl", args: [], limits }), /allowlist/i);
+});
