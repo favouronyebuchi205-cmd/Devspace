@@ -27,11 +27,11 @@ Add your local and deployed app URLs to the Supabase Auth redirect URL allowlist
 
 ## Model provider
 
-Set `AI_BASE_URL`, `AI_MODEL`, and (if required) `AI_API_KEY` in `apps/web/.env.local`. The API expects an OpenAI-compatible `/chat/completions` endpoint. Provider secrets stay server-side.
+Set `AI_PROVIDER`, `AI_BASE_URL`, `AI_MODEL`, and (if required) `AI_API_KEY` in `apps/web/.env.local`. Use `AI_PROVIDER=ollama` for a local desktop Ollama server (no key), or `AI_PROVIDER=openai-compatible` for Gemini, Grok or another compatible cloud endpoint. Provider secrets stay server-side.
 
 ## Local sandbox
 
-Install Docker on the same computer, pull `node:22-bookworm-slim`, then run `npm run dev:local`. The service listens only on `127.0.0.1:4317` and creates a local token at `~/.devspace/local-runtime.token`. Open the Sandbox tab in your locally running web app and paste that token. Commands run only after explicit confirmation; internet access is off unless separately approved. See [apps/local-runtime/README.md](apps/local-runtime/README.md).
+Install Docker on the same computer, pull `node:22-bookworm-slim` and `python:3.12-slim`, then run `npm run dev:local`. The service listens only on `127.0.0.1:4317` and creates a local token at `~/.devspace/local-runtime.token`. Open the Sandbox tab in your locally running web app and paste that token. Commands run only after explicit confirmation; internet access is off unless separately approved. See [apps/local-runtime/README.md](apps/local-runtime/README.md).
 
 ## Mobile offline app
 
