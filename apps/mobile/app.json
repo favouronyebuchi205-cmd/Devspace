@@ -7,11 +7,28 @@
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
-    "ios": { "bundleIdentifier": "com.devspace.sabiai", "supportsTablet": true },
-    "android": { "package": "com.devspace.sabiai" },
+    "ios": {
+      "bundleIdentifier": "com.devspace.sabiai",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.devspace.sabiai"
+    },
     "plugins": [
       "expo-document-picker",
-      ["llama.rn", { "enableEntitlements": true, "entitlementsProfile": "production", "forceCxx20": true, "enableOpenCL": true }]
+      [
+        "expo-build-properties",
+        {}
+      ],
+      [
+        "llama.rn",
+        {
+          "enableEntitlements": true,
+          "entitlementsProfile": "production",
+          "forceCxx20": true,
+          "enableOpenCL": true
+        }
+      ]
     ]
   }
 }
