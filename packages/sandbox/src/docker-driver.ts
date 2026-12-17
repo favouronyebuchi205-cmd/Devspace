@@ -99,7 +99,7 @@ export class DockerLocalSandboxDriver implements LocalSandboxDriver {
       "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128",
       "--memory", memory, "--memory-swap", memory, "--cpus=1",
       "--user=" + uid + ":" + gid,
-      "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=" + tmpSize + ",uid=" + uid + ",gid=" + gid",
+      "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=" + tmpSize + ",uid=" + uid + ",gid=" + gid,
       "--mount", "type=bind,source=" + workspacePath + ",target=/workspace",
       "--workdir", "/workspace", "--env", "HOME=/tmp", this.image,
       request.command, ...request.args,
