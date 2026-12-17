@@ -243,6 +243,7 @@ export class DockerLocalSandboxDriver implements LocalSandboxDriver {
 
   async destroyWorkspace(workspaceId: string, userId: string): Promise<void> {
     const root = await this.workspacePath(workspaceId, userId);
+    await this.stopPreview(workspaceId, userId);
     await rm(path.dirname(root), { recursive: true, force: true, maxRetries: 2 });
   }
 
