@@ -23,6 +23,9 @@ export class HttpLocalSandboxDriver implements LocalSandboxDriver {
     if (!response.ok) throw new Error(payload.error ?? "Local sandbox runtime request failed.");
     return payload;
   }
+  async listWorkspaces(_userId: string): Promise<SandboxWorkspace[]> {
+    return this.request<SandboxWorkspace[]>("/v1/workspaces");
+  }
   async createWorkspace(label: string, _userId: string): Promise<SandboxWorkspace> {
     return this.request<SandboxWorkspace>("/v1/workspaces", { method: "POST", body: JSON.stringify({ label }) });
   }
