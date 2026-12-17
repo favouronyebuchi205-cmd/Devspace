@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Code2, LoaderCircle, Play, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { Code2, FileCode2, LoaderCircle, Play, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
 
 type Workspace = { id: string; rootPath: string; createdAt: string };
 type RunResult = { exitCode: number; stdout: string; stderr: string; durationMs: number };
@@ -19,6 +19,9 @@ export default function SandboxWorkspace() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<RunResult | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
+  const [filePath, setFilePath] = useState("README.md");
+  const [fileContent, setFileContent] = useState("");
+  const [fileStatus, setFileStatus] = useState("");
   const [error, setError] = useState("");
 
   async function request(path: string, init: RequestInit = {}) {
@@ -51,6 +54,26 @@ export default function SandboxWorkspace() {
     } catch (e) { setError(e instanceof Error ? e.message : "Could not create workspace."); }
     finally { setBusy(false); }
   }
+
+  async function openFile() {
+    setBusy(true); setError(""); setFileStatus("");
+    try {
+      if (!workspace) throw new Error("Create a workspace first.");
+      const data = await request("/v1/file?workspaceId=" + encodeURIComponent(workspace.id) + "&path=" + encodeURIComponent(filePath));
+      setFileContent(data.content); setFileStatus("File opened");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not open file."); }
+    finally { setBusy(false); }
+  }
+  async function saveFile() {
+    setBusy(true); setError(""); setFileStatus("");
+    try {
+      if (!workspace) throw new Error("Create a workspace first.");
+      await request("/v1/file", { method: "PUT", body: JSON.stringify({ workspaceId: workspace.id, path: filePath, content: fileContent, confirmed: true }) });
+      setFileStatus("Saved to local workspace");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not save file."); }
+    finally { setBusy(false); }
+  }
+
   async function runCommand() {
     setBusy(true); setError(""); setResult(null);
     try {
@@ -114,6 +137,12 @@ export default function SandboxWorkspace() {
     <section className="sandbox-panel">
       <div className="sandbox-panel-title"><div><h2>Workspace</h2><p>A persistent project folder on this computer.</p></div>{workspace && <button className="sandbox-danger" onClick={destroyWorkspace} disabled={busy}><Trash2 size={14}/> Delete</button>}</div>
       {workspace ? <div className="workspace-info"><strong>{label}</strong><code>{workspace.rootPath}</code><span>Workspace ID: {workspace.id}</span></div> : <div className="sandbox-token-row"><input value={label} onChange={e=>setLabel(e.target.value)} placeholder="Workspace name"/><button onClick={createWorkspace} disabled={busy || !token.trim()}>{busy?<LoaderCircle className="spin" size={15}/>:<><Plus size={15}/> Create workspace</>}</button></div>}
+    </section>
+    <section className="sandbox-panel">
+      <div className="sandbox-panel-title"><div><h2>Workspace files</h2><p>Open or create text files inside your local project. Maximum 1 MB per file.</p></div><FileCode2 size={18}/></div>
+      <div className="sandbox-token-row"><input value={filePath} onChange={e=>setFilePath(e.target.value)} placeholder="src/index.ts"/><button onClick={openFile} disabled={busy || !workspace || !token.trim()}>Open file</button></div>
+      <textarea className="sandbox-editor" rows={12} value={fileContent} onChange={e=>setFileContent(e.target.value)} placeholder="File content..."/>
+      <div className="sandbox-panel-title"><span className="sandbox-hint">{fileStatus || "Save creates the file if it does not exist."}</span><button onClick={saveFile} disabled={busy || !workspace || !token.trim()}><Save size={14}/> Save file</button></div>
     </section>
     <section className="sandbox-panel">
       <h2>Run a command</h2><p>Commands execute inside the container, not on your host computer. Outbound network access is disabled.</p>
