@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ArrowUp, Bot, LoaderCircle, Plus, Sparkles, User } from "lucide-react";
+import { ArrowUp, Bot, Check, Copy, LoaderCircle, MessageSquare, Plus, Sparkles, Square, User } from "lucide-react";
 
 type Message = { id: string; role: "user" | "assistant"; content: string };
+type Conversation = { id: string; title: string; updated_at: string; execution_mode: string };
 
 export default function ChatWorkspace() {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -13,7 +14,52 @@ export default function ChatWorkspace() {
   const [notice, setNotice] = useState("");
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [brainMode, setBrainMode] = useState<"offline" | "online">("offline");
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  async function refreshHistory() {
+    setHistoryLoading(true);
+    try {
+      const response = await fetch("/api/conversations", { cache: "no-store" });
+      if (!response.ok) return;
+      const data = await response.json();
+      setConversations(Array.isArray(data.conversations) ? data.conversations : []);
+    } finally { setHistoryLoading(false); }
+  }
+  useEffect(() => { void refreshHistory(); }, []);
+
+  async function openConversation(id: string) {
+    if (busy) return;
+    setHistoryLoading(true); setNotice("");
+    try {
+      const response = await fetch("/api/conversations?conversationId=" + encodeURIComponent(id), { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Could not open conversation.");
+      setConversationId(data.conversation.id);
+      setBrainMode(data.conversation.execution_mode === "cloud" ? "online" : "offline");
+      setMessages((data.messages ?? []).map((m: Message) => ({ id: m.id, role: m.role, content: m.content })));
+      setHistoryOpen(false);
+      requestAnimationFrame(() => endRef.current?.scrollIntoView({ behavior: "smooth" }));
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not open conversation."); }
+    finally { setHistoryLoading(false); }
+  }
+
+  async function copyMessage(message: Message) {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopiedId(message.id);
+      window.setTimeout(() => setCopiedId(null), 1400);
+    } catch { setNotice("Clipboard access is unavailable in this browser."); }
+  }
+
+  function startNewChat() {
+    abortRef.current?.abort();
+    setMessages([]); setNotice(""); setConversationId(null); setDraft("");
+  }
 
   async function send(event?: FormEvent) {
     event?.preventDefault();
@@ -25,12 +71,18 @@ export default function ChatWorkspace() {
     const assistantId = crypto.randomUUID();
     setMessages([...next, { id: assistantId, role: "assistant", content: "" }]);
     setBusy(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
     try {
       const response = await fetch("/api/chat", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: text, conversationId, brainMode }),
+        signal: controller.signal,
       });
-      if (!response.ok || !response.body) { const failure = await response.json().catch(() => ({})); throw new Error(failure.error ?? "SABI could not start this response. Check the server and try again."); }
+      if (!response.ok || !response.body) {
+        const failure = await response.json().catch(() => ({}));
+        throw new Error(failure.error ?? "SABI could not start this response. Check the server and try again.");
+      }
       const savedConversationId = response.headers.get("X-SABI-CONVERSATION-ID");
       if (savedConversationId) setConversationId(savedConversationId);
       const reader = response.body.getReader();
@@ -45,25 +97,56 @@ export default function ChatWorkspace() {
       answer += decoder.decode();
       if (answer) setMessages(current => current.map(m => m.id === assistantId ? { ...m, content: answer } : m));
     } catch (error) {
-      const reason = error instanceof Error ? error.message : "Something went wrong.";
-      setNotice(reason);
-      setMessages(current => current.map(m => m.id === assistantId ? { ...m, content: "I couldn't complete that response. Please try again." } : m));
+      if (controller.signal.aborted) {
+        setMessages(current => current.map(m => m.id === assistantId ? { ...m, content: m.content || "Generation stopped." } : m));
+        setNotice("Response stopped.");
+      } else {
+        const reason = error instanceof Error ? error.message : "Something went wrong.";
+        setNotice(reason);
+        setMessages(current => current.map(m => m.id === assistantId ? { ...m, content: "I couldn't complete that response. Please try again." } : m));
+      }
     } finally {
+      abortRef.current = null;
       setBusy(false);
+      void refreshHistory();
       requestAnimationFrame(() => endRef.current?.scrollIntoView({ behavior: "smooth" }));
     }
   }
 
   return <div className="chat-workspace">
-    <div className="chat-heading"><div><div className="eyebrow">YOUR AI ASSISTANT</div><h1>AI Chat</h1><p>Ask, explore, plan and create with SABI.</p></div><button className="chat-new" onClick={() => { setMessages([]); setNotice(""); setConversationId(null); }}><Plus size={16}/> New chat</button></div>
+    <div className="chat-heading">
+      <div><div className="eyebrow">YOUR AI ASSISTANT</div><h1>AI Chat</h1><p>Ask, explore, plan and create with SABI.</p></div>
+      <div className="chat-heading-actions">
+        <button className="chat-history-toggle" onClick={() => { setHistoryOpen(value => !value); if (!historyOpen) void refreshHistory(); }}><MessageSquare size={15}/> History</button>
+        <button className="chat-new" onClick={startNewChat}><Plus size={16}/> New chat</button>
+      </div>
+    </div>
+    {historyOpen && <section className="chat-history-panel">
+      <div className="chat-history-title"><strong>Recent conversations</strong><span>{historyLoading ? "Loading…" : conversations.length + " saved"}</span></div>
+      {conversations.length === 0 ? <p className="chat-history-empty">Your saved conversations will appear here.</p> : conversations.map(item =>
+        <button key={item.id} className={"chat-history-item " + (conversationId === item.id ? "selected" : "")} onClick={() => void openConversation(item.id)} disabled={historyLoading || busy}>
+          <span>{item.title || "Untitled conversation"}</span><small>{item.execution_mode === "cloud" ? "ONLINE" : "OFFLINE"} · {new Date(item.updated_at).toLocaleDateString()}</small>
+        </button>
+      )}
+    </section>}
     <div className="chat-thread">
-      {messages.length === 0 ? <div className="chat-empty"><div className="chat-empty-icon"><Sparkles size={25}/></div><h2>What can I help you with?</h2><p>Start a conversation. Your messages stay in this session for now.</p><div className="chat-prompts">{["Help me organise my week","Explain a difficult topic simply","Help me plan a new project"].map(p => <button key={p} onClick={() => setDraft(p)}>{p}</button>)}</div></div> :
-        messages.map(m => <div className={`chat-message ${m.role}`} key={m.id}><div className="message-avatar">{m.role === "assistant" ? <Bot size={17}/> : <User size={16}/>}</div><div className="message-body"><span>{m.role === "assistant" ? "SABI" : "YOU"}</span><p>{m.content || (busy ? " " : "No response")}{m.role === "assistant" && busy && !m.content && <i className="typing-dot"/>}</p></div></div>)}
+      {messages.length === 0 ? <div className="chat-empty"><div className="chat-empty-icon"><Sparkles size={25}/></div><h2>What can I help you with?</h2><p>Start a conversation. Your saved chats can be reopened from History.</p><div className="chat-prompts">{["Help me organise my week","Explain a difficult topic simply","Help me plan a new project"].map(p => <button key={p} onClick={() => setDraft(p)}>{p}</button>)}</div></div> :
+        messages.map(m => <div className={"chat-message " + m.role} key={m.id}>
+          <div className="message-avatar">{m.role === "assistant" ? <Bot size={17}/> : <User size={16}/>}</div>
+          <div className="message-body"><span>{m.role === "assistant" ? "SABI" : "YOU"}</span><p>{m.content || (busy ? " " : "No response")}{m.role === "assistant" && busy && !m.content && <i className="typing-dot"/>}</p>
+            {m.role === "assistant" && m.content && <button className="message-copy" onClick={() => void copyMessage(m)}>{copiedId === m.id ? <Check size={12}/> : <Copy size={12}/>} {copiedId === m.id ? "Copied" : "Copy"}</button>}
+          </div>
+        </div>)}
       <div ref={endRef}/>
     </div>
     {notice && <div className="chat-notice">{notice}</div>}
     <div className="chat-brain-picker"><label htmlFor="sabi-brain-mode">Response brain</label><select id="sabi-brain-mode" value={brainMode} onChange={e => setBrainMode(e.target.value as "offline" | "online")} disabled={busy}><option value="offline">Offline · private local model</option><option value="online">Online · cloud model (explicit)</option></select><span>{brainMode === "offline" ? "Uses the local Ollama brain on this web server. No cloud fallback." : "Sends this message to your configured cloud provider."}</span></div>
-    <form className="chat-composer" onSubmit={send}><textarea value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Message SABI..." rows={2}/><div className="chat-compose-bottom"><span>Enter to send · Shift + Enter for a new line</span><button className="send-button" disabled={busy || !draft.trim()} aria-label="Send message">{busy ? <LoaderCircle className="spin" size={17}/> : <ArrowUp size={18}/>}</button></div></form>
+    <form className="chat-composer" onSubmit={send}>
+      <textarea value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Message SABI..." rows={2}/>
+      <div className="chat-compose-bottom"><span>Enter to send · Shift + Enter for a new line</span>
+        {busy ? <button type="button" className="stop-button" onClick={() => abortRef.current?.abort()} aria-label="Stop response"><Square size={13}/> Stop</button> : <button className="send-button" disabled={!draft.trim()} aria-label="Send message"><ArrowUp size={18}/></button>}
+      </div>
+    </form>
     <p className="chat-disclaimer">SABI can make mistakes. Check important information.</p>
   </div>;
 }
