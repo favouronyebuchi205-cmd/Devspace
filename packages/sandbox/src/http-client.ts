@@ -36,6 +36,14 @@ export class HttpLocalSandboxDriver implements LocalSandboxDriver {
   async createWorkspace(label: string, _userId: string): Promise<SandboxWorkspace> {
     return this.request<SandboxWorkspace>("/v1/workspaces", { method: "POST", body: JSON.stringify({ label }) });
   }
+  async readWorkspaceFile(workspaceId: string, _userId: string, relativePath: string): Promise<string> {
+    const query = new URLSearchParams({ workspaceId, path: relativePath });
+    const result = await this.request<{ content: string }>("/v1/file?" + query.toString());
+    return result.content;
+  }
+  async writeWorkspaceFile(workspaceId: string, _userId: string, relativePath: string, content: string): Promise<void> {
+    await this.request("/v1/file", { method: "PUT", body: JSON.stringify({ workspaceId, path: relativePath, content, confirmed: true }) });
+  }
   async run(request: SandboxRunRequest): Promise<SandboxRunResult> {
     if (!await this.options.confirmRun(request)) throw new Error("Local user declined sandbox execution.");
     return this.request<SandboxRunResult>("/v1/run", {
