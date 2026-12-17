@@ -13,6 +13,7 @@
     "dev:mobile": "npm run start --workspace @devspace/mobile",
     "android:mobile": "npm run android --workspace @devspace/mobile",
     "ios:mobile": "npm run ios --workspace @devspace/mobile",
-    "test:sandbox": "tsx --test packages/sandbox/test/*.test.ts"
+    "test:sandbox": "tsx --test packages/sandbox/test/*.test.ts",
+    "typecheck:mobile": "npm run typecheck --workspace @devspace/mobile"
   }
 }
