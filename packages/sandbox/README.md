@@ -21,7 +21,7 @@ The sandbox is a local execution service, not a cloud function. It uses a short-
 
 ## Resource limits
 
-The driver clamps memory, timeout and temporary filesystem sizes. Writable workspace disk use is checked after a command; a strict live disk quota requires filesystem/project quotas on the host and is not falsely represented as enforced by Docker bind mounts. CPU share is capped at one core; cpuTimeMs is a bounded budget field, not an operating-system CPU-time counter.
+The driver clamps memory, timeout and temporary filesystem sizes. It can also launch a persistent local preview container on an internal Docker network; the preview port is published only to 127.0.0.1 and the preview has no internet egress. Writable workspace disk use is checked after a command; a strict live disk quota requires filesystem/project quotas on the host and is not falsely represented as enforced by Docker bind mounts. CPU share is capped at one core; cpuTimeMs is a bounded budget field, not an operating-system CPU-time counter.
 
 ## Supported commands
 
