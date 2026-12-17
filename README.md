@@ -5,9 +5,11 @@ DevSpace is the unified SABI AI workspace: the cross-platform assistant, its age
 ## Monorepo layout
 
 - `apps/web` — responsive SABI AI web application, passwordless sign-in, and chat API.
-- `apps/mobile` — native Android/iOS client workspace (in progress).\n- `apps/local-runtime` — loopback-only local sandbox service.
+- `apps/mobile` — native Android/iOS client workspace (in progress). 
+- `apps/local-runtime` — loopback-only local sandbox service.
 - `packages/agent` — tool registry, policy gate, and sandbox tool adapter.
-- `packages/sandbox` — local-only Docker execution driver with restricted commands and resource controls.\n- `packages/mobile-brain` — native llama.cpp / llama.rn offline inference adapter.
+- `packages/sandbox` — local-only Docker execution driver with restricted commands and resource controls. 
+- `packages/mobile-brain` — native llama.cpp / llama.rn offline inference adapter.
 - `packages/shared` — shared message and capability contracts.
 - `supabase/migrations` — schema migrations for the existing DevSpace Supabase project.
 
@@ -29,7 +31,7 @@ Set `AI_BASE_URL`, `AI_MODEL`, and (if required) `AI_API_KEY` in `apps/web/.env.
 
 ## AI brains
 
-SABI is being built with separate offline and online brain providers. The agent package now includes a provider contract, local Ollama adapter for desktop development, and routing preference logic. See [docs/AI-BRAINS.md](docs/AI-BRAINS.md) for the model recommendations and the planned native llama.cpp integration. Gemini or Grok can be configured later as a cloud provider; their API keys will remain server-side.
+SABI has separate offline and online brain adapters. The agent package includes the provider contract, local Ollama adapter, OpenAI-compatible cloud adapter, brain router and task planner. The native mobile adapter uses llama.rn (llama.cpp) for local GGUF models. See [docs/AI-BRAINS.md](docs/AI-BRAINS.md) and [docs/LOCAL-OFFLINE-AND-SANDBOX.md](docs/LOCAL-OFFLINE-AND-SANDBOX.md). Gemini or Grok can be configured later through server-only environment variables.
 
 ## Current implementation
 
@@ -37,7 +39,8 @@ SABI is being built with separate offline and online brain providers. The agent 
 - Supabase passwordless authentication and session refresh.
 - Per-user conversations and message history in Supabase.
 - Agent tool registry with server-verified approval records.
-- Local Docker sandbox driver and loopback-only local runtime with explicit command confirmation.\n- Native on-device llama.cpp adapter for React Native.
+- Local Docker sandbox driver and loopback-only local runtime with explicit command confirmation. 
+- Native on-device llama.cpp adapter for React Native.
 - RLS enabled on every SABI-owned table.
 
 ## Safety boundaries
