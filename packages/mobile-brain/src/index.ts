@@ -36,21 +36,31 @@ export class OnDeviceQwenBrain {
     let notify: (() => void) | undefined;
     let finished = false;
     let failure: unknown;
-    const task = this.context.completion({
+    const activeContext = this.context;
+    const abort = () => { void activeContext.stopCompletion?.(); notify?.(); };
+    options.signal?.addEventListener("abort", abort, { once: true });
+    const task = activeContext.completion({
       messages, n_predict: options.maxTokens ?? 512, temperature: options.temperature ?? 0.7,
-      stop: ["</s>", "<|im_end|>"],
+      stop: ["</s>", "<|im_end|>", "<|endoftext|>"],
     }, event => {
       const chunk = event.token ?? event.content;
       if (chunk) { queue.push(chunk); notify?.(); }
     }).catch(error => { failure = error; }).finally(() => { finished = true; notify?.(); });
-    while (!finished || queue.length) {
-      if (options.signal?.aborted) throw new Error("Generation cancelled.");
-      const chunk = queue.shift();
-      if (chunk) yield chunk;
-      else await new Promise<void>(resolve => { notify = resolve; });
+    try {
+      while (!finished || queue.length) {
+        if (options.signal?.aborted) {
+          await activeContext.stopCompletion?.();
+          throw new Error("Generation cancelled.");
+        }
+        const chunk = queue.shift();
+        if (chunk) yield chunk;
+        else await new Promise<void>(resolve => { notify = resolve; });
+      }
+      await task;
+      if (failure) throw failure;
+    } finally {
+      options.signal?.removeEventListener("abort", abort);
     }
-    await task;
-    if (failure) throw failure;
   }
   async unload(): Promise<void> {
     const current = this.context;
