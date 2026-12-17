@@ -1,0 +1,17 @@
+# SABI local AI and sandbox
+
+## Offline brain
+
+packages/mobile-brain wraps llama.rn 0.13.0, a React Native binding of llama.cpp. It loads GGUF models directly from app-private storage on Android/iOS native builds using the React Native New Architecture. It cannot run in a normal browser or Expo Go. Model weights are downloaded/imported separately; they are not committed to Git.
+
+## Local sandbox
+
+packages/sandbox contains the Docker driver. apps/local-runtime is the loopback-only local service. It generates a local bearer token, restricts origins, and requires explicit confirmation for code execution and workspace deletion.
+
+The Docker driver uses a no-network, read-only-root, non-root container with a writable per-user workspace mount, dropped capabilities, no-new-privileges, PID/memory/CPU/time/output constraints. It never mounts host secrets or the Docker socket into the sandbox.
+
+Writable bind-mount disk usage is checked after a command; hard live quotas require host filesystem quotas. Docker containers share the host kernel. For hostile workloads, use gVisor or microVM isolation.
+
+## Integration still required
+
+The existing Next.js app cannot execute code on a user's computer from its hosted server. A local desktop/mobile pairing UI must connect to the loopback runtime using its local token. The local runtime and native inference adapter are in the repository; a polished device model manager and pairing UI remain separate integration work.
