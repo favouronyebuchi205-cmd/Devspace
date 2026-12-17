@@ -30,6 +30,9 @@ test("creates a user-owned workspace and runs an isolated command", async () => 
   const workspace = await driver.createWorkspace("test project", userId);
   const result = await driver.run({ workspaceId: workspace.id, userId, command: "node", args: ["--version"], limits });
   assert.equal(result.exitCode, 0);
+  const saved = await driver.listWorkspaces(userId);
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].id, workspace.id);
   assert.match(result.stdout, /sandbox ok/);
   const args = await readFile(logFile, "utf8");
   assert.match(args, /--network=none/);
