@@ -1,0 +1,162 @@
+import { spawn } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, realpath, rm, stat, readdir } from "node:fs/promises";
+import path from "node:path";
+import type { LocalSandboxDriver, SandboxLimits, SandboxRunRequest, SandboxRunResult, SandboxWorkspace } from "./index.js";
+
+export interface DockerSandboxOptions {
+  rootDirectory: string;
+  dockerBinary?: string;
+  image?: string;
+  maxOutputBytes?: number;
+  maxTimeoutMs?: number;
+}
+
+const ALLOWED_IMAGES = new Set(["node:22-bookworm-slim", "python:3.12-slim", "ubuntu:24.04"]);
+const ALLOWED_COMMANDS = new Set(["node", "npm", "npx", "python", "python3", "pip", "pip3", "git", "sh", "bash", "tsc", "pytest", "go", "cargo", "rustc", "ls", "cat", "pwd", "mkdir", "cp", "mv", "rm", "find", "grep", "sed", "awk"]);
+
+function safeSegment(value: string): string {
+  return createHash("sha256").update(value).digest("hex").slice(0, 32);
+}
+function assertId(value: string): void {
+  if (!/^[0-9a-f-]{36}$/i.test(value)) throw new Error("Invalid workspace id.");
+}
+function bounded(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) throw new Error("Invalid sandbox resource limit.");
+  return Math.max(min, Math.min(max, Math.floor(value)));
+}
+
+export class DockerLocalSandboxDriver implements LocalSandboxDriver {
+  readonly executionLocation = "local" as const;
+  private readonly root: string;
+  private readonly docker: string;
+  private readonly image: string;
+  private readonly maxOutputBytes: number;
+  private readonly maxTimeoutMs: number;
+
+  constructor(options: DockerSandboxOptions) {
+    this.root = path.resolve(options.rootDirectory);
+    this.docker = options.dockerBinary ?? "docker";
+    this.image = options.image ?? "node:22-bookworm-slim";
+    if (!ALLOWED_IMAGES.has(this.image)) throw new Error("Sandbox image is not approved.");
+    this.maxOutputBytes = options.maxOutputBytes ?? 256_000;
+    this.maxTimeoutMs = options.maxTimeoutMs ?? 120_000;
+  }
+
+  async initialize(): Promise<void> {
+    await mkdir(this.root, { recursive: true, mode: 0o700 });
+    const resolved = await realpath(this.root);
+    if (resolved !== this.root) throw new Error("Sandbox root must be a canonical path.");
+    await this.execHost(["version", "--format", "{{.Server.Version}}"], 10_000);
+  }
+
+  private userRoot(userId: string): string {
+    if (!userId || userId.length > 256) throw new Error("Invalid owner.");
+    return path.join(this.root, safeSegment(userId));
+  }
+
+  private async workspacePath(workspaceId: string, userId: string): Promise<string> {
+    assertId(workspaceId);
+    const ownerRoot = await realpath(this.userRoot(userId));
+    const resolved = await realpath(path.join(ownerRoot, workspaceId));
+    if (!resolved.startsWith(ownerRoot + path.sep)) throw new Error("Workspace path escaped its owner directory.");
+    return resolved;
+  }
+
+  async createWorkspace(label: string, userId: string): Promise<SandboxWorkspace> {
+    if (!label || label.length > 80) throw new Error("Invalid workspace label.");
+    const ownerRoot = this.userRoot(userId);
+    await mkdir(ownerRoot, { recursive: true, mode: 0o700 });
+    const ownerReal = await realpath(ownerRoot);
+    if (ownerReal !== ownerRoot) throw new Error("Invalid sandbox owner directory.");
+    const id = randomUUID();
+    const containerRoot = path.join(ownerReal, id);
+    await mkdir(containerRoot, { recursive: false, mode: 0o700 });
+    const rootPath = path.join(containerRoot, "project");
+    await mkdir(rootPath, { mode: 0o700 });
+    return { id, rootPath, createdAt: new Date().toISOString() };
+  }
+
+  async run(request: SandboxRunRequest): Promise<SandboxRunResult> {
+    if (!ALLOWED_COMMANDS.has(request.command)) throw new Error("Command is not on the sandbox allowlist.");
+    if (!Array.isArray(request.args) || request.args.length > 40 || request.args.some(a => typeof a !== "string" || a.length > 2000)) {
+      throw new Error("Invalid command arguments.");
+    }
+    const workspacePath = await this.workspacePath(request.workspaceId, request.userId);
+    const limits = this.normalizeLimits(request.limits);
+    const started = Date.now();
+    const memory = limits.memoryMb + "m";
+    const tmpSize = Math.max(64, Math.min(limits.diskMb, 1024)) + "m";
+    const args = [
+      "run", "--rm", "--init", "--network=none", "--read-only",
+      "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128",
+      "--memory", memory, "--memory-swap", memory, "--cpus=1",
+      "--user=10001:10001",
+      "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=" + tmpSize + ",uid=10001,gid=10001",
+      "--mount", "type=bind,source=" + workspacePath + ",target=/workspace",
+      "--workdir", "/workspace", "--env", "HOME=/tmp", this.image,
+      request.command, ...request.args,
+    ];
+    const result = await this.execHost(args, limits.timeoutMs);
+    const durationMs = Date.now() - started;
+    const bytes = await this.directoryBytes(workspacePath);
+    if (bytes > limits.diskMb * 1024 * 1024) {
+      return { exitCode: 125, stdout: result.stdout, stderr: "Workspace exceeded its post-run disk quota (" + limits.diskMb + " MB).", durationMs };
+    }
+    return { exitCode: result.exitCode, stdout: result.stdout, stderr: result.stderr, durationMs };
+  }
+
+  async destroyWorkspace(workspaceId: string, userId: string): Promise<void> {
+    const root = await this.workspacePath(workspaceId, userId);
+    await rm(path.dirname(root), { recursive: true, force: true, maxRetries: 2 });
+  }
+
+  private normalizeLimits(limits: SandboxLimits): SandboxLimits {
+    if (!limits) throw new Error("Sandbox limits are required.");
+    return {
+      cpuTimeMs: bounded(limits.cpuTimeMs, 1000, this.maxTimeoutMs),
+      memoryMb: bounded(limits.memoryMb, 128, 4096),
+      diskMb: bounded(limits.diskMb, 64, 2048),
+      timeoutMs: bounded(limits.timeoutMs, 1000, this.maxTimeoutMs),
+    };
+  }
+
+  private async directoryBytes(directory: string): Promise<number> {
+    let total = 0;
+    const walk = async (current: string): Promise<void> => {
+      for (const entry of await readdir(current, { withFileTypes: true })) {
+        const full = path.join(current, entry.name);
+        if (entry.isSymbolicLink()) continue;
+        if (entry.isDirectory()) await walk(full);
+        else if (entry.isFile()) total += (await stat(full)).size;
+      }
+    };
+    await walk(directory);
+    return total;
+  }
+
+  private execHost(args: string[], timeoutMs: number): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+    return new Promise((resolve, reject) => {
+      const child = spawn(this.docker, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+      let stdout = "";
+      let stderr = "";
+      let outputBytes = 0;
+      let timedOut = false;
+      const append = (target: "stdout" | "stderr", chunk: Buffer) => {
+        outputBytes += chunk.length;
+        const current = target === "stdout" ? Buffer.byteLength(stdout) : Buffer.byteLength(stderr);
+        const text = chunk.subarray(0, Math.max(0, this.maxOutputBytes - current)).toString("utf8");
+        if (target === "stdout") stdout += text; else stderr += text;
+      };
+      child.stdout.on("data", chunk => append("stdout", chunk));
+      child.stderr.on("data", chunk => append("stderr", chunk));
+      const timer = setTimeout(() => { timedOut = true; child.kill("SIGKILL"); }, Math.min(timeoutMs, this.maxTimeoutMs));
+      child.on("error", error => { clearTimeout(timer); reject(error); });
+      child.on("close", code => {
+        clearTimeout(timer);
+        if (timedOut) resolve({ exitCode: 124, stdout, stderr: stderr + "\nSandbox command timed out and was terminated." });
+        else resolve({ exitCode: code ?? 1, stdout, stderr: stderr + (outputBytes > this.maxOutputBytes ? "\n[Output truncated]" : "") });
+      });
+    });
+  }
+}
