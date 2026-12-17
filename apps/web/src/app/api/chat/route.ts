@@ -52,9 +52,10 @@ export async function POST(request: NextRequest) {
   if (conversationId) {
     const { data, error } = await supabase.from("sabi_conversations").select("id").eq("id", conversationId).maybeSingle();
     if (error || !data) return Response.json({ error: "Conversation not found." }, { status: 404 });
+    await supabase.from("sabi_conversations").update({ execution_mode: brainMode === "offline" ? "local" : "cloud" }).eq("id", conversationId);
   } else {
     const { data, error } = await supabase.from("sabi_conversations")
-      .insert({ user_id: user.id, title: message.slice(0, 80), execution_mode: "ask" })
+      .insert({ user_id: user.id, title: message.slice(0, 80), execution_mode: brainMode === "offline" ? "local" : "cloud" })
       .select("id").single();
     if (error || !data) return Response.json({ error: "Could not create your conversation." }, { status: 500 });
     conversationId = data.id;
