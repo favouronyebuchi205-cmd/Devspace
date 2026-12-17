@@ -120,7 +120,7 @@ export default function App() {
         <View style={styles.modelCard}>
           <Text style={styles.sectionLabel}>LOCAL BRAIN</Text>
           <Text style={styles.modelName}>{modelName}</Text>
-          <Text style={styles.helper}>Import a compatible Qwen GGUF model. Recommended starter: Qwen3 1.7B Q4_K_M (~1.28 GB). The model stays in this device's app storage.</Text>
+          <Text style={styles.helper}>Import a compatible Qwen GGUF model. Choose Qwen3 0.6B Q4_0 (429 MB) for lower-memory devices or Qwen3 1.7B Q4_K_M (1.28 GB) for stronger devices. The model stays in this device's app storage.</Text>
           <View style={styles.actions}>
             <Pressable style={styles.secondaryButton} onPress={() => downloadModel("Qwen3-0.6B-Q4_0.gguf", "https://huggingface.co/ggml-org/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_0.gguf", 650 * 1024 * 1024)} disabled={downloading}><Text style={styles.secondaryText}>Download small Qwen 0.6B · 429 MB</Text></Pressable>
             <Pressable style={styles.secondaryButton} onPress={() => downloadModel("Qwen3-1.7B-Q4_K_M.gguf", "https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf", 1.5 * 1024 * 1024 * 1024)} disabled={downloading}><Text style={styles.secondaryText}>Download Qwen 1.7B · 1.28 GB</Text></Pressable>
