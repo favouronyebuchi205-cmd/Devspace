@@ -131,7 +131,7 @@ export default function SandboxWorkspace() {
     <div className="sandbox-security"><ShieldCheck size={18}/><span>Local-only execution · network disabled · explicit confirmation required · no cloud code execution</span></div>
     <section className="sandbox-panel">
       <h2>Connect your local runtime</h2>
-      <p>Start the DevSpace local runtime on the computer running this web app, then paste the token from <code>~/.devspace/local-runtime.token</code>. The token is kept only in this page's memory.</p>
+      <p>Start the DevSpace local runtime on the same computer as your browser, then paste the token from <code>~/.devspace/local-runtime.token</code>. The token is kept only in this page's memory.</p>
       <div className="sandbox-token-row"><input type="password" value={token} onChange={e=>setToken(e.target.value)} placeholder="Paste local runtime token"/><button onClick={checkConnection} disabled={busy}>{busy?<LoaderCircle className="spin" size={15}/>: "Check connection"}</button></div>
     </section>
     <section className="sandbox-panel">
