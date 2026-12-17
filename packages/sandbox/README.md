@@ -10,7 +10,7 @@ The sandbox is a local execution service, not a cloud function. It uses a short-
 - Non-root UID, no Linux capabilities, no-new-privileges, PID limit.
 - Memory, CPU share, wall-clock timeout, temporary filesystem and output caps.
 - Owner-scoped workspace paths and path canonicalization.
-- Approved base images and executable names only.
+- Approved Node.js 22 and Python 3.12 base images and executable names only.
 - No host home directory, production environment variables, Supabase keys or Docker socket mounted into containers.
 
 ## Requirements
@@ -25,7 +25,7 @@ The driver clamps memory, timeout and temporary filesystem sizes. Writable works
 
 ## Supported commands
 
-Node/npm, Python/pip, Git, shell and basic file utilities. Shell runs inside the isolated container, not on the host. Network is disabled by default. For dependency installation, the UI can explicitly approve outbound internet for that individual run; bridge networking does not provide a domain allowlist, so do not enable it for untrusted code.
+Node/npm or Python/pip (select the matching runtime image), Git, shell and basic file utilities. Shell runs inside the isolated container, not on the host. Network is disabled by default. For dependency installation, the UI can explicitly approve outbound internet for that individual run; bridge networking does not provide a domain allowlist, so do not enable it for untrusted code.
 
 ## Important
 
