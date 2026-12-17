@@ -4,6 +4,7 @@ export interface MobileChatMessage { role: "system" | "user" | "assistant"; cont
 type LlamaContext = {
   completion: (params: Record<string, unknown>, onToken?: (event: { token?: string; content?: string }) => void) => Promise<{ text?: string }>;
   release?: () => Promise<void>;
+  stopCompletion?: () => Promise<void>;
 };
 export class OnDeviceQwenBrain {
   private context: LlamaContext | null = null;
