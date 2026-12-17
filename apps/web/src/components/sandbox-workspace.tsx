@@ -64,11 +64,11 @@ export default function SandboxWorkspace() {
     finally { setBusy(false); }
   }
 
-  async function openFile() {
+  async function openFile(path = filePath) {
     setBusy(true); setError(""); setFileStatus("");
     try {
       if (!workspace) throw new Error("Create a workspace first.");
-      const data = await request("/v1/file?workspaceId=" + encodeURIComponent(workspace.id) + "&path=" + encodeURIComponent(filePath));
+      const data = await request("/v1/file?workspaceId=" + encodeURIComponent(workspace.id) + "&path=" + encodeURIComponent(path));
       setFileContent(data.content); setFileStatus("File opened");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not open file."); }
     finally { setBusy(false); }
@@ -151,7 +151,7 @@ export default function SandboxWorkspace() {
     <section className="sandbox-panel">
       <div className="sandbox-panel-title"><div><h2>Workspace files</h2><p>Open or create text files inside your local project. Maximum 1 MB per file.</p></div><FileCode2 size={18}/></div>
       <div className="sandbox-token-row"><input value={filePath} onChange={e=>setFilePath(e.target.value)} placeholder="src/index.ts"/><button onClick={openFile} disabled={busy || !workspace || !token.trim()}>Open file</button></div>
-      {workspace && <div className="sandbox-file-list"><div className="sandbox-file-list-title">PROJECT FILES <span>{files.length} shown · max 300</span></div>{files.length === 0 ? <p>No files yet. Save a file or create one with a command.</p> : files.map(file => <button key={file.path} onClick={() => {setFilePath(file.path); void openFile();}} disabled={busy}><FileCode2 size={13}/><span>{file.path}</span><small>{file.size < 1024 ? file.size + " B" : (file.size / 1024).toFixed(1) + " KB"}</small></button>)}</div>}
+      {workspace && <div className="sandbox-file-list"><div className="sandbox-file-list-title">PROJECT FILES <span>{files.length} shown · max 300</span></div>{files.length === 0 ? <p>No files yet. Save a file or create one with a command.</p> : files.map(file => <button key={file.path} onClick={() => {setFilePath(file.path); void openFile(file.path);}} disabled={busy}><FileCode2 size={13}/><span>{file.path}</span><small>{file.size < 1024 ? file.size + " B" : (file.size / 1024).toFixed(1) + " KB"}</small></button>)}</div>}
       <textarea className="sandbox-editor" rows={12} value={fileContent} onChange={e=>setFileContent(e.target.value)} placeholder="File content..."/>
       <div className="sandbox-panel-title"><span className="sandbox-hint">{fileStatus || "Save creates the file if it does not exist."}</span><button onClick={saveFile} disabled={busy || !workspace || !token.trim()}><Save size={14}/> Save file</button></div>
     </section>
