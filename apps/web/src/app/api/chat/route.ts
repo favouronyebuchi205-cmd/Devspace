@@ -120,6 +120,21 @@ export async function POST(request: NextRequest) {
                 } catch { /* Ignore malformed or non-token provider events. */ }
               }
             }
+            if (buffer.trim()) {
+              try {
+                let token: unknown;
+                if (useOllama) {
+                  token = (JSON.parse(buffer) as { message?: { content?: string } }).message?.content;
+                } else if (buffer.startsWith("data:")) {
+                  const payload = buffer.slice(5).trim();
+                  if (payload && payload !== "[DONE]") token = JSON.parse(payload)?.choices?.[0]?.delta?.content;
+                }
+                if (typeof token === "string" && token) {
+                  assistantText += token;
+                  controller.enqueue(encoder.encode(token));
+                }
+              } catch { /* Ignore a final incomplete provider event. */ }
+            }
             await persistAssistant(assistantText);
             controller.close();
           } catch (error) { controller.error(error); }
