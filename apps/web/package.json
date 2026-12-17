@@ -14,7 +14,8 @@
     "react": "19.0.0",
     "react-dom": "19.0.0",
     "@supabase/ssr": "0.12.7",
-    "@supabase/supabase-js": "2.120.1"
+    "@supabase/supabase-js": "2.120.1",
+    "@devspace/agent": "*"
   },
   "devDependencies": {
     "@types/node": "22.10.5",
