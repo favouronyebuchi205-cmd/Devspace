@@ -17,6 +17,6 @@ A native development build is required; Expo Go cannot load this native inferenc
 
 ## Offline model
 
-Download a compatible Qwen GGUF model such as [Qwen3-1.7B Q4_K_M](https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF) (about 1.28 GB), import it from device storage, then load it. Model weights are not bundled in the application. Choose a quantization that fits the device's RAM; the model file size is not the full runtime memory requirement.
+The app can download either [Qwen3-0.6B Q4_0](https://huggingface.co/ggml-org/Qwen3-0.6B-GGUF) (429 MB) for lower-memory devices or [Qwen3-1.7B Q4_K_M](https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF) (about 1.28 GB) for stronger devices. It can also import GGUF files from storage. Model weights are not bundled in the application. Choose a quantization that fits the device's RAM; the model file size is not the full runtime memory requirement.
 
 The current mobile shell demonstrates local model import, loading, unloading and offline chat. Supabase login, cloud sync, voice, background downloads and full device model benchmarking are follow-on integration work.
