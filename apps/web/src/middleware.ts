@@ -22,7 +22,10 @@ export async function middleware(request: NextRequest) {
   const { data: { claims } } = await supabase.auth.getClaims();
   const pathname = request.nextUrl.pathname;
   const isPublicRoute = pathname === "/login" || pathname.startsWith("/auth/callback");
-  if (!claims && !isPublicRoute) return NextResponse.redirect(new URL("/login", request.url));
+  if (!claims && !isPublicRoute) {
+    if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
   if (claims && pathname === "/login") return NextResponse.redirect(new URL("/", request.url));
   return response;
 }
