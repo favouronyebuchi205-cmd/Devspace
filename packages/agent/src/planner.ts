@@ -1,11 +1,10 @@
 import type { BrainProvider } from "./brain/types.js";
-import { AgentRuntime, type AgentToolRequest, type RiskLevel } from "./index.js";
+import type { AgentRuntime, AgentToolRequest, RiskLevel } from "./index.js";
 
 export interface PlanStep { tool: string; input: unknown; reason: string; }
 export interface AgentPlan { summary: string; steps: PlanStep[]; }
 export interface StepResult { tool: string; status: "completed" | "awaiting_approval" | "failed"; output?: unknown; error?: string; }
 
-const RISKS: RiskLevel[] = ["low", "medium", "high", "critical"];
 function isPlan(value: unknown): value is AgentPlan {
   if (!value || typeof value !== "object") return false;
   const plan = value as Record<string, unknown>;
