@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, realpath, rm, stat, readdir } from "node:fs/promises";
+import { mkdir, realpath, rm, stat, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { LocalSandboxDriver, SandboxLimits, SandboxRunRequest, SandboxRunResult, SandboxWorkspace } from "./index.js";
 
@@ -78,7 +78,27 @@ export class DockerLocalSandboxDriver implements LocalSandboxDriver {
     await mkdir(containerRoot, { recursive: false, mode: 0o700 });
     const rootPath = path.join(containerRoot, "project");
     await mkdir(rootPath, { mode: 0o700 });
-    return { id, rootPath, createdAt: new Date().toISOString() };
+    const createdAt = new Date().toISOString();
+    await writeFile(path.join(containerRoot, ".workspace.json"), JSON.stringify({ id, label, createdAt }), { mode: 0o600 });
+    return { id, rootPath, createdAt, label };
+  }
+
+  async listWorkspaces(userId: string): Promise<SandboxWorkspace[]> {
+    const ownerPath = this.userRoot(userId);
+    let ownerRoot: string;
+    try { ownerRoot = await realpath(ownerPath); } catch { return []; }
+    if (ownerRoot !== ownerPath) throw new Error("Invalid sandbox owner directory.");
+    const entries = await readdir(ownerRoot, { withFileTypes: true });
+    const workspaces: SandboxWorkspace[] = [];
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !/^[0-9a-f-]{36}$/i.test(entry.name)) continue;
+      try {
+        const projectPath = await this.workspacePath(entry.name, userId);
+        const metadata = JSON.parse(await readFile(path.join(ownerRoot, entry.name, ".workspace.json"), "utf8")) as { id?: string; label?: string; createdAt?: string };
+        workspaces.push({ id: entry.name, rootPath: projectPath, label: metadata.label ?? "SABI workspace", createdAt: metadata.createdAt ?? new Date().toISOString() });
+      } catch { /* Ignore incomplete or tampered workspace folders. */ }
+    }
+    return workspaces.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
   async run(request: SandboxRunRequest): Promise<SandboxRunResult> {
