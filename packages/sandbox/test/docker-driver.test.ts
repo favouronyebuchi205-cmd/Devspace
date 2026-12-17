@@ -36,6 +36,9 @@ test("creates a user-owned workspace and runs an isolated command", async () => 
   assert.match(result.stdout, /sandbox ok/);
   await driver.writeWorkspaceFile(workspace.id, userId, "src/index.ts", "hello world");
   assert.equal(await driver.readWorkspaceFile(workspace.id, userId, "src/index.ts"), "hello world");
+  const files = await driver.listWorkspaceFiles(workspace.id, userId);
+  assert.deepEqual(files.map(file => file.path), ["src/index.ts"]);
+  assert.equal(files[0].size, 11);
   await assert.rejects(() => driver.writeWorkspaceFile(workspace.id, userId, "../outside.txt", "nope"), /traversal/i);
   const args = await readFile(logFile, "utf8");
   assert.match(args, /--network=none/);
