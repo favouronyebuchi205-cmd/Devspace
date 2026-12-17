@@ -88,12 +88,14 @@ export class DockerLocalSandboxDriver implements LocalSandboxDriver {
     const started = Date.now();
     const memory = limits.memoryMb + "m";
     const tmpSize = Math.max(64, Math.min(limits.diskMb, 1024)) + "m";
+    const uid = typeof process.getuid === "function" ? process.getuid() : 1000;
+    const gid = typeof process.getgid === "function" ? process.getgid() : 1000;
     const args = [
       "run", "--rm", "--init", "--network=" + (request.networkAccess === "internet" ? "bridge" : "none"), "--read-only",
       "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128",
       "--memory", memory, "--memory-swap", memory, "--cpus=1",
-      "--user=1000:1000",
-      "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=" + tmpSize + ",uid=1000,gid=1000",
+      "--user=" + uid + ":" + gid,
+      "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=" + tmpSize + ",uid=" + uid + ",gid=" + gid",
       "--mount", "type=bind,source=" + workspacePath + ",target=/workspace",
       "--workdir", "/workspace", "--env", "HOME=/tmp", this.image,
       request.command, ...request.args,
