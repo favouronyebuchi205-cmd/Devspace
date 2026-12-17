@@ -11,6 +11,7 @@ export default function ChatWorkspace() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   async function send(event?: FormEvent) {
@@ -26,9 +27,11 @@ export default function ChatWorkspace() {
     try {
       const response = await fetch("/api/chat", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next.map(({ role, content }) => ({ role, content })) }),
+        body: JSON.stringify({ message: text, conversationId }),
       });
       if (!response.ok || !response.body) throw new Error("SABI could not start this response. Check the server and try again.");
+      const savedConversationId = response.headers.get("X-SABI-CONVERSATION-ID");
+      if (savedConversationId) setConversationId(savedConversationId);
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let answer = "";
@@ -49,7 +52,7 @@ export default function ChatWorkspace() {
   }
 
   return <div className="chat-workspace">
-    <div className="chat-heading"><div><div className="eyebrow">YOUR AI ASSISTANT</div><h1>AI Chat</h1><p>Ask, explore, plan and create with SABI.</p></div><button className="chat-new" onClick={() => { setMessages([]); setNotice(""); }}><Plus size={16}/> New chat</button></div>
+    <div className="chat-heading"><div><div className="eyebrow">YOUR AI ASSISTANT</div><h1>AI Chat</h1><p>Ask, explore, plan and create with SABI.</p></div><button className="chat-new" onClick={() => { setMessages([]); setNotice(""); setConversationId(null); }}><Plus size={16}/> New chat</button></div>
     <div className="chat-thread">
       {messages.length === 0 ? <div className="chat-empty"><div className="chat-empty-icon"><Sparkles size={25}/></div><h2>What can I help you with?</h2><p>Start a conversation. Your messages stay in this session for now.</p><div className="chat-prompts">{["Help me organise my week","Explain a difficult topic simply","Help me plan a new project"].map(p => <button key={p} onClick={() => setDraft(p)}>{p}</button>)}</div></div> :
         messages.map(m => <div className={`chat-message ${m.role}`} key={m.id}><div className="message-avatar">{m.role === "assistant" ? <Bot size={17}/> : <User size={16}/>}</div><div className="message-body"><span>{m.role === "assistant" ? "SABI" : "YOU"}</span><p>{m.content || (busy ? " " : "No response")}{m.role === "assistant" && busy && !m.content && <i className="typing-dot"/>}</p></div></div>)}
