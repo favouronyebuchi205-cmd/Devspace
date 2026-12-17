@@ -28,7 +28,8 @@ export default function ChatWorkspace({ initialPrompt = "" }: { initialPrompt?: 
       if (!response.ok) return;
       const data = await response.json();
       setConversations(Array.isArray(data.conversations) ? data.conversations : []);
-    } finally { setHistoryLoading(false); }
+    } catch { setNotice("Could not refresh saved conversation history."); }
+    finally { setHistoryLoading(false); }
   }
   useEffect(() => { void refreshHistory(); }, []);
   useEffect(() => { if (initialPrompt) setDraft(initialPrompt); }, [initialPrompt]);
