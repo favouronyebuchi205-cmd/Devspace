@@ -66,6 +66,7 @@ const server = createServer(async (req, res) => {
       const result = await driver.run({
         workspaceId: String(input.workspaceId ?? ""), userId: LOCAL_USER,
         command: String(input.command ?? ""), args: Array.isArray(input.args) ? input.args : [],
+        image: input.image === "python:3.12-slim" ? "python:3.12-slim" : "node:22-bookworm-slim",
         limits: input.limits ?? { cpuTimeMs: 30000, memoryMb: 512, diskMb: 512, timeoutMs: 30000 },
         networkAccess: input.networkAccess === "internet" ? "internet" : "none",
         confirmedNetworkAccess: input.confirmedNetworkAccess === true,
