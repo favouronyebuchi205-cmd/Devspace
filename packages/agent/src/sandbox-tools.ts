@@ -1,4 +1,4 @@
-import type { AgentTool } from "./index";
+import { AgentRuntime, type AgentTool } from "./index";
 import type { LocalSandboxDriver, SandboxLimits, SandboxRunResult, SandboxWorkspace } from "@devspace/sandbox";
 
 export function createSandboxAgentTools(driver: LocalSandboxDriver): AgentTool[] {
@@ -43,4 +43,8 @@ export function createSandboxAgentTools(driver: LocalSandboxDriver): AgentTool[]
       },
     },
   ];
+}
+
+export function registerSandboxTools(runtime: AgentRuntime, driver: LocalSandboxDriver): void {
+  for (const tool of createSandboxAgentTools(driver)) runtime.register(tool);
 }
