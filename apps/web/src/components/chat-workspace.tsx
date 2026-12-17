@@ -32,6 +32,7 @@ export default function ChatWorkspace({ initialPrompt = "" }: { initialPrompt?: 
   }
   useEffect(() => { void refreshHistory(); }, []);
   useEffect(() => { if (initialPrompt) setDraft(initialPrompt); }, [initialPrompt]);
+  useEffect(() => { const saved = window.localStorage.getItem("sabi-default-brain"); if (saved === "online" || saved === "offline") setBrainMode(saved); }, []);
 
   async function openConversation(id: string) {
     if (busy) return;
@@ -141,7 +142,7 @@ export default function ChatWorkspace({ initialPrompt = "" }: { initialPrompt?: 
       <div ref={endRef}/>
     </div>
     {notice && <div className="chat-notice">{notice}</div>}
-    <div className="chat-brain-picker"><label htmlFor="sabi-brain-mode">Response brain</label><select id="sabi-brain-mode" value={brainMode} onChange={e => setBrainMode(e.target.value as "offline" | "online")} disabled={busy}><option value="offline">Offline · private local model</option><option value="online">Online · cloud model (explicit)</option></select><span>{brainMode === "offline" ? "Uses the local Ollama brain on this web server. No cloud fallback." : "Sends this message to your configured cloud provider."}</span></div>
+    <div className="chat-brain-picker"><label htmlFor="sabi-brain-mode">Response brain</label><select id="sabi-brain-mode" value={brainMode} onChange={e => { const value = e.target.value as "offline" | "online"; setBrainMode(value); window.localStorage.setItem("sabi-default-brain", value); }} disabled={busy}><option value="offline">Offline · private local model</option><option value="online">Online · cloud model (explicit)</option></select><span>{brainMode === "offline" ? "Uses the local Ollama brain on this web server. No cloud fallback." : "Sends this message to your configured cloud provider."}</span></div>
     <form className="chat-composer" onSubmit={send}>
       <textarea value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Message SABI..." rows={2}/>
       <div className="chat-compose-bottom"><span>Enter to send · Shift + Enter for a new line</span>
