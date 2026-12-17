@@ -14,4 +14,4 @@ Writable bind-mount disk usage is checked after a command; hard live quotas requ
 
 ## Integration still required
 
-The existing Next.js app cannot execute code on a user's computer from its hosted server. A local desktop/mobile pairing UI must connect to the loopback runtime using its local token. The native mobile shell now imports local GGUF files and chats offline. The web Sandbox panel connects to the loopback runtime when the web app itself is opened locally. Remote hosted web deployments cannot reach a user's loopback runtime; remote pairing requires a separately authenticated desktop bridge.
+The existing Next.js app cannot execute code on a user's computer from its hosted server. A local desktop/mobile pairing UI must connect to the loopback runtime using its local token. The native mobile shell now imports local GGUF files and chats offline. The web Sandbox panel connects to the loopback runtime when the web app itself is opened locally. It now includes a safe, bounded project file explorer alongside the text editor. Remote hosted web deployments cannot reach a user's loopback runtime; remote pairing requires a separately authenticated desktop bridge.
