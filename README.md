@@ -27,7 +27,7 @@ Add your local and deployed app URLs to the Supabase Auth redirect URL allowlist
 
 ## Model provider
 
-Set `AI_PROVIDER`, `AI_BASE_URL`, `AI_MODEL`, and (if required) `AI_API_KEY` in `apps/web/.env.local`. Use `AI_PROVIDER=ollama` for a local desktop Ollama server (no key), or `AI_PROVIDER=openai-compatible` for Gemini, Grok or another compatible cloud endpoint. Provider secrets stay server-side.
+Set `OLLAMA_BASE_URL` and `OLLAMA_MODEL` for the local desktop brain. Set `CLOUD_AI_BASE_URL`, `CLOUD_AI_MODEL` and `CLOUD_AI_API_KEY` only when you choose to enable a cloud provider. The chat defaults to offline; selecting Online is an explicit choice. All cloud keys stay server-side.
 
 ## Local sandbox
 
