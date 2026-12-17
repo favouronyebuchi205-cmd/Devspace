@@ -6,7 +6,7 @@ packages/mobile-brain wraps llama.rn 0.13.0, a React Native binding of llama.cpp
 
 ## Local sandbox
 
-packages/sandbox contains the Docker driver. apps/local-runtime is the loopback-only local service. It generates a local bearer token, restricts origins, and requires explicit confirmation for code execution and workspace deletion.
+packages/sandbox contains the Docker driver. apps/local-runtime is the loopback-only local service. It generates a local bearer token, restricts origins (including explicitly configured hosted origins), and requires explicit confirmation for code execution and workspace deletion. Outbound network access is deliberately disabled; an allowlisted egress proxy is required before package installation can access the internet.
 
 The Docker driver uses a no-network, read-only-root, non-root container with a writable per-user workspace mount, dropped capabilities, no-new-privileges, PID/memory/CPU/time/output constraints. It never mounts host secrets or the Docker socket into the sandbox.
 
