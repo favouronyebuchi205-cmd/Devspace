@@ -82,13 +82,14 @@ export class DockerLocalSandboxDriver implements LocalSandboxDriver {
     if (!Array.isArray(request.args) || request.args.length > 40 || request.args.some(a => typeof a !== "string" || a.length > 2000)) {
       throw new Error("Invalid command arguments.");
     }
+    if (request.networkAccess === "internet" && request.confirmedNetworkAccess !== true) throw new Error("Internet access requires separate explicit user confirmation.");
     const workspacePath = await this.workspacePath(request.workspaceId, request.userId);
     const limits = this.normalizeLimits(request.limits);
     const started = Date.now();
     const memory = limits.memoryMb + "m";
     const tmpSize = Math.max(64, Math.min(limits.diskMb, 1024)) + "m";
     const args = [
-      "run", "--rm", "--init", "--network=none", "--read-only",
+      "run", "--rm", "--init", "--network=" + (request.networkAccess === "internet" ? "bridge" : "none"), "--read-only",
       "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128",
       "--memory", memory, "--memory-swap", memory, "--cpus=1",
       "--user=1000:1000",
