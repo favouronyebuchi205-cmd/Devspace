@@ -120,7 +120,7 @@ export class DockerLocalSandboxDriver implements LocalSandboxDriver {
       cpuTimeMs: bounded(limits.cpuTimeMs, 1000, this.maxTimeoutMs),
       memoryMb: bounded(limits.memoryMb, 128, 4096),
       diskMb: bounded(limits.diskMb, 64, 2048),
-      timeoutMs: bounded(limits.timeoutMs, 1000, this.maxTimeoutMs),
+      timeoutMs: Math.min(bounded(limits.timeoutMs, 1000, this.maxTimeoutMs), bounded(limits.cpuTimeMs, 1000, this.maxTimeoutMs)),
     };
   }
 
