@@ -8,4 +8,4 @@ This service runs on the user's own computer and binds only to 127.0.0.1. It exp
 4. Run npm run dev:local.
 5. The first start creates ~/.devspace/local-runtime.token with owner-only permissions. This is a local access token, not a third-party API key. Never commit or share it.
 
-The runtime refuses remote origins, requires a bearer token for all operations, and requires confirmed=true for code execution and workspace deletion. Do not bind to 0.0.0.0 or expose this port publicly.
+The runtime refuses unconfigured origins, requires a bearer token for all operations, and requires confirmed=true for code execution and workspace deletion. For a hosted SABI web app, set DEVSPACE_ALLOWED_ORIGINS to its exact HTTPS origin(s), comma-separated, before starting the runtime. The runtime only grants local-network CORS preflight for those exact origins. Do not bind to 0.0.0.0 or expose this port publicly.
