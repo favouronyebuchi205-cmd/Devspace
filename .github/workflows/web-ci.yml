@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm install --ignore-scripts
       - run: npm run build:web
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://nkwgtbesbcgyyawaqyik.supabase.co
