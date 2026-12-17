@@ -43,11 +43,14 @@ SABI has separate offline and online brain adapters. The agent package includes 
 
 ## Current implementation
 
-- Responsive dashboard and streamed chat UI.
+- Responsive dashboard, streamed chat, saved conversation history, stop-generation and copy-reply controls.
+- Specialist agent library with guided handoff into SABI chat.
+- Private memory workspace with save, search, pin and delete controls.
+- Settings screen with saved default-brain preference and non-secret capability status.
 - Supabase passwordless authentication and session refresh.
 - Per-user conversations and message history in Supabase.
 - Agent tool registry with server-verified approval records.
-- Local Docker sandbox with persistent workspaces, text-file editing, command execution and loopback previews; outbound network disabled. 
+- Local Docker sandbox with persistent workspaces, a project file explorer, text-file editing, command execution and loopback previews; outbound network disabled. 
 - Native on-device llama.cpp adapter for React Native.
 - RLS enabled on every SABI-owned table.
 
