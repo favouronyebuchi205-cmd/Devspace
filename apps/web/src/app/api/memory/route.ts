@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   let requestQuery = supabase.from("sabi_memory_entries")
     .select("id,title,content,category,source,is_pinned,created_at,updated_at")
     .order("is_pinned", { ascending: false }).order("updated_at", { ascending: false }).limit(100);
-  if (query) requestQuery = requestQuery.or("title.ilike.%" + query.replace(/[%_,]/g, " ") + "%,content.ilike.%" + query.replace(/[%_,]/g, " ") + "%");
+  if (query) requestQuery = requestQuery.or("title.ilike.%" + query.replace(/[%,_().]/g, " ") + "%,content.ilike.%" + query.replace(/[%_,]/g, " ") + "%");
   const { data, error } = await requestQuery;
   if (error) return Response.json({ error: "Could not load memory entries." }, { status: 500 });
   return Response.json({ entries: data ?? [] }, { headers: { "Cache-Control": "private, no-store" } });
