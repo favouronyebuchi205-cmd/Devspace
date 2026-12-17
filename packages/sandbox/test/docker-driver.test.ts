@@ -47,8 +47,8 @@ test("rejects unapproved internet access", async () => {
   await driver.initialize();
   const workspace = await driver.createWorkspace("network test", userId);
   await assert.rejects(() => driver.run({
-    workspaceId: workspace.id, userId, command: "npm", args: ["install"], limits, networkAccess: "internet",
-  }), /explicit user confirmation/i);
+    workspaceId: workspace.id, userId, command: "npm", args: ["install"], limits, networkAccess: "internet", confirmedNetworkAccess: true,
+  }), /domain-allowlisted egress proxy/i);
 });
 
 test("requires a valid owner-scoped workspace and allowlisted command", async () => {
