@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "SABI AI",
+    "slug": "sabi-ai",
+    "scheme": "sabiai",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": { "bundleIdentifier": "com.devspace.sabiai", "supportsTablet": true },
+    "android": { "package": "com.devspace.sabiai" },
+    "plugins": [
+      "expo-document-picker",
+      ["llama.rn", { "enableEntitlements": true, "entitlementsProfile": "production", "forceCxx20": true, "enableOpenCL": true }]
+    ]
+  }
+}
