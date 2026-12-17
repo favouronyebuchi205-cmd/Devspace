@@ -12,7 +12,7 @@ export interface DockerSandboxOptions {
   maxTimeoutMs?: number;
 }
 
-const ALLOWED_IMAGES = new Set(["node:22-bookworm-slim", "python:3.12-slim", "ubuntu:24.04"]);
+const ALLOWED_IMAGES = new Set(["node:22-bookworm-slim", "python:3.12-slim"]);
 const ALLOWED_COMMANDS = new Set(["node", "npm", "npx", "python", "python3", "pip", "pip3", "git", "sh", "bash", "tsc", "pytest", "go", "cargo", "rustc", "ls", "cat", "pwd", "mkdir", "cp", "mv", "rm", "find", "grep", "sed", "awk"]);
 
 function safeSegment(value: string): string {
@@ -90,6 +90,8 @@ export class DockerLocalSandboxDriver implements LocalSandboxDriver {
     const workspacePath = await this.workspacePath(request.workspaceId, request.userId);
     const limits = this.normalizeLimits(request.limits);
     const started = Date.now();
+    const image = request.image ?? this.image;
+    if (!ALLOWED_IMAGES.has(image)) throw new Error("Sandbox image is not in the approved image list.");
     const memory = limits.memoryMb + "m";
     const tmpSize = Math.max(64, Math.min(limits.diskMb, 1024)) + "m";
     const uid = typeof process.getuid === "function" ? process.getuid() : 1000;
@@ -101,7 +103,7 @@ export class DockerLocalSandboxDriver implements LocalSandboxDriver {
       "--user=" + uid + ":" + gid,
       "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=" + tmpSize + ",uid=" + uid + ",gid=" + gid,
       "--mount", "type=bind,source=" + workspacePath + ",target=/workspace",
-      "--workdir", "/workspace", "--env", "HOME=/tmp", this.image,
+      "--workdir", "/workspace", "--env", "HOME=/tmp", image,
       request.command, ...request.args,
     ];
     const result = await this.execHost(args, limits.timeoutMs);
