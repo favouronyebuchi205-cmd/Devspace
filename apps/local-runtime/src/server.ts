@@ -55,6 +55,11 @@ const server = createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/health") return send(res, 200, { status: "ok", executionLocation: "local", docker: true }, origin);
   if (!authorized(req, token)) return send(res, 401, { error: "Local runtime authorization required." }, origin);
   try {
+    if (req.method === "GET" && url.pathname === "/v1/files") {
+      const workspaceId = url.searchParams.get("workspaceId") ?? "";
+      const files = await driver.listWorkspaceFiles(workspaceId, LOCAL_USER);
+      return send(res, 200, { files }, origin);
+    }
     if (req.method === "GET" && url.pathname === "/v1/file") {
       const workspaceId = url.searchParams.get("workspaceId") ?? "";
       const relativePath = url.searchParams.get("path") ?? "";
