@@ -30,6 +30,8 @@ export default function App() {
       await FileSystem.makeDirectoryAsync(folder, { intermediates: true });
       const safeName = asset.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const target = folder + safeName;
+      const existing = await FileSystem.getInfoAsync(target);
+      if (existing.exists) await FileSystem.deleteAsync(target, { idempotent: true });
       const info = await FileSystem.getInfoAsync(asset.uri);
       if (info.exists && "size" in info && typeof info.size === "number" && info.size > 0) {
         await FileSystem.copyAsync({ from: asset.uri, to: target });
@@ -86,7 +88,7 @@ export default function App() {
         <View style={styles.modelCard}>
           <Text style={styles.sectionLabel}>LOCAL BRAIN</Text>
           <Text style={styles.modelName}>{modelName}</Text>
-          <Text style={styles.helper}>Import a compatible Qwen GGUF model. The model stays in this device's app storage.</Text>
+          <Text style={styles.helper}>Import a compatible Qwen GGUF model. Recommended starter: Qwen3 1.7B Q4_K_M (~1.28 GB). The model stays in this device's app storage.</Text>
           <View style={styles.actions}>
             <Pressable style={styles.secondaryButton} onPress={importModel}><Text style={styles.secondaryText}>Import GGUF</Text></Pressable>
             {modelPath && !loaded ? <Pressable style={styles.primaryButton} onPress={loadModel} disabled={loading}>{loading ? <ActivityIndicator color="#10251a"/> : <Text style={styles.primaryText}>Load model</Text>}</Pressable> : null}
