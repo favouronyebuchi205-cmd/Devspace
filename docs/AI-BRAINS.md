@@ -31,7 +31,7 @@ Gemini, Grok, or another OpenAI-compatible provider can be configured through th
 
 ## Routing rules
 
-- Offline preference: use only the on-device model; do not silently upload conversation content.
+- Native mobile offline mode runs on-device. Web offline mode uses an Ollama service on the same computer as the web server. Both modes stay local and do not silently upload conversation content.
 - Online preference: use the configured cloud provider and fail clearly if it is not configured.
 - Automatic: prefer local for basic/private tasks; require explicit user preference before sending private context to a cloud provider.
 - If neither brain is available, say so instead of inventing an answer.
@@ -39,4 +39,4 @@ Gemini, Grok, or another OpenAI-compatible provider can be configured through th
 
 ## Implementation status
 
-The repository includes provider contracts, an explicit offline/online router, a desktop Ollama adapter, an OpenAI-compatible cloud adapter, and a Next.js chat route that calls the router. The web chat defaults to offline and does not silently fall back to cloud; selecting Online is an explicit per-chat choice. A native Android/iOS Expo app uses llama.rn for on-device GGUF inference and includes model download/import, load/unload and local chat. Native device builds still need to be produced and tested on real Android/iOS hardware.
+The repository includes provider contracts, an explicit offline/online router, a desktop Ollama adapter, an OpenAI-compatible cloud adapter, and a Next.js chat route that calls the router. The web chat defaults to offline and does not silently fall back to cloud; selecting Online is an explicit per-chat choice. The web offline adapter is a same-computer Ollama service, while the mobile app uses on-device llama.cpp. A native Android/iOS Expo app uses llama.rn for on-device GGUF inference and includes model download/import, load/unload and local chat. Native device builds still need to be produced and tested on real Android/iOS hardware.
