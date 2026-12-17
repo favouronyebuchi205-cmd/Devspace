@@ -12,6 +12,9 @@ export default function App() {
   const [modelName, setModelName] = useState("No offline model selected");
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState(0);
+  const downloadTask = useRef<any>(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -42,6 +45,40 @@ export default function App() {
       setModelName(safeName);
       setLoaded(false);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not import the model."); }
+  }
+
+  async function downloadRecommendedModel() {
+    setError(""); setDownloading(true); setDownloadProgress(0);
+    try {
+      if (!FileSystem.documentDirectory) throw new Error("App storage is unavailable.");
+      const free = await FileSystem.getFreeDiskStorageAsync();
+      if (free < 1.5 * 1024 * 1024 * 1024) throw new Error("At least 1.5 GB of free storage is required for this model download.");
+      const folder = FileSystem.documentDirectory + "models/";
+      await FileSystem.makeDirectoryAsync(folder, { intermediates: true });
+      const fileName = "Qwen3-1.7B-Q4_K_M.gguf";
+      const target = folder + fileName;
+      const existing = await FileSystem.getInfoAsync(target);
+      if (existing.exists) await FileSystem.deleteAsync(target, { idempotent: true });
+      const task = FileSystem.createDownloadResumable(
+        "https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
+        target, {}, progress => {
+          if (progress.totalBytesExpectedToWrite > 0) setDownloadProgress(progress.totalBytesWritten / progress.totalBytesExpectedToWrite);
+        }
+      );
+      downloadTask.current = task;
+      const result = await task.downloadAsync();
+      if (!result?.uri) throw new Error("The model download did not complete.");
+      setModelPath(result.uri); setModelName(fileName); setLoaded(false); setDownloadProgress(1);
+    } catch (e) { setError(e instanceof Error ? e.message : "Model download failed."); }
+    finally { downloadTask.current = null; setDownloading(false); }
+  }
+  async function cancelDownload() {
+    try { await downloadTask.current?.pauseAsync(); } catch { /* Download may already have completed. */ }
+    if (FileSystem.documentDirectory) {
+      const partial = FileSystem.documentDirectory + "models/Qwen3-1.7B-Q4_K_M.gguf";
+      await FileSystem.deleteAsync(partial, { idempotent: true }).catch(() => undefined);
+    }
+    setDownloading(false); setDownloadProgress(0); downloadTask.current = null;
   }
 
   async function loadModel() {
@@ -90,10 +127,12 @@ export default function App() {
           <Text style={styles.modelName}>{modelName}</Text>
           <Text style={styles.helper}>Import a compatible Qwen GGUF model. Recommended starter: Qwen3 1.7B Q4_K_M (~1.28 GB). The model stays in this device's app storage.</Text>
           <View style={styles.actions}>
-            <Pressable style={styles.secondaryButton} onPress={importModel}><Text style={styles.secondaryText}>Import GGUF</Text></Pressable>
+            <Pressable style={styles.secondaryButton} onPress={downloadRecommendedModel} disabled={downloading}><Text style={styles.secondaryText}>Download Qwen (1.28 GB)</Text></Pressable>
+            <Pressable style={styles.secondaryButton} onPress={importModel} disabled={downloading}><Text style={styles.secondaryText}>Import GGUF</Text></Pressable>
             {modelPath && !loaded ? <Pressable style={styles.primaryButton} onPress={loadModel} disabled={loading}>{loading ? <ActivityIndicator color="#10251a"/> : <Text style={styles.primaryText}>Load model</Text>}</Pressable> : null}
             {loaded ? <Pressable style={styles.secondaryButton} onPress={unloadModel}><Text style={styles.secondaryText}>Unload</Text></Pressable> : null}
           </View>
+          {downloading ? <View style={styles.downloadBox}><Text style={styles.helper}>Downloading model: {Math.round(downloadProgress * 100)}%</Text><View style={styles.progressTrack}><View style={[styles.progressFill, { width: (downloadProgress * 100) + "%" }]}/></View><Pressable onPress={cancelDownload}><Text style={styles.cancelText}>Cancel download</Text></Pressable></View> : null}
           {loaded ? <Text style={styles.ready}>Local model loaded and ready</Text> : null}
         </View>
         <FlatList ref={listRef} style={styles.thread} contentContainerStyle={styles.threadContent} data={messages} keyExtractor={item => item.id} renderItem={({ item }) => (
@@ -132,6 +171,10 @@ const styles = StyleSheet.create({
   secondaryButton: { backgroundColor: "#1a2a22", borderColor: "#3b5846", borderWidth: 1, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 13 },
   secondaryText: { color: "#b9e7c9", fontSize: 11, fontWeight: "700" },
   ready: { color: "#8ed9ad", fontSize: 10, marginTop: 10 },
+  downloadBox: { marginTop: 12, gap: 7 },
+  progressTrack: { height: 5, borderRadius: 5, backgroundColor: "#293541", overflow: "hidden" },
+  progressFill: { height: 5, borderRadius: 5, backgroundColor: "#a9e5c1" },
+  cancelText: { color: "#e6b3b3", fontSize: 10 },
   thread: { flex: 1, marginTop: 12 },
   threadContent: { paddingVertical: 10, gap: 10 },
   message: { borderRadius: 11, padding: 12, maxWidth: "94%" },
