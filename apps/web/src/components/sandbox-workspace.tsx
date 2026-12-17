@@ -37,6 +37,8 @@ export default function SandboxWorkspace() {
       const response = await fetch(RUNTIME + "/health");
       if (!response.ok) throw new Error("Local runtime is not responding.");
       const health = await response.json();
+      const workspaces = await request("/v1/workspaces");
+      if (Array.isArray(workspaces) && workspaces.length > 0) { setWorkspace(workspaces[0]); setLabel(workspaces[0].label ?? "SABI workspace"); }
       setStatus(health.executionLocation === "local" ? "Local runtime online" : "Unexpected runtime");
     } catch (e) { setStatus("Offline"); setError(e instanceof Error ? e.message : "Cannot reach local runtime."); }
     finally { setBusy(false); }
