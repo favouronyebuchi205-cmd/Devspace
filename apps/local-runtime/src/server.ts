@@ -67,6 +67,8 @@ const server = createServer(async (req, res) => {
         workspaceId: String(input.workspaceId ?? ""), userId: LOCAL_USER,
         command: String(input.command ?? ""), args: Array.isArray(input.args) ? input.args : [],
         limits: input.limits ?? { cpuTimeMs: 30000, memoryMb: 512, diskMb: 512, timeoutMs: 30000 },
+        networkAccess: input.networkAccess === "internet" ? "internet" : "none",
+        confirmedNetworkAccess: input.confirmedNetworkAccess === true,
       });
       return send(res, 200, result, origin);
     }
