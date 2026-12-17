@@ -134,6 +134,27 @@ export class DockerLocalSandboxDriver implements LocalSandboxDriver {
     return target;
   }
 
+  async listWorkspaceFiles(workspaceId: string, userId: string): Promise<Array<{ path: string; size: number; modifiedAt: string }>> {
+    const root = await this.workspacePath(workspaceId, userId);
+    const files: Array<{ path: string; size: number; modifiedAt: string }> = [];
+    const walk = async (directory: string, relative: string, depth: number): Promise<void> => {
+      if (depth > 5 || files.length >= 300) return;
+      for (const entry of await readdir(directory, { withFileTypes: true })) {
+        if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+        const absolute = path.join(directory, entry.name);
+        const relativePath = relative ? relative + "/" + entry.name : entry.name;
+        if (entry.isDirectory()) await walk(absolute, relativePath, depth + 1);
+        else if (entry.isFile()) {
+          const info = await stat(absolute);
+          files.push({ path: relativePath, size: info.size, modifiedAt: info.mtime.toISOString() });
+          if (files.length >= 300) break;
+        }
+      }
+    };
+    await walk(root, "", 0);
+    return files.sort((a, b) => a.path.localeCompare(b.path));
+  }
+
   async readWorkspaceFile(workspaceId: string, userId: string, relativePath: string): Promise<string> {
     const target = await this.resolveWorkspaceFile(workspaceId, userId, relativePath, false);
     const handle = await open(target, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
