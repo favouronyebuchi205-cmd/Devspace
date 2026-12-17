@@ -15,5 +15,9 @@
     "ios:mobile": "npm run ios --workspace @devspace/mobile",
     "test:sandbox": "tsx --test packages/sandbox/test/*.test.ts",
     "typecheck:mobile": "npm run typecheck --workspace @devspace/mobile"
+  },
+  "overrides": {
+    "postcss": "8.5.35",
+    "minimatch": "11.0.13"
   }
 }
