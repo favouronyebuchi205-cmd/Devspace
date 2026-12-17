@@ -19,7 +19,11 @@ export async function middleware(request: NextRequest) {
   });
 
   // Refresh and validate the user's claims before server-rendered routes use them.
-  await supabase.auth.getClaims();
+  const { data: { claims } } = await supabase.auth.getClaims();
+  const pathname = request.nextUrl.pathname;
+  const isPublicRoute = pathname === "/login" || pathname.startsWith("/auth/callback");
+  if (!claims && !isPublicRoute) return NextResponse.redirect(new URL("/login", request.url));
+  if (claims && pathname === "/login") return NextResponse.redirect(new URL("/", request.url));
   return response;
 }
 
