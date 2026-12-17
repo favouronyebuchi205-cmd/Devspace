@@ -29,6 +29,14 @@ Add your local and deployed app URLs to the Supabase Auth redirect URL allowlist
 
 Set `AI_BASE_URL`, `AI_MODEL`, and (if required) `AI_API_KEY` in `apps/web/.env.local`. The API expects an OpenAI-compatible `/chat/completions` endpoint. Provider secrets stay server-side.
 
+## Local sandbox
+
+Install Docker on the same computer, pull `node:22-bookworm-slim`, then run `npm run dev:local`. The service listens only on `127.0.0.1:4317` and creates a local token at `~/.devspace/local-runtime.token`. Open the Sandbox tab in your locally running web app and paste that token. Commands run only after explicit confirmation; internet access is off unless separately approved. See [apps/local-runtime/README.md](apps/local-runtime/README.md).
+
+## Mobile offline app
+
+The Android/iOS app is in `apps/mobile`. Import a compatible Qwen GGUF file on the device and load it for offline chat. Use `npm rebuild llama.rn` before native builds to download the signed native runtime artifacts. See [apps/mobile/README.md](apps/mobile/README.md).
+
 ## AI brains
 
 SABI has separate offline and online brain adapters. The agent package includes the provider contract, local Ollama adapter, OpenAI-compatible cloud adapter, brain router and task planner. The native mobile adapter uses llama.rn (llama.cpp) for local GGUF models. See [docs/AI-BRAINS.md](docs/AI-BRAINS.md) and [docs/LOCAL-OFFLINE-AND-SANDBOX.md](docs/LOCAL-OFFLINE-AND-SANDBOX.md). Gemini or Grok can be configured later through server-only environment variables.
