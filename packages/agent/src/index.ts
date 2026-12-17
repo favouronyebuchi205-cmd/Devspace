@@ -17,3 +17,5 @@ export class AgentRuntime {
     return tool.execute(request.input, { userId, signal }) as Promise<T>;
   }
 }
+
+export * from "./brain/index.js";
