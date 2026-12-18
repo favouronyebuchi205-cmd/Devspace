@@ -15,6 +15,12 @@
       "package": "com.devspace.sabiai"
     },
     "plugins": [
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Allow SABI AI to find a contact when you ask it to call someone."
+        }
+      ],
       "expo-document-picker",
       [
         "expo-build-properties",
