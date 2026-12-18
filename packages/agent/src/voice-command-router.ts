@@ -1,7 +1,7 @@
-import type { SettingsDestination } from "../../mobile/modules/sabi-device-bridge";
+export type VoiceSettingsDestination = "general" | "wifi" | "bluetooth" | "display" | "sound" | "notifications" | "app_details";
 
 export type ParsedVoiceCommand =
-  | { kind: "open_settings"; destination: SettingsDestination }
+  | { kind: "open_settings"; destination: VoiceSettingsDestination }
   | { kind: "open_app"; appId: string; label: string }
   | { kind: "dial_number"; phoneNumber: string }
   | { kind: "compose_message"; phoneNumber: string; message: string }
@@ -33,7 +33,7 @@ export function parseVoiceCommand(transcript: string): ParsedVoiceCommand {
   const settings = lower.match(/^(open|go to) (.+?)( settings)?$/);
   if (settings && (settings[2].includes("settings") || settings[3])) {
     const target = settings[2].replace(/ settings$/, "").trim();
-    const destinations: Record<string, SettingsDestination> = {
+    const destinations: Record<string, VoiceSettingsDestination> = {
       general: "general", device: "general", wifi: "wifi", wi-fi: "wifi",
       bluetooth: "bluetooth", display: "display", sound: "sound",
       notifications: "notifications", app: "app_details", application: "app_details",
