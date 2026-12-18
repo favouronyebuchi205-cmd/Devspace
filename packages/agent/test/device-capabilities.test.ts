@@ -34,3 +34,10 @@ testCase("settings targets are allowlisted", () => {
   assert.equal(validateDeviceAction("open_settings", { destination: "developer_options" }, "android").ok, false);
   assert.equal(validateDeviceAction("open_settings", { destination: "wifi" }, "android").ok, true);
 });
+
+testCase("message drafts require an exact number, non-empty body and explicit approval", () => {
+  assert.equal(getDeviceApprovalRequirement("compose_message"), "explicit_each_time");
+  assert.equal(validateDeviceAction("compose_message", { phoneNumber: "not-a-number", message: "Hi", channel: "sms" }, "android").ok, false);
+  assert.equal(validateDeviceAction("compose_message", { phoneNumber: "+2348012345678", message: "Hi", channel: "sms" }, "android").ok, true);
+  assert.equal(validateDeviceAction("compose_message", { phoneNumber: "+2348012345678", message: "", channel: "sms" }, "android").ok, false);
+});
