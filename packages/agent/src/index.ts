@@ -22,3 +22,4 @@ export * from "./brain/index.js";
 
 export * from "./planner.js";
 export * from "./device-capabilities.js";
+export * from "./privacy-controls.js";
