@@ -26,7 +26,8 @@ export default function App() {
   const [dialNumber, setDialNumber] = useState("");
   const [deviceBusy, setDeviceBusy] = useState(false);
   const [contactSearch, setContactSearch] = useState("");
-  const [contactMatches, setContactMatches] = useState<Contacts.Contact[]>([]);\n  const [installedApps, setInstalledApps] = useState<LaunchableApp[]>([]);\n  const [appSearch, setAppSearch] = useState("");
+  const [contactMatches, setContactMatches] = useState<Contacts.Contact[]>([]);
+  const [installedApps, setInstalledApps] = useState<LaunchableApp[]>([]);\n  const [appSearch, setAppSearch] = useState("");
   const [voiceReplies, setVoiceReplies] = useState(false);
   const listRef = useRef<FlatList<Message>>(null);
 
