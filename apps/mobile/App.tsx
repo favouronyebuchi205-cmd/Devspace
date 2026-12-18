@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable,
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { OnDeviceQwenBrain, type MobileChatMessage } from "@devspace/mobile-brain";
+import SabiDeviceBridge from "./modules/sabi-device-bridge";
 
 type Message = MobileChatMessage & { id: string };
 const brain = new OnDeviceQwenBrain();
@@ -20,7 +21,25 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [error, setError] = useState("");
+  const [dialNumber, setDialNumber] = useState("");
+  const [deviceBusy, setDeviceBusy] = useState(false);
   const listRef = useRef<FlatList<Message>>(null);
+
+  async function openDeviceSettings() {
+    setError(""); setDeviceBusy(true);
+    try { await SabiDeviceBridge.openSettings(Platform.OS === "ios" ? "app_details" : "general"); }
+    catch (e) { setError(e instanceof Error ? e.message : "Could not open settings."); }
+    finally { setDeviceBusy(false); }
+  }
+
+  async function openDialer() {
+    const number = dialNumber.trim();
+    if (!/^\+?[0-9][0-9 ()-]{2,22}$/.test(number)) { setError("Enter a valid phone number first."); return; }
+    setError(""); setDeviceBusy(true);
+    try { await SabiDeviceBridge.openDialer(number); }
+    catch (e) { setError(e instanceof Error ? e.message : "Could not open the dialer."); }
+    finally { setDeviceBusy(false); }
+  }
 
   async function importModel() {
     setError("");
@@ -116,6 +135,17 @@ export default function App() {
         <View style={styles.header}>
           <View><Text style={styles.brand}>SABI AI</Text><Text style={styles.sub}>PRIVATE · ON-DEVICE INTELLIGENCE</Text></View>
           <View style={styles.localBadge}><View style={styles.dot}/><Text style={styles.localText}>OFFLINE</Text></View>
+        </View>
+        <View style={styles.modelCard}>
+          <Text style={styles.sectionLabel}>DEVICE SHORTCUTS</Text>
+          <Text style={styles.helper}>SABI can open supported system screens. Calls stay in your phone dialer until you tap Call.</Text>
+          <View style={styles.actions}>
+            <Pressable style={styles.secondaryButton} onPress={openDeviceSettings} disabled={deviceBusy}><Text style={styles.secondaryText}>{Platform.OS === "ios" ? "Open SABI settings" : "Open device settings"}</Text></Pressable>
+          </View>
+          <View style={styles.actions}>
+            <TextInput style={[styles.input, { borderWidth: 1, borderColor: "#34423d", borderRadius: 8, paddingHorizontal: 10 }]} value={dialNumber} onChangeText={setDialNumber} placeholder="Phone number" placeholderTextColor="#778494" keyboardType="phone-pad"/>
+            <Pressable style={styles.secondaryButton} onPress={openDialer} disabled={deviceBusy}><Text style={styles.secondaryText}>Open dialer</Text></Pressable>
+          </View>
         </View>
         <View style={styles.modelCard}>
           <Text style={styles.sectionLabel}>LOCAL BRAIN</Text>
