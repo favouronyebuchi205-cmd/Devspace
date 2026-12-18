@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { OnDeviceQwenBrain, type MobileChatMessage } from "@devspace/mobile-brain";
@@ -27,6 +27,7 @@ export default function App() {
   const [dialNumber, setDialNumber] = useState("");
   const [deviceBusy, setDeviceBusy] = useState(false);
   const [contactSearch, setContactSearch] = useState("");
+  const [messageDraft, setMessageDraft] = useState("");
   const [contactMatches, setContactMatches] = useState<ContactMatch[]>([]);
   const [installedApps, setInstalledApps] = useState<LaunchableApp[]>([]);
   const [appSearch, setAppSearch] = useState("");
@@ -98,6 +99,21 @@ export default function App() {
     setError("");
     try { await SabiDeviceBridge.openDialer(number); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not open the dialer."); }
+  }
+
+  async function composeMessageToContact(contact: ContactMatch) {
+    const number = contact.phoneNumbers?.find(phone => phone.number)?.number;
+    const body = messageDraft.trim();
+    if (!number) { setError("This contact has no phone number."); return; }
+    if (!body) { setError("Write a message before opening the message composer."); return; }
+    const separator = Platform.OS === "ios" ? "&body=" : "?body=";
+    const url = "sms:" + number + separator + encodeURIComponent(body);
+    try {
+      await Linking.openURL(url);
+      setError("Your messaging app opened with a draft. Review it and tap Send there; SABI has not sent anything.");
+    } catch {
+      setError("Could not open the messaging app. Check that an SMS app is available.");
+    }
   }
 
   async function openDeviceSettings() {
@@ -239,7 +255,14 @@ export default function App() {
             <TextInput style={[styles.input, { borderWidth: 1, borderColor: "#34423d", borderRadius: 8, paddingHorizontal: 10 }]} value={contactSearch} onChangeText={setContactSearch} placeholder="Find a contact, e.g. Mom" placeholderTextColor="#778494"/>
             <Pressable style={styles.secondaryButton} onPress={findContacts} disabled={deviceBusy}><Text style={styles.secondaryText}>Find contact</Text></Pressable>
           </View>
-          {contactMatches.map(contact => <Pressable key={contact.id ?? contact.name} style={[styles.secondaryButton, { marginTop: 7 }]} onPress={() => void callContactFromDialer(contact)}><Text style={styles.secondaryText}>{contact.name} · {contact.phoneNumbers?.find(phone => phone.number)?.number}</Text></Pressable>)}
+          {contactMatches.map(contact => <View key={contact.id ?? contact.name} style={{ marginTop: 7, gap: 6 }}>
+  <Text style={styles.helper}>{contact.name} · {contact.phoneNumbers?.find(phone => phone.number)?.number}</Text>
+  <View style={styles.actions}>
+    <Pressable style={styles.secondaryButton} onPress={() => void callContactFromDialer(contact)}><Text style={styles.secondaryText}>Open dialer</Text></Pressable>
+    <Pressable style={styles.secondaryButton} onPress={() => void composeMessageToContact(contact)}><Text style={styles.secondaryText}>Compose SMS</Text></Pressable>
+  </View>
+</View>)}
+<TextInput style={[styles.input, { borderWidth: 1, borderColor: "#34423d", borderRadius: 8, paddingHorizontal: 10, marginTop: 10 }]} value={messageDraft} onChangeText={setMessageDraft} placeholder="Write a message to compose…" placeholderTextColor="#778494" multiline/>
           <View style={styles.actions}>
             <Pressable style={styles.secondaryButton} onPress={() => { setVoiceReplies(value => !value); if (voiceReplies) void Speech.stop(); }}><Text style={styles.secondaryText}>{voiceReplies ? "Turn voice replies off" : "Turn voice replies on"}</Text></Pressable>
             <Pressable style={styles.secondaryButton} onPress={() => void Speech.stop()}><Text style={styles.secondaryText}>Stop speaking</Text></Pressable>
