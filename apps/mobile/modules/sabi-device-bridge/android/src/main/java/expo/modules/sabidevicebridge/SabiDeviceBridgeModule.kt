@@ -3,6 +3,8 @@ package expo.modules.sabidevicebridge
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.app.role.RoleManager
+import android.os.Build
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -45,6 +47,24 @@ class SabiDeviceBridgeModule : Module() {
       }
       intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       context.startActivity(intent)
+    }
+
+    AsyncFunction("isAssistantRoleHeld") {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@AsyncFunction false
+      val context = appContext.reactContext ?: return@AsyncFunction false
+      val manager = context.getSystemService(RoleManager::class.java) ?: return@AsyncFunction false
+      manager.isRoleAvailable(RoleManager.ROLE_ASSISTANT) && manager.isRoleHeld(RoleManager.ROLE_ASSISTANT)
+    }
+
+    AsyncFunction("requestAssistantRole") {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@AsyncFunction false
+      val context = appContext.reactContext ?: throw Exception("Android context is unavailable")
+      val manager = context.getSystemService(RoleManager::class.java) ?: return@AsyncFunction false
+      if (!manager.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) return@AsyncFunction false
+      val intent = manager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT)
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      context.startActivity(intent)
+      true
     }
 
     AsyncFunction("openDialer") { phoneNumber: String ->
