@@ -175,6 +175,11 @@ export default function ChatWorkspace({ initialPrompt = "" }: { initialPrompt?: 
     </div>
     {notice && <div className="chat-notice">{notice}</div>}
     <div className="chat-brain-picker"><label htmlFor="sabi-brain-mode">Response brain</label><select id="sabi-brain-mode" value={brainMode} onChange={e => { const value = e.target.value as "offline" | "online"; setBrainMode(value); window.localStorage.setItem("sabi-default-brain", value); }} disabled={busy}><option value="offline">Offline · private local model</option><option value="online">Online · cloud model (explicit)</option></select><span>{brainMode === "offline" ? "Uses the local Ollama brain on this web server. No cloud fallback." : "Sends this message to your configured cloud provider."}</span></div>
+    <div className="chat-voice-controls">
+      <button type="button" className={"chat-voice-button " + (listening ? "active" : "")} onClick={toggleVoiceInput} disabled={busy} aria-label={listening ? "Stop voice input" : "Start voice input"}>{listening ? <MicOff size={14}/> : <Mic size={14}/>} {listening ? "Listening" : "Speak to SABI"}</button>
+      <button type="button" className={"chat-voice-button " + (voiceOutput ? "active" : "")} onClick={() => { const next = !voiceOutput; setVoiceOutput(next); window.localStorage.setItem("sabi-voice-output", next ? "on" : "off"); if (!next) { window.speechSynthesis?.cancel(); setSpeaking(false); } }} aria-label={voiceOutput ? "Turn voice responses off" : "Turn voice responses on"}>{voiceOutput ? <Volume2 size={14}/> : <VolumeX size={14}/>} Voice replies {voiceOutput ? "On" : "Off"}</button>
+      {speaking && <button type="button" className="chat-voice-button" onClick={() => { window.speechSynthesis.cancel(); setSpeaking(false); }}><Square size={11}/> Stop speaking</button>}
+    </div>
     <form className="chat-composer" onSubmit={send}>
       <textarea value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Message SABI..." rows={2}/>
       <div className="chat-compose-bottom"><span>Enter to send · Shift + Enter for a new line</span>
