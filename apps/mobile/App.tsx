@@ -8,6 +8,7 @@ import * as Contacts from "expo-contacts";
 import * as Speech from "expo-speech";
 
 type Message = MobileChatMessage & { id: string };
+type ContactMatch = { id?: string | null; name?: string | null; phoneNumbers?: Array<{ number?: string | null }> };
 const brain = new OnDeviceQwenBrain();
 
 export default function App() {
@@ -26,7 +27,7 @@ export default function App() {
   const [dialNumber, setDialNumber] = useState("");
   const [deviceBusy, setDeviceBusy] = useState(false);
   const [contactSearch, setContactSearch] = useState("");
-  const [contactMatches, setContactMatches] = useState<Contacts.Contact[]>([]);
+  const [contactMatches, setContactMatches] = useState<ContactMatch[]>([]);
   const [installedApps, setInstalledApps] = useState<LaunchableApp[]>([]);
   const [appSearch, setAppSearch] = useState("");
   const [voiceReplies, setVoiceReplies] = useState(false);
@@ -83,13 +84,13 @@ export default function App() {
         .filter(contact => contact.name?.toLocaleLowerCase().includes(query) && contact.phoneNumbers?.some(phone => phone.number))
         .sort((a, b) => Number(a.name?.toLocaleLowerCase() !== query) - Number(b.name?.toLocaleLowerCase() !== query))
         .slice(0, 8);
-      setContactMatches(matches);
+      setContactMatches(matches as unknown as ContactMatch[]);
       if (matches.length === 0) setError("No matching contact with a phone number was found.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not read contacts."); }
     finally { setDeviceBusy(false); }
   }
 
-  async function callContactFromDialer(contact: Contacts.Contact) {
+  async function callContactFromDialer(contact: ContactMatch) {
     const number = contact.phoneNumbers?.find(phone => phone.number)?.number;
     if (!number) { setError("This contact has no phone number."); return; }
     setDialNumber(number);
