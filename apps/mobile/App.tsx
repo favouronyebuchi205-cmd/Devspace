@@ -3,7 +3,7 @@ import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable,
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { OnDeviceQwenBrain, type MobileChatMessage } from "@devspace/mobile-brain";
-import SabiDeviceBridge from "./modules/sabi-device-bridge";
+import SabiDeviceBridge, { type LaunchableApp } from "./modules/sabi-device-bridge";
 import * as Contacts from "expo-contacts";
 import * as Speech from "expo-speech";
 
@@ -26,9 +26,26 @@ export default function App() {
   const [dialNumber, setDialNumber] = useState("");
   const [deviceBusy, setDeviceBusy] = useState(false);
   const [contactSearch, setContactSearch] = useState("");
-  const [contactMatches, setContactMatches] = useState<Contacts.Contact[]>([]);
+  const [contactMatches, setContactMatches] = useState<Contacts.Contact[]>([]);\n  const [installedApps, setInstalledApps] = useState<LaunchableApp[]>([]);\n  const [appSearch, setAppSearch] = useState("");
   const [voiceReplies, setVoiceReplies] = useState(false);
   const listRef = useRef<FlatList<Message>>(null);
+
+  async function loadApps() {
+    setError(""); setDeviceBusy(true);
+    try {
+      const apps = await SabiDeviceBridge.getLaunchableApps();
+      setInstalledApps(apps);
+      if (apps.length === 0) setError("No app shortcuts are available on this platform.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not list apps."); }
+    finally { setDeviceBusy(false); }
+  }
+
+  async function launchApp(app: LaunchableApp) {
+    setError(""); setDeviceBusy(true);
+    try { await SabiDeviceBridge.openApp(app.packageName); }
+    catch (e) { setError(e instanceof Error ? e.message : "Could not open the app."); }
+    finally { setDeviceBusy(false); }
+  }
 
   async function findContacts() {
     const query = contactSearch.trim().toLocaleLowerCase();
