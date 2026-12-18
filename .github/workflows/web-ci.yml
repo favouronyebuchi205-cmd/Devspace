@@ -1,0 +1,33 @@
+name: DevSpace web CI
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches: ["main", "sabi-ai/**"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  web-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts
+      - name: Report dependency advisories
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e 'const report=require("./npm-audit.json"); for (const [name, item] of Object.entries(report.vulnerabilities || {})) { const via=(item.via || []).map(v => typeof v === "string" ? v : {title:v.title, url:v.url, range:v.range}); console.log(JSON.stringify({name, severity:item.severity, range:item.range, fixAvailable:item.fixAvailable, via})); }'
+          npm audit --audit-level=high
+      - run: npm run test:sandbox
+      - run: npm run test:agent
+      - run: npm run typecheck:mobile
+      - run: npm run build:web
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://nkwgtbesbcgyyawaqyik.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder

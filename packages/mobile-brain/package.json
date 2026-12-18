@@ -1,0 +1,17 @@
+{
+  "name": "@devspace/mobile-brain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {},
+  "peerDependencies": {
+    "react-native": ">=0.81.0",
+    "llama.rn": "0.13.0"
+  },
+  "peerDependenciesMeta": {
+    "llama.rn": {
+      "optional": true
+    }
+  }
+}

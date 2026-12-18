@@ -1,0 +1,16 @@
+{
+  "platforms": [
+    "apple",
+    "android"
+  ],
+  "apple": {
+    "modules": [
+      "SabiDeviceBridgeModule"
+    ]
+  },
+  "android": {
+    "modules": [
+      "expo.modules.sabidevicebridge.SabiDeviceBridgeModule"
+    ]
+  }
+}
