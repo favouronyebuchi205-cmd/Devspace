@@ -171,6 +171,7 @@ export default function App() {
         answer += token;
         setMessages(current => current.map(message => message.id === assistantId ? { ...message, content: answer } : message));
       }
+      if (voiceReplies && answer.trim()) Speech.speak(answer);
     } catch (e) { setError(e instanceof Error ? e.message : "Offline response failed."); }
     finally { setBusy(false); setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50); }
   }
