@@ -36,8 +36,9 @@ export async function POST(request: NextRequest) {
   try { body = await request.json(); } catch { return Response.json({ error: "Invalid action request." }, { status: 400 }); }
 
   const capability = body.capability;
-  const title = typeof body.title === "string" ? body.title.trim() : "";
-  if (typeof capability !== "string" || !CAPABILITIES.has(capability) || !title || title.length > 180) {
+  const TITLES: Record<string, string> = { open_settings: "Open device settings", open_app: "Open app", dial_number: "Open phone dialer", call_contact: "Call contact", compose_message: "Compose message", start_screen_share: "Start screen sharing", stop_screen_share: "Stop screen sharing", create_reminder: "Create reminder" };
+  const title = typeof capability === "string" ? TITLES[capability] ?? "" : "";
+  if (typeof capability !== "string" || !CAPABILITIES.has(capability) || !title) {
     return Response.json({ error: "Choose a supported action and a short description." }, { status: 400 });
   }
   const incoming = body.details && typeof body.details === "object" && !Array.isArray(body.details)
@@ -45,7 +46,7 @@ export async function POST(request: NextRequest) {
   // Store only non-sensitive audit labels. Never persist phone numbers, message bodies,
   // screenshots, contact records, or raw screen content in this action log.
   const details: Record<string, string> = {};
-  for (const key of ["targetLabel", "platform", "purpose", "destination", "channel"] as const) {
+  for (const key of ["platform", "destination", "channel"] as const) {
     const value = incoming[key];
     if (typeof value === "string" && value.trim() && value.length <= 160) details[key] = value.trim();
   }
@@ -90,7 +91,8 @@ export async function PATCH(request: NextRequest) {
   const update: Record<string, unknown> = { status };
   if (action === "approve" || action === "deny") update.decided_at = now;
   if (["complete", "fail", "cancel"].includes(String(action))) update.completed_at = now;
-  if (typeof body.resultSummary === "string") update.result_summary = body.resultSummary.slice(0, 240);
+  if (action === "complete") update.result_summary = "Completed on device.";
+  if (action === "fail") update.result_summary = "Device execution failed.";
   const { data, error } = await supabase.from("sabi_device_action_requests").update(update)
     .eq("id", id).eq("user_id", user.id).eq("status", current.status)
     .select("id,status,decided_at,completed_at,result_summary").maybeSingle();
