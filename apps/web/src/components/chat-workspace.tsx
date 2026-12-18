@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ArrowUp, Bot, Check, Copy, LoaderCircle, MessageSquare, Plus, Sparkles, Square, User } from "lucide-react";
+import { ArrowUp, Bot, Check, Copy, LoaderCircle, MessageSquare, Mic, MicOff, Plus, Sparkles, Square, User, Volume2, VolumeX } from "lucide-react";
 
 type Message = { id: string; role: "user" | "assistant"; content: string };
 type Conversation = { id: string; title: string; updated_at: string; execution_mode: string };
+type SpeechRecognitionResultLike = { isFinal: boolean; [index: number]: { transcript: string } };
+type SpeechRecognitionLike = { lang: string; interimResults: boolean; onresult: ((event: { results: ArrayLike<SpeechRecognitionResultLike> }) => void) | null; onerror: (() => void) | null; onend: (() => void) | null; start: () => void; stop: () => void };
 
 export default function ChatWorkspace({ initialPrompt = "" }: { initialPrompt?: string }) {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -17,7 +19,7 @@ export default function ChatWorkspace({ initialPrompt = "" }: { initialPrompt?: 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);\n  const [listening, setListening] = useState(false);\n  const [voiceOutput, setVoiceOutput] = useState(false);\n  const [speaking, setSpeaking] = useState(false);\n  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -33,7 +35,7 @@ export default function ChatWorkspace({ initialPrompt = "" }: { initialPrompt?: 
   }
   useEffect(() => { void refreshHistory(); }, []);
   useEffect(() => { if (initialPrompt) setDraft(initialPrompt); }, [initialPrompt]);
-  useEffect(() => { const saved = window.localStorage.getItem("sabi-default-brain"); if (saved === "online" || saved === "offline") setBrainMode(saved); }, []);
+  useEffect(() => { const saved = window.localStorage.getItem("sabi-default-brain"); if (saved === "online" || saved === "offline") setBrainMode(saved); setVoiceOutput(window.localStorage.getItem("sabi-voice-output") === "on"); }, []);\n  useEffect(() => () => { recognitionRef.current?.stop(); window.speechSynthesis?.cancel(); }, []);\n\n  function toggleVoiceInput() {\n    if (listening) { recognitionRef.current?.stop(); setListening(false); return; }\n    const SpeechRecognitionCtor = (window as Window & { SpeechRecognition?: new () => SpeechRecognitionLike; webkitSpeechRecognition?: new () => SpeechRecognitionLike }).SpeechRecognition\n      ?? (window as Window & { webkitSpeechRecognition?: new () => SpeechRecognitionLike }).webkitSpeechRecognition;\n    if (!SpeechRecognitionCtor) { setNotice("Voice input is not supported in this browser. Try a recent version of Chrome."); return; }\n    try {\n      const recognition = new SpeechRecognitionCtor();\n      recognition.lang = navigator.language || "en-US"; recognition.interimResults = true;\n      recognition.onresult = event => { let transcript = ""; for (let i = 0; i < event.results.length; i++) transcript += event.results[i][0].transcript; setDraft(transcript); };\n      recognition.onerror = () => { setListening(false); setNotice("Voice recognition stopped. Check microphone permission and try again."); };\n      recognition.onend = () => { setListening(false); recognitionRef.current = null; };\n      recognitionRef.current = recognition; recognition.start(); setListening(true); setNotice("Listening… speak naturally, then tap the microphone to finish.");\n    } catch { setListening(false); setNotice("Could not start voice input. Check microphone permission."); }\n  }\n\n  function speakText(text: string) {\n    if (!("speechSynthesis" in window)) { setNotice("Speech output is not supported in this browser."); return; }\n    window.speechSynthesis.cancel();\n    const utterance = new SpeechSynthesisUtterance(text);\n    utterance.lang = navigator.language || "en-US"; utterance.onstart = () => setSpeaking(true);\n    utterance.onend = () => setSpeaking(false); utterance.onerror = () => setSpeaking(false);\n    window.speechSynthesis.speak(utterance);\n  }
 
   async function openConversation(id: string) {
     if (busy) return;
@@ -98,7 +100,7 @@ export default function ChatWorkspace({ initialPrompt = "" }: { initialPrompt?: 
         setMessages(current => current.map(m => m.id === assistantId ? { ...m, content: answer } : m));
       }
       answer += decoder.decode();
-      if (answer) setMessages(current => current.map(m => m.id === assistantId ? { ...m, content: answer } : m));
+      if (answer) { setMessages(current => current.map(m => m.id === assistantId ? { ...m, content: answer } : m)); if (voiceOutput) speakText(answer); }
     } catch (error) {
       if (controller.signal.aborted) {
         setMessages(current => current.map(m => m.id === assistantId ? { ...m, content: m.content || "Generation stopped." } : m));
@@ -150,6 +152,6 @@ export default function ChatWorkspace({ initialPrompt = "" }: { initialPrompt?: 
         {busy ? <button type="button" className="stop-button" onClick={() => abortRef.current?.abort()} aria-label="Stop response"><Square size={13}/> Stop</button> : <button className="send-button" disabled={!draft.trim()} aria-label="Send message"><ArrowUp size={18}/></button>}
       </div>
     </form>
-    <p className="chat-disclaimer">SABI can make mistakes. Check important information.</p>
+    <p className="chat-disclaimer">Voice input and spoken replies use your browser speech services. SABI can make mistakes. Check important information.</p>
   </div>;
 }
