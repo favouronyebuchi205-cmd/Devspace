@@ -27,9 +27,28 @@ export default function App() {
   const [deviceBusy, setDeviceBusy] = useState(false);
   const [contactSearch, setContactSearch] = useState("");
   const [contactMatches, setContactMatches] = useState<Contacts.Contact[]>([]);
-  const [installedApps, setInstalledApps] = useState<LaunchableApp[]>([]);\n  const [appSearch, setAppSearch] = useState("");
-  const [voiceReplies, setVoiceReplies] = useState(false);\n  const [contactsConsent, setContactsConsent] = useState(false);\n  const [privacyReady, setPrivacyReady] = useState(false);
-  const listRef = useRef<FlatList<Message>>(null);\n\n  useEffect(() => {\n    const path = (FileSystem.documentDirectory ?? "") + "sabi-privacy.json";\n    if (!FileSystem.documentDirectory) { setPrivacyReady(true); return; }\n    FileSystem.readAsStringAsync(path).then(raw => {\n      const saved = JSON.parse(raw) as { contacts?: boolean };\n      setContactsConsent(saved.contacts === true);\n    }).catch(() => undefined).finally(() => setPrivacyReady(true));\n  }, []);\n\n  async function updateContactsConsent(granted: boolean) {\n    setContactsConsent(granted);\n    if (!FileSystem.documentDirectory) return;\n    await FileSystem.writeAsStringAsync(FileSystem.documentDirectory + "sabi-privacy.json", JSON.stringify({ contacts: granted }));\n    if (!granted) setContactMatches([]);\n  }
+  const [installedApps, setInstalledApps] = useState<LaunchableApp[]>([]);
+  const [appSearch, setAppSearch] = useState("");
+  const [voiceReplies, setVoiceReplies] = useState(false);
+  const [contactsConsent, setContactsConsent] = useState(false);
+  const [privacyReady, setPrivacyReady] = useState(false);
+  const listRef = useRef<FlatList<Message>>(null);
+
+  useEffect(() => {
+    const path = (FileSystem.documentDirectory ?? "") + "sabi-privacy.json";
+    if (!FileSystem.documentDirectory) { setPrivacyReady(true); return; }
+    FileSystem.readAsStringAsync(path).then(raw => {
+      const saved = JSON.parse(raw) as { contacts?: boolean };
+      setContactsConsent(saved.contacts === true);
+    }).catch(() => undefined).finally(() => setPrivacyReady(true));
+  }, []);
+
+  async function updateContactsConsent(granted: boolean) {
+    setContactsConsent(granted);
+    if (!FileSystem.documentDirectory) return;
+    await FileSystem.writeAsStringAsync(FileSystem.documentDirectory + "sabi-privacy.json", JSON.stringify({ contacts: granted }));
+    if (!granted) setContactMatches([]);
+  }
 
   async function loadApps() {
     setError(""); setDeviceBusy(true);
@@ -189,7 +208,13 @@ export default function App() {
           <View style={styles.localBadge}><View style={styles.dot}/><Text style={styles.localText}>OFFLINE</Text></View>
         </View>
         <View style={styles.modelCard}>
-          <Text style={styles.sectionLabel}>DEVICE SHORTCUTS</Text>\n          <Text style={styles.helper}>PRIVACY & PERMISSIONS</Text>\n          <View style={styles.actions}>\n            <Text style={styles.helper}>Allow SABI to look up contacts only when you ask it to.</Text>\n            <Pressable style={styles.secondaryButton} onPress={() => void updateContactsConsent(!contactsConsent)} disabled={!privacyReady}><Text style={styles.secondaryText}>{contactsConsent ? "Revoke SABI Contacts access" : "Allow SABI Contacts access"}</Text></Pressable>\n          </View>\n          <Text style={styles.helper}>The Android/iOS permission prompt is still required. Screen sharing, notification reading and message replies are not enabled in this build yet.</Text>
+          <Text style={styles.sectionLabel}>DEVICE SHORTCUTS</Text>
+          <Text style={styles.helper}>PRIVACY & PERMISSIONS</Text>
+          <View style={styles.actions}>
+            <Text style={styles.helper}>Allow SABI to look up contacts only when you ask it to.</Text>
+            <Pressable style={styles.secondaryButton} onPress={() => void updateContactsConsent(!contactsConsent)} disabled={!privacyReady}><Text style={styles.secondaryText}>{contactsConsent ? "Revoke SABI Contacts access" : "Allow SABI Contacts access"}</Text></Pressable>
+          </View>
+          <Text style={styles.helper}>The Android/iOS permission prompt is still required. Screen sharing, notification reading and message replies are not enabled in this build yet.</Text>
           <Text style={styles.helper}>SABI can open supported system screens. Calls stay in your phone dialer until you tap Call.</Text>
           <View style={styles.actions}>
             <Pressable style={styles.secondaryButton} onPress={openDeviceSettings} disabled={deviceBusy}><Text style={styles.secondaryText}>{Platform.OS === "ios" ? "Open SABI settings" : "Open device settings"}</Text></Pressable>
