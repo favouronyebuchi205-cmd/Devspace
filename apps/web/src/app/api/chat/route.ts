@@ -107,7 +107,7 @@ export async function POST(request: NextRequest) {
       .select("title,content,category,is_pinned").eq("user_id", user.id)
       .order("is_pinned", { ascending: false }).order("updated_at", { ascending: false }).limit(8);
     memoryContext = (savedMemories ?? []).map(entry => ({
-      title: entry.title, category: entry.category, content: entry.content.slice(0, 1200),
+      title: entry.title, category: entry.category, content: (brainMode === "online" && redactCloud ? redactPersonalData(entry.content) : entry.content).slice(0, 1200),
     }));
   }
 
