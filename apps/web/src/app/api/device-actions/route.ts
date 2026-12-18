@@ -46,9 +46,14 @@ export async function POST(request: NextRequest) {
   // Store only non-sensitive audit labels. Never persist phone numbers, message bodies,
   // screenshots, contact records, or raw screen content in this action log.
   const details: Record<string, string> = {};
+  const safeDetails = {
+    platform: ["android", "ios", "web"],
+    destination: ["general", "wifi", "bluetooth", "display", "sound", "notifications", "app_details"],
+    channel: ["sms", "whatsapp", "telegram", "share_sheet"],
+  } as const;
   for (const key of ["platform", "destination", "channel"] as const) {
     const value = incoming[key];
-    if (typeof value === "string" && value.trim() && value.length <= 160) details[key] = value.trim();
+    if (typeof value === "string" && (safeDetails[key] as readonly string[]).includes(value)) details[key] = value;
   }
   const { data, error } = await supabase.from("sabi_device_action_requests").insert({
     user_id: user.id, capability, title, details, risk_level: RISK[capability], status: "pending",
