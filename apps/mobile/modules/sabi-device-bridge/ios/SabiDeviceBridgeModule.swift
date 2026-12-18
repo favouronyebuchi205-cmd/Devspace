@@ -2,35 +2,37 @@ import ExpoModulesCore
 import UIKit
 
 public class SabiDeviceBridgeModule: Module {
+  private let appShortcuts: [(id: String, label: String, scheme: String)] = [
+    ("whatsapp", "WhatsApp", "whatsapp"),
+    ("youtube", "YouTube", "youtube"),
+    ("instagram", "Instagram", "instagram"),
+    ("telegram", "Telegram", "tg"),
+    ("google-maps", "Google Maps", "comgooglemaps"),
+    ("chrome", "Chrome", "googlechrome")
+  ]
+
   public func definition() -> ModuleDefinition {
     Name("SabiDeviceBridge")
 
     AsyncFunction("getLaunchableApps") {
-      return [
-        ["packageName": "com.whatsapp", "label": "WhatsApp"],
-        ["packageName": "com.google.android.youtube", "label": "YouTube"],
-        ["packageName": "com.instagram.android", "label": "Instagram"],
-        ["packageName": "org.telegram.messenger", "label": "Telegram"],
-        ["packageName": "com.google.android.apps.maps", "label": "Google Maps"],
-        ["packageName": "com.android.chrome", "label": "Chrome"]
-      ]
+      return self.appShortcuts.compactMap { app in
+        guard let url = URL(string: "\(app.scheme)://"),
+              UIApplication.shared.canOpenURL(url) else { return nil }
+        return ["packageName": app.id, "label": app.label]
+      }
     }
 
-    AsyncFunction("openApp") { (packageName: String) in
-      let schemes: [String: String] = [
-        "com.whatsapp": "whatsapp://",
-        "com.google.android.youtube": "youtube://",
-        "com.instagram.android": "instagram://",
-        "org.telegram.messenger": "tg://",
-        "com.google.android.apps.maps": "comgooglemaps://",
-        "com.android.chrome": "googlechrome://"
-      ]
-      guard let scheme = schemes[packageName], let url = URL(string: scheme) else {
+    AsyncFunction("openApp") { (appId: String) in
+      guard let app = self.appShortcuts.first(where: { $0.id == appId }),
+            let url = URL(string: "\(app.scheme)://") else {
         throw NSError(domain: "SabiDeviceBridge", code: 5, userInfo: [NSLocalizedDescriptionKey: "This app shortcut is not supported on iOS."])
+      }
+      guard UIApplication.shared.canOpenURL(url) else {
+        throw NSError(domain: "SabiDeviceBridge", code: 6, userInfo: [NSLocalizedDescriptionKey: "The app is not installed or its URL scheme is unavailable."])
       }
       let opened = await UIApplication.shared.open(url)
       if !opened {
-        throw NSError(domain: "SabiDeviceBridge", code: 6, userInfo: [NSLocalizedDescriptionKey: "The app may not be installed or its URL scheme is unavailable."])
+        throw NSError(domain: "SabiDeviceBridge", code: 7, userInfo: [NSLocalizedDescriptionKey: "iOS could not open this app."])
       }
     }
 
