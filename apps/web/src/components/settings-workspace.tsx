@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Brain, Cloud, HardDrive, ShieldCheck, SlidersHorizontal, LockKeyhole, Save, EyeOff, Trash2 } from "lucide-react";
+import DeviceActionCenter from "./device-action-center";
 
 type Status = { offlineConfigured: boolean; onlineConfigured: boolean; supabaseConnected: boolean };
 type Scope = "contacts" | "notifications" | "screen_capture" | "microphone" | "camera" | "location" | "accessibility" | "usage_analytics" | "cloud_processing" | "memory_storage";
@@ -130,6 +131,7 @@ export default function SettingsWorkspace() {
       <div className="settings-status-row"><div className="privacy-setting-copy"><strong>Saved memory</strong><span>Delete personal memory entries SABI may use for context.</span></div><button className="chat-voice-button" disabled={saving !== null} onClick={() => void deleteData("memory")}>Delete memory</button></div>
       <div className="settings-status-row"><div className="privacy-setting-copy"><strong>All saved SABI data</strong><span>Delete both saved conversations and saved memory.</span></div><button className="chat-voice-button" disabled={saving !== null} onClick={() => void deleteData("all")}>Delete all</button></div>
     </section>
+    <DeviceActionCenter />
     <section className="settings-section"><div className="settings-section-heading"><ShieldCheck size={17}/><div><strong>Connection status</strong><span>Latest server configuration check</span></div></div>
       <div className="settings-status-row"><div className="settings-service-icon"><Brain size={16}/></div><div><strong>Offline brain · Ollama</strong><span>{status?.offlineConfigured ? "Provider settings are present on the server." : "Not configured on the web server yet."}</span></div><i className={status?.offlineConfigured ? "configured" : ""}>{status?.offlineConfigured ? "CONFIGURED" : "NOT SET"}</i></div>
       <div className="settings-status-row"><div className="settings-service-icon"><Cloud size={16}/></div><div><strong>Online brain · Cloud provider</strong><span>{status?.onlineConfigured ? "Cloud provider settings are present. No key is shown here." : "Waiting for provider URL, model and server-side API key."}</span></div><i className={status?.onlineConfigured ? "configured" : ""}>{status?.onlineConfigured ? "CONFIGURED" : "NOT SET"}</i></div>
