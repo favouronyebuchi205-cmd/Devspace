@@ -35,7 +35,8 @@
           "enableOpenCL": true
         }
       ],
-      "./plugins/with-sabi-app-visibility"
+      "./plugins/with-sabi-app-visibility",
+      "./plugins/with-sabi-app-schemes"
     ]
   }
 }
