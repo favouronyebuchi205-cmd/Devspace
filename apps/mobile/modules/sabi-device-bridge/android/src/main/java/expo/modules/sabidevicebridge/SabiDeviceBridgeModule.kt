@@ -21,7 +21,7 @@ class SabiDeviceBridgeModule : Module() {
     }
 
     AsyncFunction("openApp") { packageName: String ->
-      if (!packageName.matches(Regex("^[A-Za-z0-9_]+(\\\\.[A-Za-z0-9_]+)+$"))) {
+      if (!packageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$"))) {
         throw Exception("Invalid app identifier")
       }
       val context = appContext.reactContext ?: throw Exception("Android context is unavailable")
