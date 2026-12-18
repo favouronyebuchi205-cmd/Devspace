@@ -24,6 +24,13 @@ export const DEVICE_CAPABILITIES = {
     permissions: [],
     description: "Open an installed app through a supported system URL or intent.",
   },
+  compose_message: {
+    risk: "high",
+    confirmation: "explicit_each_time",
+    platforms: ["android", "ios"],
+    permissions: [],
+    description: "Open a user-reviewed message draft in the selected messaging app; never send silently.",
+  },
   dial_number: {
     risk: "medium",
     confirmation: "before_execution",
@@ -81,6 +88,7 @@ export type DeviceActionInput = {
   open_app: { appId: string };
   dial_number: { phoneNumber: string };
   call_contact: { contactId: string; displayName: string };
+  compose_message: { phoneNumber: string; message: string; channel: "sms" | "whatsapp" };
   start_screen_share: { purpose: string };
   stop_screen_share: { sessionId: string };
   speak_text: { text: string; language?: string };
@@ -126,6 +134,11 @@ export function validateDeviceAction<K extends DeviceCapabilityId>(
     case "open_app":
       if (!nonEmpty(input.appId, 160) || !/^[a-zA-Z0-9._-]+$/.test(input.appId)) return { ok: false, error: "A valid installed-app identifier is required." };
       return { ok: true, value: { appId: input.appId } as DeviceActionInput[K] };
+    case "compose_message":
+      if (!nonEmpty(input.phoneNumber, 24) || !/^\+?[0-9][0-9 ()-]{2,22}$/.test(input.phoneNumber)) return { ok: false, error: "A valid recipient phone number is required." };
+      if (!nonEmpty(input.message, 1200)) return { ok: false, error: "A message draft must contain 1–1200 characters." };
+      if (input.channel !== "sms" && input.channel !== "whatsapp") return { ok: false, error: "Choose a supported messaging channel." };
+      return { ok: true, value: { phoneNumber: input.phoneNumber.trim(), message: input.message, channel: input.channel } as DeviceActionInput[K] };
     case "dial_number":
       if (!nonEmpty(input.phoneNumber, 24) || !/^\+?[0-9][0-9 ()-]{2,22}$/.test(input.phoneNumber)) return { ok: false, error: "A valid phone number is required." };
       return { ok: true, value: { phoneNumber: input.phoneNumber.trim() } as DeviceActionInput[K] };
