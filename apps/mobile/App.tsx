@@ -70,6 +70,10 @@ export default function App() {
   async function findContacts() {
     const query = contactSearch.trim().toLocaleLowerCase();
     if (!query) { setError("Enter a contact name first."); return; }
+    if (!contactsConsent) {
+      setError("Enable SABI Contacts access in Privacy & Permissions before searching. You can revoke this at any time.");
+      return;
+    }
     setError(""); setDeviceBusy(true); setContactMatches([]);
     try {
       const permission = await Contacts.requestPermissionsAsync();
