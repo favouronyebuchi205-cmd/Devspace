@@ -193,6 +193,13 @@ export default function App() {
             <Pressable style={styles.secondaryButton} onPress={openDeviceSettings} disabled={deviceBusy}><Text style={styles.secondaryText}>{Platform.OS === "ios" ? "Open SABI settings" : "Open device settings"}</Text></Pressable>
           </View>
           <View style={styles.actions}>
+            <Pressable style={styles.secondaryButton} onPress={loadApps} disabled={deviceBusy}><Text style={styles.secondaryText}>Browse installed apps</Text></Pressable>
+          </View>
+          {installedApps.length > 0 ? <>
+            <TextInput style={[styles.input, { borderWidth: 1, borderColor: "#34423d", borderRadius: 8, paddingHorizontal: 10, marginTop: 8 }]} value={appSearch} onChangeText={setAppSearch} placeholder="Search installed apps" placeholderTextColor="#778494"/>
+            {installedApps.filter(app => app.label.toLocaleLowerCase().includes(appSearch.toLocaleLowerCase())).slice(0, 12).map(app => <Pressable key={app.packageName} style={[styles.secondaryButton, { marginTop: 7 }]} onPress={() => void launchApp(app)}><Text style={styles.secondaryText}>{app.label}</Text></Pressable>)}
+          </> : null}
+          <View style={styles.actions}>
             <TextInput style={[styles.input, { borderWidth: 1, borderColor: "#34423d", borderRadius: 8, paddingHorizontal: 10 }]} value={dialNumber} onChangeText={setDialNumber} placeholder="Phone number" placeholderTextColor="#778494" keyboardType="phone-pad"/>
             <Pressable style={styles.secondaryButton} onPress={openDialer} disabled={deviceBusy}><Text style={styles.secondaryText}>Open dialer</Text></Pressable>
           </View>
