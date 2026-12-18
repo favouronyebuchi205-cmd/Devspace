@@ -34,7 +34,8 @@
           "forceCxx20": true,
           "enableOpenCL": true
         }
-      ]
+      ],
+      "./plugins/with-sabi-app-visibility"
     ]
   }
 }
