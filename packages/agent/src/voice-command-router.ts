@@ -28,7 +28,7 @@ export function parseVoiceCommand(transcript: string): ParsedVoiceCommand {
     return { kind: "stop_screen_share" };
   }
   const share = lower.match(/^(share|show) my screen(?: so you can)?(?: to)? (.+)$/);
-  if (share) return { kind: "start_screen_share", purpose: share[2].slice(0, 240) };
+  if (share) return { kind: "start_screen_share", purpose: share[2].replace(/^(?:help me with|help with|explain|look at)\\s+/i, "").slice(0, 240) };
 
   const settings = lower.match(/^(open|go to) (.+?)( settings)?$/);
   if (settings && (settings[2].includes("settings") || settings[3])) {
