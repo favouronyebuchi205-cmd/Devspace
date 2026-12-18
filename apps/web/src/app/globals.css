@@ -56,3 +56,16 @@
 .privacy-switch input:focus-visible+span{outline:2px solid #a9e5c1;outline-offset:3px}
 .privacy-switch input:disabled+span{opacity:.45;cursor:wait}
 @media(max-width:650px){.privacy-setting-copy{padding-right:4px}.settings-status-row .privacy-switch{margin-top:5px}}
+
+
+.settings-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.settings-inline-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
