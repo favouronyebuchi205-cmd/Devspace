@@ -44,3 +44,15 @@
 .chat-voice-button:hover,.chat-voice-button.active{border-color:#4d765c;background:#18271e;color:#b9e7c9}
 .chat-voice-button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:650px){.chat-voice-controls{gap:6px}.chat-voice-button{padding:9px 10px;min-height:36px}}
+
+/* Account-backed SABI privacy centre */
+.privacy-setting-copy{min-width:0;flex:1;display:grid;gap:5px}
+.privacy-switch{position:relative;display:inline-flex;flex:0 0 auto;align-items:center;width:38px;height:22px;margin-left:8px;cursor:pointer}
+.privacy-switch input{position:absolute;opacity:0;width:1px;height:1px}
+.privacy-switch span{width:38px;height:22px;border-radius:20px;background:#29343d;border:1px solid #46545f;transition:background .18s,border-color .18s}
+.privacy-switch span:after{content:"";display:block;width:14px;height:14px;margin:3px;border-radius:50%;background:#9aa8b2;transition:transform .18s,background .18s}
+.privacy-switch input:checked+span{background:#315b40;border-color:#6b9e7c}
+.privacy-switch input:checked+span:after{transform:translateX(16px);background:#c2f0d0}
+.privacy-switch input:focus-visible+span{outline:2px solid #a9e5c1;outline-offset:3px}
+.privacy-switch input:disabled+span{opacity:.45;cursor:wait}
+@media(max-width:650px){.privacy-setting-copy{padding-right:4px}.settings-status-row .privacy-switch{margin-top:5px}}
