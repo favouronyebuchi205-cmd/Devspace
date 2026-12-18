@@ -6,6 +6,7 @@ import { OnDeviceQwenBrain, type MobileChatMessage } from "@devspace/mobile-brai
 import SabiDeviceBridge, { type LaunchableApp } from "./modules/sabi-device-bridge";
 import * as Contacts from "expo-contacts";
 import * as Speech from "expo-speech";
+import { parseVoiceCommand } from "../../packages/agent/src/voice-command-router";
 
 type Message = MobileChatMessage & { id: string };
 type ContactMatch = { id?: string | null; name?: string | null; phoneNumbers?: Array<{ number?: string | null }> };
@@ -198,7 +199,46 @@ export default function App() {
 
   async function send() {
     const content = draft.trim();
-    if (!content || busy || !loaded) return;
+    if (!content || busy) return;
+    const command = parseVoiceCommand(content);
+    if (command.kind !== "not_a_command") {
+      setDraft(""); setError(""); setBusy(true);
+      const userMessage: Message = { id: String(Date.now()), role: "user", content };
+      setMessages(current => [...current, userMessage]);
+      let result = "";
+      try {
+        if (command.kind === "needs_clarification") {
+          result = command.prompt;
+        } else if (command.kind === "open_settings") {
+          await SabiDeviceBridge.openSettings(command.destination);
+          result = "Opened the requested Settings screen.";
+        } else if (command.kind === "open_app") {
+          const iosIds: Record<string, string> = {
+            "com.whatsapp": "whatsapp", "com.google.android.youtube": "youtube",
+            "com.instagram.android": "instagram", "org.telegram.messenger": "telegram",
+            "com.android.chrome": "chrome", "com.google.android.apps.maps": "google-maps"
+          };
+          await SabiDeviceBridge.openApp(Platform.OS === "ios" ? (iosIds[command.appId] ?? command.appId) : command.appId);
+          result = "Opened " + command.label + ".";
+        } else if (command.kind === "dial_number") {
+          await SabiDeviceBridge.openDialer(command.phoneNumber);
+          result = "Opened the phone dialer with that number. Review it and tap Call yourself.";
+        } else if (command.kind === "compose_message") {
+          const separator = Platform.OS === "ios" ? "&body=" : "?body=";
+          await Linking.openURL("sms:" + command.phoneNumber + separator + encodeURIComponent(command.message));
+          result = "Opened your SMS app with a draft. Review the recipient and message, then tap Send there. SABI has not sent it.";
+        } else {
+          result = "Screen sharing is not enabled in this build. I will not capture or share your screen until the native OS consent flow is implemented and tested.";
+        }
+      } catch (e) {
+        result = e instanceof Error ? e.message : "The device action could not be opened.";
+      } finally {
+        setMessages(current => [...current, { id: String(Date.now() + 1), role: "assistant", content: result }]);
+        setBusy(false);
+      }
+      return;
+    }
+    if (!loaded) { setError("Load your offline model first, or use a supported device command such as ‘open settings’ or ‘call +234…’."); return; }
     setDraft(""); setError(""); setBusy(true);
     const userMessage: Message = { id: String(Date.now()), role: "user", content };
     const next = [...messages, userMessage];
