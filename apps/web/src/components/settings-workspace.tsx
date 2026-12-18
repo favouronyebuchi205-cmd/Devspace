@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Brain, Cloud, HardDrive, ShieldCheck, SlidersHorizontal, LockKeyhole, Save, EyeOff } from "lucide-react";
+import { Brain, Cloud, HardDrive, ShieldCheck, SlidersHorizontal, LockKeyhole, Save, EyeOff, Trash2 } from "lucide-react";
 
 type Status = { offlineConfigured: boolean; onlineConfigured: boolean; supabaseConnected: boolean };
 type Scope = "contacts" | "notifications" | "screen_capture" | "microphone" | "camera" | "location" | "accessibility" | "usage_analytics" | "cloud_processing" | "memory_storage";
@@ -97,6 +97,20 @@ export default function SettingsWorkspace() {
     } finally { setSaving(null); }
   }
 
+  async function deleteData(scope: "conversations" | "memory" | "all") {
+    const labels = { conversations: "saved conversations and messages", memory: "saved memory", all: "all saved SABI conversations and memory" };
+    if (!window.confirm("Permanently delete " + labels[scope] + "? This cannot be undone.")) return;
+    setSaving("delete"); setNotice("");
+    try {
+      const response = await fetch("/api/privacy?scope=" + scope, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Could not delete your data.");
+      setNotice("Deleted " + labels[scope] + ".");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not delete your data.");
+    } finally { setSaving(null); }
+  }
+
   return <div className="settings-workspace">
     <div className="module-page-heading"><div><div className="eyebrow">YOUR PREFERENCES</div><h1>Settings</h1><p>Choose how SABI behaves, what it may access, and what data it may keep.</p></div></div>
     <section className="settings-section"><div className="settings-section-heading"><SlidersHorizontal size={17}/><div><strong>Assistant preferences</strong><span>These preferences are stored in your SABI account.</span></div></div><div className="settings-choice"><div><strong>Default response brain</strong><p>Choose which brain is selected when you open a new chat.</p></div><select value={defaultBrain} onChange={e => updateBrain(e.target.value as "offline" | "online")}><option value="offline">Offline first</option><option value="online">Online first</option></select></div><p className="settings-footnote">Online mode still requires separate Cloud AI permission. SABI never silently switches an offline request to a cloud provider.</p></section>
@@ -111,6 +125,11 @@ export default function SettingsWorkspace() {
       <p className="settings-footnote">These are SABI app-level consent choices, not substitutes for Android or iOS permission prompts. The operating system remains in control of protected device access. Turning off a permission blocks future SABI access after the app integration enforces that permission; it does not automatically revoke the OS permission itself.</p>
     </section>
 
+    <section className="settings-section"><div className="settings-section-heading"><Trash2 size={17}/><div><strong>Your saved data</strong><span>Delete data stored in your SABI account. This cannot be undone.</span></div></div>
+      <div className="settings-status-row"><div className="privacy-setting-copy"><strong>Saved conversations</strong><span>Delete your saved chat titles, messages and conversation history.</span></div><button className="chat-voice-button" disabled={saving !== null} onClick={() => void deleteData("conversations")}>Delete history</button></div>
+      <div className="settings-status-row"><div className="privacy-setting-copy"><strong>Saved memory</strong><span>Delete personal memory entries SABI may use for context.</span></div><button className="chat-voice-button" disabled={saving !== null} onClick={() => void deleteData("memory")}>Delete memory</button></div>
+      <div className="settings-status-row"><div className="privacy-setting-copy"><strong>All saved SABI data</strong><span>Delete both saved conversations and saved memory.</span></div><button className="chat-voice-button" disabled={saving !== null} onClick={() => void deleteData("all")}>Delete all</button></div>
+    </section>
     <section className="settings-section"><div className="settings-section-heading"><ShieldCheck size={17}/><div><strong>Connection status</strong><span>Latest server configuration check</span></div></div>
       <div className="settings-status-row"><div className="settings-service-icon"><Brain size={16}/></div><div><strong>Offline brain · Ollama</strong><span>{status?.offlineConfigured ? "Provider settings are present on the server." : "Not configured on the web server yet."}</span></div><i className={status?.offlineConfigured ? "configured" : ""}>{status?.offlineConfigured ? "CONFIGURED" : "NOT SET"}</i></div>
       <div className="settings-status-row"><div className="settings-service-icon"><Cloud size={16}/></div><div><strong>Online brain · Cloud provider</strong><span>{status?.onlineConfigured ? "Cloud provider settings are present. No key is shown here." : "Waiting for provider URL, model and server-side API key."}</span></div><i className={status?.onlineConfigured ? "configured" : ""}>{status?.onlineConfigured ? "CONFIGURED" : "NOT SET"}</i></div>
