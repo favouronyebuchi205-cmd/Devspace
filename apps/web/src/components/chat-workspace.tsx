@@ -19,7 +19,11 @@ export default function ChatWorkspace({ initialPrompt = "" }: { initialPrompt?: 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);\n  const [listening, setListening] = useState(false);\n  const [voiceOutput, setVoiceOutput] = useState(false);\n  const [speaking, setSpeaking] = useState(false);\n  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const [voiceOutput, setVoiceOutput] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -35,7 +39,32 @@ export default function ChatWorkspace({ initialPrompt = "" }: { initialPrompt?: 
   }
   useEffect(() => { void refreshHistory(); }, []);
   useEffect(() => { if (initialPrompt) setDraft(initialPrompt); }, [initialPrompt]);
-  useEffect(() => { const saved = window.localStorage.getItem("sabi-default-brain"); if (saved === "online" || saved === "offline") setBrainMode(saved); setVoiceOutput(window.localStorage.getItem("sabi-voice-output") === "on"); }, []);\n  useEffect(() => () => { recognitionRef.current?.stop(); window.speechSynthesis?.cancel(); }, []);\n\n  function toggleVoiceInput() {\n    if (listening) { recognitionRef.current?.stop(); setListening(false); return; }\n    const SpeechRecognitionCtor = (window as Window & { SpeechRecognition?: new () => SpeechRecognitionLike; webkitSpeechRecognition?: new () => SpeechRecognitionLike }).SpeechRecognition\n      ?? (window as Window & { webkitSpeechRecognition?: new () => SpeechRecognitionLike }).webkitSpeechRecognition;\n    if (!SpeechRecognitionCtor) { setNotice("Voice input is not supported in this browser. Try a recent version of Chrome."); return; }\n    try {\n      const recognition = new SpeechRecognitionCtor();\n      recognition.lang = navigator.language || "en-US"; recognition.interimResults = true;\n      recognition.onresult = event => { let transcript = ""; for (let i = 0; i < event.results.length; i++) transcript += event.results[i][0].transcript; setDraft(transcript); };\n      recognition.onerror = () => { setListening(false); setNotice("Voice recognition stopped. Check microphone permission and try again."); };\n      recognition.onend = () => { setListening(false); recognitionRef.current = null; };\n      recognitionRef.current = recognition; recognition.start(); setListening(true); setNotice("Listening… speak naturally, then tap the microphone to finish.");\n    } catch { setListening(false); setNotice("Could not start voice input. Check microphone permission."); }\n  }\n\n  function speakText(text: string) {\n    if (!("speechSynthesis" in window)) { setNotice("Speech output is not supported in this browser."); return; }\n    window.speechSynthesis.cancel();\n    const utterance = new SpeechSynthesisUtterance(text);\n    utterance.lang = navigator.language || "en-US"; utterance.onstart = () => setSpeaking(true);\n    utterance.onend = () => setSpeaking(false); utterance.onerror = () => setSpeaking(false);\n    window.speechSynthesis.speak(utterance);\n  }
+  useEffect(() => { const saved = window.localStorage.getItem("sabi-default-brain"); if (saved === "online" || saved === "offline") setBrainMode(saved); setVoiceOutput(window.localStorage.getItem("sabi-voice-output") === "on"); }, []);
+  useEffect(() => () => { recognitionRef.current?.stop(); window.speechSynthesis?.cancel(); }, []);
+
+  function toggleVoiceInput() {
+    if (listening) { recognitionRef.current?.stop(); setListening(false); return; }
+    const SpeechRecognitionCtor = (window as Window & { SpeechRecognition?: new () => SpeechRecognitionLike; webkitSpeechRecognition?: new () => SpeechRecognitionLike }).SpeechRecognition
+      ?? (window as Window & { webkitSpeechRecognition?: new () => SpeechRecognitionLike }).webkitSpeechRecognition;
+    if (!SpeechRecognitionCtor) { setNotice("Voice input is not supported in this browser. Try a recent version of Chrome."); return; }
+    try {
+      const recognition = new SpeechRecognitionCtor();
+      recognition.lang = navigator.language || "en-US"; recognition.interimResults = true;
+      recognition.onresult = event => { let transcript = ""; for (let i = 0; i < event.results.length; i++) transcript += event.results[i][0].transcript; setDraft(transcript); };
+      recognition.onerror = () => { setListening(false); setNotice("Voice recognition stopped. Check microphone permission and try again."); };
+      recognition.onend = () => { setListening(false); recognitionRef.current = null; };
+      recognitionRef.current = recognition; recognition.start(); setListening(true); setNotice("Listening… speak naturally, then tap the microphone to finish.");
+    } catch { setListening(false); setNotice("Could not start voice input. Check microphone permission."); }
+  }
+
+  function speakText(text: string) {
+    if (!("speechSynthesis" in window)) { setNotice("Speech output is not supported in this browser."); return; }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = navigator.language || "en-US"; utterance.onstart = () => setSpeaking(true);
+    utterance.onend = () => setSpeaking(false); utterance.onerror = () => setSpeaking(false);
+    window.speechSynthesis.speak(utterance);
+  }
 
   async function openConversation(id: string) {
     if (busy) return;
