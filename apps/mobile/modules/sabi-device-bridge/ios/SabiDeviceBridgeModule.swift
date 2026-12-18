@@ -14,6 +14,14 @@ public class SabiDeviceBridgeModule: Module {
   public func definition() -> ModuleDefinition {
     Name("SabiDeviceBridge")
 
+    AsyncFunction("isAssistantRoleHeld") {
+      return false
+    }
+
+    AsyncFunction("requestAssistantRole") {
+      throw NSError(domain: "SabiDeviceBridge", code: 20, userInfo: [NSLocalizedDescriptionKey: "iOS does not allow third-party apps to replace Siri as the system voice assistant. Use Siri Shortcuts or App Intents instead."])
+    }
+
     AsyncFunction("getLaunchableApps") {
       return self.appShortcuts.compactMap { app in
         guard let url = URL(string: "\(app.scheme)://"),
