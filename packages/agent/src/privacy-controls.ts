@@ -35,7 +35,7 @@ export type PrivacyPreferences = {
 export const DEFAULT_PRIVACY_PREFERENCES: PrivacyPreferences = {
   consents: {},
   redactPersonalDataBeforeCloud: true,
-  saveConversationHistory: true,
+  saveConversationHistory: false,
   allowModelImprovement: false,
 };
 
