@@ -4,6 +4,8 @@ import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { OnDeviceQwenBrain, type MobileChatMessage } from "@devspace/mobile-brain";
 import SabiDeviceBridge from "./modules/sabi-device-bridge";
+import * as Contacts from "expo-contacts";
+import * as Speech from "expo-speech";
 
 type Message = MobileChatMessage & { id: string };
 const brain = new OnDeviceQwenBrain();
@@ -23,7 +25,38 @@ export default function App() {
   const [error, setError] = useState("");
   const [dialNumber, setDialNumber] = useState("");
   const [deviceBusy, setDeviceBusy] = useState(false);
+  const [contactSearch, setContactSearch] = useState("");
+  const [contactMatches, setContactMatches] = useState<Contacts.Contact[]>([]);
+  const [voiceReplies, setVoiceReplies] = useState(false);
   const listRef = useRef<FlatList<Message>>(null);
+
+  async function findContacts() {
+    const query = contactSearch.trim().toLocaleLowerCase();
+    if (!query) { setError("Enter a contact name first."); return; }
+    setError(""); setDeviceBusy(true); setContactMatches([]);
+    try {
+      const permission = await Contacts.requestPermissionsAsync();
+      if (!permission.granted) throw new Error("SABI needs Contacts permission to find the person you named.");
+      const result = await Contacts.getContactsAsync({ fields: [Contacts.Fields.PhoneNumbers] });
+      const matches = result.data
+        .filter(contact => contact.name?.toLocaleLowerCase().includes(query) && contact.phoneNumbers?.some(phone => phone.number))
+        .sort((a, b) => Number(a.name?.toLocaleLowerCase() !== query) - Number(b.name?.toLocaleLowerCase() !== query))
+        .slice(0, 8);
+      setContactMatches(matches);
+      if (matches.length === 0) setError("No matching contact with a phone number was found.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not read contacts."); }
+    finally { setDeviceBusy(false); }
+  }
+
+  async function callContactFromDialer(contact: Contacts.Contact) {
+    const number = contact.phoneNumbers?.find(phone => phone.number)?.number;
+    if (!number) { setError("This contact has no phone number."); return; }
+    setDialNumber(number);
+    setContactMatches([]);
+    setError("");
+    try { await SabiDeviceBridge.openDialer(number); }
+    catch (e) { setError(e instanceof Error ? e.message : "Could not open the dialer."); }
+  }
 
   async function openDeviceSettings() {
     setError(""); setDeviceBusy(true);
@@ -145,6 +178,15 @@ export default function App() {
           <View style={styles.actions}>
             <TextInput style={[styles.input, { borderWidth: 1, borderColor: "#34423d", borderRadius: 8, paddingHorizontal: 10 }]} value={dialNumber} onChangeText={setDialNumber} placeholder="Phone number" placeholderTextColor="#778494" keyboardType="phone-pad"/>
             <Pressable style={styles.secondaryButton} onPress={openDialer} disabled={deviceBusy}><Text style={styles.secondaryText}>Open dialer</Text></Pressable>
+          </View>
+          <View style={styles.actions}>
+            <TextInput style={[styles.input, { borderWidth: 1, borderColor: "#34423d", borderRadius: 8, paddingHorizontal: 10 }]} value={contactSearch} onChangeText={setContactSearch} placeholder="Find a contact, e.g. Mom" placeholderTextColor="#778494"/>
+            <Pressable style={styles.secondaryButton} onPress={findContacts} disabled={deviceBusy}><Text style={styles.secondaryText}>Find contact</Text></Pressable>
+          </View>
+          {contactMatches.map(contact => <Pressable key={contact.id ?? contact.name} style={[styles.secondaryButton, { marginTop: 7 }]} onPress={() => void callContactFromDialer(contact)}><Text style={styles.secondaryText}>{contact.name} · {contact.phoneNumbers?.find(phone => phone.number)?.number}</Text></Pressable>)}
+          <View style={styles.actions}>
+            <Pressable style={styles.secondaryButton} onPress={() => { setVoiceReplies(value => !value); if (voiceReplies) void Speech.stop(); }}><Text style={styles.secondaryText}>{voiceReplies ? "Turn voice replies off" : "Turn voice replies on"}</Text></Pressable>
+            <Pressable style={styles.secondaryButton} onPress={() => void Speech.stop()}><Text style={styles.secondaryText}>Stop speaking</Text></Pressable>
           </View>
         </View>
         <View style={styles.modelCard}>
