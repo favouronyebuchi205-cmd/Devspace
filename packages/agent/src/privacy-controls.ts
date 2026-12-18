@@ -26,7 +26,7 @@ export type ConsentRecord = {
 };
 
 export type PrivacyPreferences = {
-  consents: Partial<Record<PrivacyScope, ConsentRecord>>;
+  consents: Partial<Record<PrivacyScope, ConsentRecord | boolean>>;
   redactPersonalDataBeforeCloud: boolean;
   saveConversationHistory: boolean;
   allowModelImprovement: boolean;
@@ -45,7 +45,8 @@ export function hasConsent(
   now = Date.now(),
 ): boolean {
   const record = preferences.consents[scope];
-  if (!record?.granted) return false;
+  if (record === true) return true;
+  if (!record || record === false || !record.granted) return false;
   if (record.expiresAt) {
     const expiry = Date.parse(record.expiresAt);
     if (!Number.isFinite(expiry) || expiry <= now) return false;
