@@ -75,3 +75,29 @@ export async function PATCH(request: NextRequest) {
   if (writeError || !data) return Response.json({ error: "Could not save privacy preferences." }, { status: 500 });
   return Response.json({ preferences: data });
 }
+
+
+export async function DELETE(request: NextRequest) {
+  const supabase = await createClient();
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) return Response.json({ error: "Sign in to manage your data." }, { status: 401 });
+
+  const scope = request.nextUrl.searchParams.get("scope");
+  if (scope !== "conversations" && scope !== "memory" && scope !== "all") {
+    return Response.json({ error: "Choose conversations, memory, or all." }, { status: 400 });
+  }
+
+  if (scope === "conversations" || scope === "all") {
+    const { error: messagesError } = await supabase.from("sabi_messages").delete().eq("user_id", user.id);
+    if (messagesError) return Response.json({ error: "Could not delete saved messages." }, { status: 500 });
+    const { error: conversationsError } = await supabase.from("sabi_conversations").delete().eq("user_id", user.id);
+    if (conversationsError) return Response.json({ error: "Could not delete saved conversations." }, { status: 500 });
+  }
+
+  if (scope === "memory" || scope === "all") {
+    const { error: memoryError } = await supabase.from("sabi_memory_entries").delete().eq("user_id", user.id);
+    if (memoryError) return Response.json({ error: "Could not delete saved memory." }, { status: 500 });
+  }
+
+  return Response.json({ success: true, deleted: scope });
+}
