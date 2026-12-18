@@ -10,6 +10,27 @@ class SabiDeviceBridgeModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("SabiDeviceBridge")
 
+    AsyncFunction("getLaunchableApps") {
+      val context = appContext.reactContext ?: throw Exception("Android context is unavailable")
+      val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+      context.packageManager.queryIntentActivities(intent, 0)
+        .filter { it.activityInfo.packageName != context.packageName }
+        .distinctBy { it.activityInfo.packageName }
+        .map { mapOf("packageName" to it.activityInfo.packageName, "label" to it.loadLabel(context.packageManager).toString()) }
+        .sortedBy { (it["label"] as String).lowercase() }
+    }
+
+    AsyncFunction("openApp") { packageName: String ->
+      if (!packageName.matches(Regex("^[A-Za-z0-9_]+(\\\\.[A-Za-z0-9_]+)+$"))) {
+        throw Exception("Invalid app identifier")
+      }
+      val context = appContext.reactContext ?: throw Exception("Android context is unavailable")
+      val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
+        ?: throw Exception("That app is not installed or cannot be opened.")
+      launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      context.startActivity(launchIntent)
+    }
+
     AsyncFunction("openSettings") { destination: String ->
       val context = appContext.reactContext ?: throw Exception("Android context is unavailable")
       val intent = when (destination) {
