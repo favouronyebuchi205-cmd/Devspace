@@ -9,6 +9,8 @@ type SabiDeviceBridgeModule = {
   openApp(packageName: string): Promise<void>;
   openSettings(destination: SettingsDestination): Promise<void>;
   openDialer(phoneNumber: string): Promise<void>;
+  isAssistantRoleHeld(): Promise<boolean>;
+  requestAssistantRole(): Promise<boolean>;
 };
 
 export default requireNativeModule<SabiDeviceBridgeModule>("SabiDeviceBridge");
