@@ -33,11 +33,13 @@ export default function App() {
   const [installedApps, setInstalledApps] = useState<LaunchableApp[]>([]);
   const [appSearch, setAppSearch] = useState("");
   const [voiceReplies, setVoiceReplies] = useState(false);
+  const [assistantRoleHeld, setAssistantRoleHeld] = useState(false);
   const [contactsConsent, setContactsConsent] = useState(false);
   const [privacyReady, setPrivacyReady] = useState(false);
   const listRef = useRef<FlatList<Message>>(null);
 
   useEffect(() => {
+    if (Platform.OS === "android") SabiDeviceBridge.isAssistantRoleHeld().then(setAssistantRoleHeld).catch(() => undefined);
     const path = (FileSystem.documentDirectory ?? "") + "sabi-privacy.json";
     if (!FileSystem.documentDirectory) { setPrivacyReady(true); return; }
     FileSystem.readAsStringAsync(path).then(raw => {
@@ -115,6 +117,20 @@ export default function App() {
     } catch {
       setError("Could not open the messaging app. Check that an SMS app is available.");
     }
+  }
+
+  async function requestAssistantRole() {
+    if (Platform.OS !== "android") {
+      setError("On iPhone and iPad, use Siri Shortcuts or App Intents; iOS does not let SABI replace Siri.");
+      return;
+    }
+    setError(""); setDeviceBusy(true);
+    try {
+      const opened = await SabiDeviceBridge.requestAssistantRole();
+      if (!opened) throw new Error("Android assistant role is unavailable on this device or Android version.");
+      setError("Android opened its system assistant selection. Choose SABI AI there, then return to SABI.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not request the Android assistant role."); }
+    finally { setDeviceBusy(false); }
   }
 
   async function openDeviceSettings() {
@@ -275,7 +291,10 @@ export default function App() {
             <Text style={styles.helper}>Allow SABI to look up contacts only when you ask it to.</Text>
             <Pressable style={styles.secondaryButton} onPress={() => void updateContactsConsent(!contactsConsent)} disabled={!privacyReady}><Text style={styles.secondaryText}>{contactsConsent ? "Revoke SABI Contacts access" : "Allow SABI Contacts access"}</Text></Pressable>
           </View>
-          <Text style={styles.helper}>The Android/iOS permission prompt is still required. Screen sharing, notification reading and message replies are not enabled in this build yet.</Text>
+          <Text style={styles.helper}>The operating system still controls protected access. Screen sharing and notification reading are not enabled in this build.</Text>
+          {Platform.OS === "android" ? <View style={styles.actions}>
+            <Pressable style={styles.secondaryButton} onPress={requestAssistantRole} disabled={deviceBusy || assistantRoleHeld}><Text style={styles.secondaryText}>{assistantRoleHeld ? "SABI is selected as assistant" : "Set SABI as Android assistant"}</Text></Pressable>
+          </View> : <Text style={styles.helper}>On iOS, SABI can integrate through Shortcuts and App Intents but cannot replace Siri.</Text>}
           <Text style={styles.helper}>SABI can open supported system screens. Calls stay in your phone dialer until you tap Call.</Text>
           <View style={styles.actions}>
             <Pressable style={styles.secondaryButton} onPress={openDeviceSettings} disabled={deviceBusy}><Text style={styles.secondaryText}>{Platform.OS === "ios" ? "Open SABI settings" : "Open device settings"}</Text></Pressable>
