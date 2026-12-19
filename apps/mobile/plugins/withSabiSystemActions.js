@@ -38,7 +38,7 @@ struct SABIShortcuts: AppShortcutsProvider {
             phrases: ["Open SABI", "Start SABI with \\(.applicationName)"],
             shortTitle: "Open SABI",
             systemImageName: "sparkles"
-        )
+        ),
         AppShortcut(
             intent: AskSABIIntent(),
             phrases: ["Ask SABI with \\.$prompt", "Tell SABI \\.$prompt"],
