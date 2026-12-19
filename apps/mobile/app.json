@@ -34,7 +34,11 @@
         "expo-speech-recognition",
         {
           "microphonePermission": "Allow SABI to use your microphone for voice commands.",
-          "speechRecognitionPermission": "Allow SABI to transcribe voice commands you start."
+          "speechRecognitionPermission": "Allow SABI to transcribe voice commands you start.",
+          "androidSpeechServicePackages": [
+            "com.google.android.as",
+            "com.google.android.googlequicksearchbox"
+          ]
         }
       ],
       "./plugins/withSabiSystemActions",
