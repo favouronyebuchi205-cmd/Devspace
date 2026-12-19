@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Linking,
   Platform, Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet,
@@ -36,6 +36,8 @@ export default function App() {
   const [research, setResearch] = useState(false);
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
+  const [voiceMode, setVoiceMode] = useState(false);
+  const voiceModeRef = useRef(false);
   const [modelUri, setModelUri] = useState<string | null>(null);
   const [screen, setScreen] = useState<"chat" | "settings" | "history">("chat");
   const [email, setEmail] = useState("");
@@ -220,7 +222,7 @@ export default function App() {
         : await generateCloudReply(history.map(({role,content})=>({role,content})), { agent, research });
       const assistantMessage = await addMessage("assistant", reply, mode, activeId);
       await finishAgentRun(runId, "completed", { agent, research: mode === "online" && research, answer: reply });
-      if (assistantMessage.content) speakReply(assistantMessage.content);
+      if (assistantMessage.content) speakReply(assistantMessage.content, () => { if (voiceModeRef.current) void startMic(); });
     } catch (error) {
       await finishAgentRun(runId, "failed", { error: error instanceof Error ? error.message : String(error) }).catch(() => {});
       Alert.alert("SABI couldn't complete that", error instanceof Error ? error.message : String(error));
@@ -265,6 +267,14 @@ export default function App() {
     });
     if (error) return Alert.alert("Sign-in failed", error.message);
     Alert.alert("Check your email", "Open the sign-in link on this device to finish signing in.");
+  };
+
+  const toggleVoiceMode = () => {
+    const next = !voiceModeRef.current;
+    voiceModeRef.current = next;
+    setVoiceMode(next);
+    if (next) void startMic();
+    else { stopVoiceInput(); stopSpeaking(); setListening(false); }
   };
 
   const startMic = async () => {
@@ -453,6 +463,7 @@ export default function App() {
               <Pressable key={item} onPress={() => setAgent(item)} style={[styles.agentChip, agent === item && styles.agentActive]}><Text style={[styles.agentText,agent === item && styles.agentTextActive]}>{item}</Text></Pressable>
             ))}
             <Pressable disabled={mode !== "online"} onPress={() => setResearch(!research)} style={[styles.agentChip,research && styles.agentActive,mode !== "online" && styles.disabled]}><Text style={[styles.agentText,research && styles.agentTextActive]}>Research {research ? "On" : "Off"}</Text></Pressable>
+            <Pressable onPress={toggleVoiceMode} style={[styles.agentChip,voiceMode && styles.agentActive]}><Text style={[styles.agentText,voiceMode && styles.agentTextActive]}>Voice conversation {voiceMode ? "On" : "Off"}</Text></Pressable>
           </ScrollView>
           <FlatList
             data={messages}
