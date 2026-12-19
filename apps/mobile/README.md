@@ -42,7 +42,7 @@ The starter model is a small general-purpose model, not a replacement for the cl
 
 Set the two `EXPO_PUBLIC_...` values from the DEVSPACE Supabase project in the build environment. These are public project identifiers; RLS and Supabase Auth enforce data access. Do not put a Supabase secret key or an AI provider key in this app.
 
-The `sabi-chat` Edge Function is deployed to the DEVSPACE Supabase project with JWT verification enabled. It uses the OpenAI Responses API and defaults to `gpt-6.3-astra`. Add `OPENAI_API_KEY` as a Supabase Edge Function secret only at the final credential-configuration stage. Until then, cloud AI deliberately returns a provider-not-configured response; offline AI remains available.
+The `sabi-chat` Edge Function is deployed to the DEVSPACE Supabase project with JWT verification enabled. It uses the OpenAI Responses API, routing general chat to `gpt-6.2-sol`, screenshot requests to `gpt-6.1-terra`, and specialist tasks to `gpt-6.3-astra` by default. Add `OPENAI_API_KEY` as a Supabase Edge Function secret only at the final credential-configuration stage. Until then, cloud AI deliberately returns a provider-not-configured response; offline AI remains available.
 
 ## Platform limits and release gates
 
@@ -51,7 +51,7 @@ The `sabi-chat` Edge Function is deployed to the DEVSPACE Supabase project with 
 - A full Android default-assistant implementation using `VoiceInteractionService` is a separate user-opt-in integration. App Actions do not silently replace Google Assistant.
 - Always-on wake-word listening is deliberately not enabled. It needs a separate native foreground/background service, clear opt-in, battery controls, and store-policy review. Push-to-talk is the default.
 - Speech recognition is not guaranteed to be offline on every device or language. The app requests on-device recognition where the OS reports support; otherwise it may use the system recognizer's network service.
-- Screen capture uses Android MediaProjection / iOS ReplayKit and always requires OS/user consent. It is not silently available to an app.
+- Screen understanding currently uses an explicitly selected screenshot or an Android OS assistant screenshot callback. The user sees a preview and must send it in Cloud AI before upload. Continuous live screen streaming and iOS ReplayKit broadcast are not implemented yet.
 - Local inference performance depends on the actual handset, available RAM, CPU architecture, and model quantization.
 
 ## Remaining device/release verification
