@@ -99,3 +99,14 @@ export async function finishAgentRun(id: string | null, status: "completed" | "f
   }).eq("id", id);
   if (error) throw error;
 }
+
+export async function deleteCloudHistory() {
+  if (!supabase) throw new Error("Cloud account is not available.");
+  const { data } = await supabase.auth.getSession();
+  const userId = data.session?.user.id;
+  if (!userId) throw new Error("Sign in to delete cloud history.");
+  const { error: messagesError } = await supabase.from("sabi_messages").delete().eq("user_id", userId);
+  if (messagesError) throw messagesError;
+  const { error: conversationsError } = await supabase.from("sabi_conversations").delete().eq("user_id", userId);
+  if (conversationsError) throw conversationsError;
+}
