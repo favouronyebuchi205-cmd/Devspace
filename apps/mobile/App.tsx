@@ -12,7 +12,7 @@ import {
   loadMessages, saveMessage, type ChatMessage,
 } from "./src/lib/localStore";
 import { downloadStarterModel, generateOfflineReply, getLocalModelUri, setLocalModelUri } from "./src/lib/offlineAI";
-import { generateCloudReply, pullCloudHistory, syncMessageToCloud } from "./src/lib/cloudAI";
+import { generateCloudReply, pullCloudHistory, pushLocalHistory, syncMessageToCloud } from "./src/lib/cloudAI";
 import { startVoiceInput, stopVoiceInput, speakReply, stopSpeaking } from "./src/lib/voice";
 import { supabase, isCloudConfigured } from "./src/lib/supabase";
 
@@ -49,6 +49,7 @@ export default function App() {
         if (error) Alert.alert("Sign-in", error.message);
         else {
           setCloudStatus("Signed in");
+          await pushLocalHistory();
           await pullCloudHistory();
           const latestId = await getOrCreateLatestConversation(newId);
           setConversationId(latestId);
@@ -63,6 +64,7 @@ export default function App() {
       const session = await supabase?.auth.getSession();
       if (session?.data.session) {
         setCloudStatus("Signed in");
+        await pushLocalHistory();
         await pullCloudHistory();
       }
       const id = await getOrCreateLatestConversation(newId);
