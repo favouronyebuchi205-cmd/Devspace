@@ -21,10 +21,17 @@ class SabiVoiceInteractionSessionService : VoiceInteractionSessionService() {
 class SabiVoiceInteractionSession(context: Context) : VoiceInteractionSession(context) {
   private val appContext = context
   private val handler = Handler(Looper.getMainLooper())
+  private var launchedToApp = false
+  private val launchFallback = Runnable {
+    if (!launchedToApp) {
+      launchedToApp = true
+      openSabi("sabi://chat?assistant=1")
+    }
+  }
 
   override fun onShow(args: Bundle?, showFlags: Int) {
     super.onShow(args, showFlags)
-    openSabi("sabi://chat?assistant=1")
+    handler.postDelayed(launchFallback, 900)
     handler.postDelayed({ finish() }, 4000)
   }
 
@@ -35,7 +42,13 @@ class SabiVoiceInteractionSession(context: Context) : VoiceInteractionSession(co
         screenshot.compress(Bitmap.CompressFormat.JPEG, 72, output)
       }
       val screenUri = Uri.fromFile(file).toString()
-      openSabi("sabi://chat?screenUri=" + Uri.encode(screenUri))
+      if (!launchedToApp) {
+        launchedToApp = true
+        handler.removeCallbacks(launchFallback)
+        openSabi("sabi://chat?assistant=1&screenUri=" + Uri.encode(screenUri))
+      } else {
+        openSabi("sabi://chat?screenUri=" + Uri.encode(screenUri))
+      }
     } finally {
       finish()
     }
