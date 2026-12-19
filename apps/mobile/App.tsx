@@ -310,7 +310,7 @@ export default function App() {
     });
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
-    const imageContext = ImageManipulator.manipulate(asset.uri);
+    const imageContext = ImageManipulator.ImageManipulator.manipulate(asset.uri);
     const renderedImage = await imageContext.renderAsync();
     const normalized = await renderedImage.saveAsync({
       compress: 0.65,
