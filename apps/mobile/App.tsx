@@ -77,8 +77,11 @@ export default function App() {
         if (systemScreenUri) {
           try {
             const base64 = await FileSystem.readAsStringAsync(systemScreenUri, { encoding: FileSystem.EncodingType.Base64 });
-            const savedUri = (FileSystem.documentDirectory ?? "") + "sabi-screen-" + Date.now() + ".jpg";
+            const screenDir = (FileSystem.cacheDirectory ?? "") + "sabi-screens/";
+            await FileSystem.makeDirectoryAsync(screenDir, { intermediates: true });
+            const savedUri = screenDir + "sabi-screen-" + Date.now() + ".jpg";
             await FileSystem.copyAsync({ from: systemScreenUri, to: savedUri });
+            await FileSystem.deleteAsync(systemScreenUri, { idempotent: true }).catch(() => {});
             setScreenImageBase64(base64);
             setScreenImageUri(savedUri);
           } catch (error) {
@@ -300,8 +303,11 @@ export default function App() {
       Alert.alert("Screenshot unavailable", "SABI couldn't read this image. Please choose another screenshot.");
       return;
     }
-    const savedUri = (FileSystem.documentDirectory ?? "") + "sabi-screen-" + Date.now() + ".jpg";
+    const screenDir = (FileSystem.cacheDirectory ?? "") + "sabi-screens/";
+    await FileSystem.makeDirectoryAsync(screenDir, { intermediates: true });
+    const savedUri = screenDir + "sabi-screen-" + Date.now() + ".jpg";
     await FileSystem.copyAsync({ from: normalized.uri, to: savedUri });
+    await FileSystem.deleteAsync(normalized.uri, { idempotent: true }).catch(() => {});
     setScreenImageBase64(normalized.base64);
     setScreenImageUri(savedUri);
   };
@@ -404,6 +410,8 @@ export default function App() {
         setConversationId(id);
         setMessages([]);
         setConversations([]);
+        setScreenImageBase64(null);
+        setScreenImageUri(null);
       })().catch((error) => Alert.alert("History", String(error))) },
     ]);
   };
