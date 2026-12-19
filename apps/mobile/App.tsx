@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Linking,
   Platform, Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet,
-  Text, TextInput, View,
+  Switch, Text, TextInput, View,
 } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
@@ -12,9 +12,14 @@ import {
   loadMessages, saveMessage, type ChatMessage,
 } from "./src/lib/localStore";
 import { downloadStarterModel, generateOfflineReply, getLocalModelUri, setLocalModelUri } from "./src/lib/offlineAI";
-import { generateCloudReply, pullCloudHistory, pushLocalHistory, syncMessageToCloud } from "./src/lib/cloudAI";
+import { generateCloudReply, pullCloudHistory, pushLocalHistory, syncMessageToCloud, type SabiAgent } from "./src/lib/cloudAI";
 import { startVoiceInput, stopVoiceInput, speakReply, stopSpeaking } from "./src/lib/voice";
 import { supabase, isCloudConfigured } from "./src/lib/supabase";
+import {
+  createMemory, deleteMemory, finishAgentRun, getSabiAccountData,
+  setMemoryPinned, startAgentRun, updatePrivacyPreference,
+} from "./src/lib/account";
+import { decideDeviceAction, requestDeviceAction } from "./src/lib/deviceActions";
 
 const newId = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
   const r = Math.random() * 16 | 0;
@@ -27,6 +32,8 @@ export default function App() {
   const [conversations, setConversations] = useState<any[]>([]);
   const [draft, setDraft] = useState("");
   const [mode, setMode] = useState<"offline" | "online">("offline");
+  const [agent, setAgent] = useState<SabiAgent>("general");
+  const [research, setResearch] = useState(false);
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const [modelUri, setModelUri] = useState<string | null>(null);
@@ -34,6 +41,20 @@ export default function App() {
   const [email, setEmail] = useState("");
   const [cloudStatus, setCloudStatus] = useState("Not signed in");
   const [modelProgress, setModelProgress] = useState<number | null>(null);
+  const [accountData, setAccountData] = useState<any>(null);
+  const [memoryTitle, setMemoryTitle] = useState("");
+  const [memoryContent, setMemoryContent] = useState("");
+
+  const refreshAccountData = async () => {
+    const data = await getSabiAccountData();
+    setAccountData(data);
+  };
+
+  useEffect(() => {
+    if (screen === "settings") {
+      void refreshAccountData().catch((error) => Alert.alert("Settings", String(error)));
+    }
+  }, [screen]);
 
   const openDeepLink = async (url: string) => {
     try {
@@ -54,6 +75,7 @@ export default function App() {
           const latestId = await getOrCreateLatestConversation(newId);
           setConversationId(latestId);
           setMessages(await loadMessages(latestId));
+          await refreshAccountData();
         }
       }
     } catch { /* Ignore unrelated system URLs. */ }
@@ -93,23 +115,114 @@ export default function App() {
     return item;
   };
 
+  const handleLocalCommand = async (prompt: string, targetId: string) => {
+    const command = prompt.trim();
+    const normalized = command.toLowerCase();
+    if (normalized === "stop speaking" || normalized === "stop talking") {
+      stopSpeaking();
+      await addMessage("user", command, mode, targetId);
+      await addMessage("assistant", "Okay, I've stopped speaking.", mode, targetId);
+      return true;
+    }
+    if (normalized === "repeat that" || normalized === "repeat your last answer") {
+      const last = [...messages].reverse().find((item) => item.role === "assistant");
+      if (last) speakReply(last.content);
+      await addMessage("user", command, mode, targetId);
+      await addMessage("assistant", last?.content ?? "There isn't an earlier answer to repeat.", mode, targetId);
+      return true;
+    }
+    if (normalized === "show history" || normalized === "open conversation history") {
+      await addMessage("user", command, mode, targetId);
+      setConversations(await listConversations());
+      setScreen("history");
+      return true;
+    }
+    if (normalized === "new chat" || normalized === "start a new chat") {
+      await addMessage("user", command, mode, targetId);
+      const id = newId();
+      await createConversation(id);
+      setConversationId(id);
+      setMessages([]);
+      return true;
+    }
+    if (normalized === "switch to offline" || normalized === "offline mode") {
+      setMode("offline");
+      setResearch(false);
+      await addMessage("user", command, mode, targetId);
+      await addMessage("assistant", "Offline AI mode is now selected.", "offline", targetId);
+      return true;
+    }
+    if (normalized === "switch to cloud" || normalized === "cloud mode") {
+      setMode("online");
+      await addMessage("user", command, mode, targetId);
+      await addMessage("assistant", "Cloud AI mode is selected. It requires an internet connection and a configured provider.", "online", targetId);
+      return true;
+    }
+    if (normalized === "open settings" || normalized === "open device settings") {
+      await addMessage("user", command, mode, targetId);
+      try {
+        await requestDeviceAction("open_settings", "Open device settings", {}, "low");
+        await addMessage("assistant", "I've created a device-action request. Open Settings and approve it before I open your device settings.", mode, targetId);
+        setScreen("settings");
+        await refreshAccountData();
+      } catch (error) {
+        await addMessage("assistant", error instanceof Error ? error.message : "Sign in to request device actions.", mode, targetId);
+      }
+      return true;
+    }
+    const callMatch = command.match(/^call\\s+([+0-9][+0-9 ()-]{5,})$/i);
+    if (callMatch) {
+      await addMessage("user", command, mode, targetId);
+      try {
+        const number = callMatch[1].replace(/[ ()-]/g, "");
+        await requestDeviceAction("dial_number", "Call " + number, { number }, "high");
+        await addMessage("assistant", "Call request created. Review and approve it in Settings before the phone dialer opens.", mode, targetId);
+        setScreen("settings");
+        await refreshAccountData();
+      } catch (error) {
+        await addMessage("assistant", error instanceof Error ? error.message : "I couldn't create that call request.", mode, targetId);
+      }
+      return true;
+    }
+    const textMatch = command.match(/^text\\s+([+0-9][+0-9 ()-]{5,})\\s+saying\\s+(.+)$/i);
+    if (textMatch) {
+      await addMessage("user", command, mode, targetId);
+      try {
+        const number = textMatch[1].replace(/[ ()-]/g, "");
+        await requestDeviceAction("compose_message", "Compose text to " + number, { number, message: textMatch[2] }, "medium");
+        await addMessage("assistant", "Message draft request created. Approve it in Settings to open your SMS app with the message ready. SABI will not send it automatically.", mode, targetId);
+        setScreen("settings");
+        await refreshAccountData();
+      } catch (error) {
+        await addMessage("assistant", error instanceof Error ? error.message : "I couldn't create that message request.", mode, targetId);
+      }
+      return true;
+    }
+    return false;
+  };
+
   const send = async (text = draft) => {
     const prompt = text.trim();
     const activeId = conversationId;
     if (!prompt || busy || !activeId) return;
     setDraft(""); setBusy(true);
+    let runId: string | null = null;
     try {
+      if (await handleLocalCommand(prompt, activeId)) return;
+      runId = await startAgentRun(prompt, agent, mode === "online" && research);
       await addMessage("user", prompt, mode, activeId);
       const history = [...messages, {
         id: "pending", conversationId: activeId, role: "user" as const, content: prompt,
         createdAt: new Date().toISOString(), mode,
       }];
       const reply = mode === "offline"
-        ? await generateOfflineReply(history.map(({role,content})=>({role,content})))
-        : await generateCloudReply(history.map(({role,content})=>({role,content})));
+        ? await generateOfflineReply(history.map(({role,content})=>({role,content})), undefined, agent)
+        : await generateCloudReply(history.map(({role,content})=>({role,content})), { agent, research });
       const assistantMessage = await addMessage("assistant", reply, mode, activeId);
+      await finishAgentRun(runId, "completed", { agent, research: mode === "online" && research, answer: reply });
       if (assistantMessage.content) speakReply(assistantMessage.content);
     } catch (error) {
+      await finishAgentRun(runId, "failed", { error: error instanceof Error ? error.message : String(error) }).catch(() => {});
       Alert.alert("SABI couldn't complete that", error instanceof Error ? error.message : String(error));
     } finally { setBusy(false); }
   };
@@ -160,6 +273,42 @@ export default function App() {
       (message) => { setListening(false); Alert.alert("Voice input", message); }, true, () => setListening(false));
   };
 
+  const savePrivacy = async (next: any) => {
+    try {
+      await updatePrivacyPreference({
+        redact_personal_data_before_cloud: next.redact_personal_data_before_cloud,
+        save_conversation_history: next.save_conversation_history,
+        allow_model_improvement: next.allow_model_improvement,
+        consents: next.consents ?? {},
+      });
+      await refreshAccountData();
+    } catch (error) { Alert.alert("Privacy settings", error instanceof Error ? error.message : String(error)); }
+  };
+
+  const addMemory = async () => {
+    if (!memoryTitle.trim() || !memoryContent.trim()) return;
+    try {
+      await createMemory(memoryTitle.trim(), memoryContent.trim());
+      setMemoryTitle(""); setMemoryContent("");
+      await refreshAccountData();
+    } catch (error) { Alert.alert("Memory", error instanceof Error ? error.message : String(error)); }
+  };
+
+  const requestOpenSettings = async () => {
+    try {
+      await requestDeviceAction("open_settings", "Open device settings", {}, "low");
+      await refreshAccountData();
+    } catch (error) { Alert.alert("Device action", error instanceof Error ? error.message : String(error)); }
+  };
+
+  const approveAction = async (action: any, approved: boolean) => {
+    try {
+      await decideDeviceAction(action.id, action.capability, action.details ?? {}, approved);
+      await refreshAccountData();
+      if (approved) Alert.alert("Device action", "The approved action was handed to your device.");
+    } catch (error) { Alert.alert("Device action", error instanceof Error ? error.message : String(error)); }
+  };
+
   const openHistory = async () => {
     setConversations(await listConversations());
     setScreen("history");
@@ -191,6 +340,13 @@ export default function App() {
     </View>
   );
 
+  const privacy = accountData?.privacy ?? {
+    redact_personal_data_before_cloud: true,
+    save_conversation_history: false,
+    allow_model_improvement: false,
+    consents: {},
+  };
+
   return (
     <SafeAreaView style={styles.safe}>
       <ExpoStatusBar style="dark" />
@@ -205,15 +361,74 @@ export default function App() {
             <Pressable onPress={downloadModel} disabled={modelProgress !== null} style={styles.primaryButton}><Text style={styles.primaryButtonText}>{modelProgress === null ? "Download starter model · 986 MB" : `Downloading ${Math.round(modelProgress * 100)}%`}</Text></Pressable>
             <Pressable onPress={importModel} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Import a different GGUF model</Text></Pressable>
           </View>
+
           <Text style={styles.sectionTitle}>Cloud account</Text>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{cloudStatus}</Text>
-            <Text style={styles.muted}>{isCloudConfigured ? "Cloud AI and cross-device sync require sign-in and a configured server-side AI provider." : "Cloud is not configured in this build. Offline SABI remains available."}</Text>
+            <Text style={styles.muted}>{isCloudConfigured ? "Cloud AI and optional account sync require sign-in and a configured server-side AI provider." : "Cloud is not configured in this build. Offline SABI remains available."}</Text>
             <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Email address" style={styles.input}/>
             <Pressable onPress={signIn} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Email me a sign-in link</Text></Pressable>
           </View>
-          <Text style={styles.sectionTitle}>Privacy & permissions</Text>
-          <View style={styles.card}><Text style={styles.muted}>Messages are saved locally first. Voice recognition starts only after you tap the microphone. No always-on microphone is enabled. Online requests are sent only when you select Cloud AI.</Text></View>
+
+          <Text style={styles.sectionTitle}>Privacy dashboard</Text>
+          {accountData ? (
+            <View style={styles.card}>
+              <View style={styles.switchRow}>
+                <View style={styles.switchCopy}><Text style={styles.cardTitle}>Redact personal details</Text><Text style={styles.muted}>Mask common email addresses, phone numbers and long payment-like numbers before cloud requests.</Text></View>
+                <Switch value={privacy.redact_personal_data_before_cloud} onValueChange={(value) => void savePrivacy({...privacy,redact_personal_data_before_cloud:value})}/>
+              </View>
+              <View style={styles.switchRow}>
+                <View style={styles.switchCopy}><Text style={styles.cardTitle}>Save history to my account</Text><Text style={styles.muted}>Off by default. When enabled, conversations sync across signed-in devices. Local chat history stays on this phone.</Text></View>
+                <Switch value={privacy.save_conversation_history} onValueChange={(value) => void savePrivacy({...privacy,save_conversation_history:value})}/>
+              </View>
+              <View style={styles.switchRow}>
+                <View style={styles.switchCopy}><Text style={styles.cardTitle}>Product improvement consent</Text><Text style={styles.muted}>Stores your consent preference. It does not override the AI provider's separate data policies.</Text></View>
+                <Switch value={privacy.allow_model_improvement} onValueChange={(value) => void savePrivacy({...privacy,allow_model_improvement:value})}/>
+              </View>
+            </View>
+          ) : <View style={styles.card}><Text style={styles.muted}>Sign in to manage account privacy, saved memories, agent activity and device approvals. Local offline chat works without an account.</Text></View>}
+
+          <Text style={styles.sectionTitle}>SABI memory</Text>
+          <View style={styles.card}>
+            <Text style={styles.muted}>Add notes SABI can use as remembered context in cloud conversations. You control what is saved and can pin or delete each memory.</Text>
+            <TextInput value={memoryTitle} onChangeText={setMemoryTitle} placeholder="Memory title" style={styles.input}/>
+            <TextInput value={memoryContent} onChangeText={setMemoryContent} placeholder="What should SABI remember?" multiline style={[styles.input,styles.memoryInput]}/>
+            <Pressable onPress={addMemory} style={styles.primaryButton}><Text style={styles.primaryButtonText}>Save memory</Text></Pressable>
+            {(accountData?.memories ?? []).map((memory: any) => (
+              <View key={memory.id} style={styles.memoryItem}>
+                <View style={{flex:1}}><Text style={styles.cardTitle}>{memory.title}</Text><Text style={styles.muted}>{memory.content}</Text></View>
+                <Pressable onPress={() => void setMemoryPinned(memory.id,!memory.is_pinned).then(refreshAccountData).catch((e)=>Alert.alert("Memory",String(e)))}><Text style={styles.actionLink}>{memory.is_pinned ? "Unpin" : "Pin"}</Text></Pressable>
+                <Pressable onPress={() => Alert.alert("Delete memory?",memory.title,[{text:"Cancel",style:"cancel"},{text:"Delete",style:"destructive",onPress:()=>void deleteMemory(memory.id).then(refreshAccountData).catch((e)=>Alert.alert("Memory",String(e)))}])}><Text style={styles.dangerLink}>Delete</Text></Pressable>
+              </View>
+            ))}
+            {accountData && accountData.memories.length === 0 && <Text style={styles.muted}>No saved memories yet.</Text>}
+          </View>
+
+          <Text style={styles.sectionTitle}>Device permissions & approvals</Text>
+          <View style={styles.card}>
+            <Text style={styles.muted}>SABI never opens device settings, places calls or prepares messages without an explicit approval. Voice commands can create requests for you to review here.</Text>
+            <Pressable onPress={requestOpenSettings} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Create an Open Settings request</Text></Pressable>
+            {(accountData?.actions ?? []).map((action: any) => (
+              <View key={action.id} style={styles.actionItem}>
+                <View style={{flex:1}}><Text style={styles.cardTitle}>{action.title}</Text><Text style={styles.muted}>{action.capability} · {action.risk_level} risk · {action.status}</Text></View>
+                {action.status === "pending" && ["open_settings","dial_number","compose_message"].includes(action.capability) && <>
+                  <Pressable onPress={() => void approveAction(action,true)}><Text style={styles.actionLink}>Approve</Text></Pressable>
+                  <Pressable onPress={() => void approveAction(action,false)}><Text style={styles.dangerLink}>Deny</Text></Pressable>
+                </>}
+              </View>
+            ))}
+            {accountData && accountData.actions.length === 0 && <Text style={styles.muted}>No device-action requests.</Text>}
+          </View>
+
+          <Text style={styles.sectionTitle}>Agent activity</Text>
+          <View style={styles.card}>
+            {(accountData?.agents ?? []).map((run: any) => (
+              <View key={run.id} style={styles.actionItem}>
+                <View style={{flex:1}}><Text style={styles.cardTitle}>{run.task}</Text><Text style={styles.muted}>{run.status} · {new Date(run.created_at).toLocaleString()}</Text></View>
+              </View>
+            ))}
+            {accountData && accountData.agents.length === 0 && <Text style={styles.muted}>No agent runs recorded yet.</Text>}
+          </View>
         </ScrollView>
       ) : screen === "history" ? (
         <View style={styles.history}>
@@ -230,14 +445,20 @@ export default function App() {
         <>
           <View style={styles.modeBar}>
             <Pressable onPress={() => setMode("offline")} style={[styles.modeChip, mode === "offline" && styles.modeActive]}><Text style={[styles.modeText, mode === "offline" && styles.modeTextActive]}>Offline AI</Text></Pressable>
-            <Pressable onPress={() => setMode("online")} style={[styles.modeChip, mode === "online" && styles.modeActive]}><Text style={[styles.modeText, mode === "online" && styles.modeActive && styles.modeTextActive]}>Cloud AI</Text></Pressable>
+            <Pressable onPress={() => setMode("online")} style={[styles.modeChip, mode === "online" && styles.modeActive]}><Text style={[styles.modeText, mode === "online" && styles.modeTextActive]}>Cloud AI</Text></Pressable>
             <Text style={styles.modeHint}>{mode === "offline" ? (modelUri ? "On-device" : "Model needed") : "Internet required"}</Text>
           </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.agentBar}>
+            {(["general","researcher","coder","planner","writer"] as SabiAgent[]).map((item) => (
+              <Pressable key={item} onPress={() => setAgent(item)} style={[styles.agentChip, agent === item && styles.agentActive]}><Text style={[styles.agentText,agent === item && styles.agentTextActive]}>{item}</Text></Pressable>
+            ))}
+            <Pressable disabled={mode !== "online"} onPress={() => setResearch(!research)} style={[styles.agentChip,research && styles.agentActive,mode !== "online" && styles.disabled]}><Text style={[styles.agentText,research && styles.agentTextActive]}>Research {research ? "On" : "Off"}</Text></Pressable>
+          </ScrollView>
           <FlatList
             data={messages}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.messages}
-            ListEmptyComponent={<View style={styles.empty}><Text style={styles.emptyTitle}>What can I help you with?</Text><Text style={styles.muted}>Ask a question, use your voice, or open Settings to install an offline model.</Text></View>}
+            ListEmptyComponent={<View style={styles.empty}><Text style={styles.emptyTitle}>What can I help you with?</Text><Text style={styles.muted}>Ask a question, use your voice, choose a specialist agent, or install an offline model in Settings.</Text></View>}
             renderItem={({item}) => (
               <View style={[styles.bubble, item.role === "user" ? styles.userBubble : styles.assistantBubble]}>
                 <Text style={[styles.bubbleRole, item.role === "user" && styles.userText]}>{item.role === "user" ? "YOU" : "SABI · " + item.mode.toUpperCase()}</Text>
@@ -274,6 +495,11 @@ const styles = StyleSheet.create({
   modeText:{fontSize:12,color:"#5f6d65",fontWeight:"700"},
   modeTextActive:{color:"#fff"},
   modeHint:{marginLeft:"auto",fontSize:11,color:"#7b8982"},
+  agentBar:{flexDirection:"row",alignItems:"center",gap:7,paddingHorizontal:14,paddingVertical:9,backgroundColor:"#fff"},
+  agentChip:{paddingHorizontal:11,paddingVertical:7,borderRadius:14,backgroundColor:"#f0f3f1"},
+  agentActive:{backgroundColor:"#153c30"},
+  agentText:{fontSize:11,fontWeight:"700",color:"#5f6d65",textTransform:"capitalize"},
+  agentTextActive:{color:"#fff"},
   messages:{padding:16,gap:12,flexGrow:1},
   empty:{flex:1,justifyContent:"center",alignItems:"center",padding:34,minHeight:300},
   emptyTitle:{fontSize:22,fontWeight:"800",color:"#153c30",marginBottom:8},
@@ -304,6 +530,13 @@ const styles = StyleSheet.create({
   secondaryButton:{alignSelf:"flex-start",backgroundColor:"#edf4ef",paddingHorizontal:16,paddingVertical:12,borderRadius:12},
   secondaryButtonText:{fontSize:13,fontWeight:"800",color:"#1b6048"},
   input:{borderWidth:1,borderColor:"#dce5de",borderRadius:12,padding:12,color:"#20372b"},
+  memoryInput:{minHeight:76,textAlignVertical:"top"},
+  switchRow:{flexDirection:"row",alignItems:"center",gap:12},
+  switchCopy:{flex:1,gap:4},
+  memoryItem:{flexDirection:"row",alignItems:"center",gap:10,borderTopWidth:1,borderTopColor:"#edf1ee",paddingTop:12},
+  actionItem:{flexDirection:"row",alignItems:"center",gap:10,borderTopWidth:1,borderTopColor:"#edf1ee",paddingTop:12},
+  actionLink:{fontSize:12,fontWeight:"800",color:"#1b6048"},
+  dangerLink:{fontSize:12,fontWeight:"800",color:"#b34343"},
   history:{flex:1,padding:18},
   historyHeading:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginBottom:14},
   historyItem:{padding:15,borderRadius:15,backgroundColor:"#fff",borderWidth:1,borderColor:"#e5ebe7",marginBottom:10,gap:5},
