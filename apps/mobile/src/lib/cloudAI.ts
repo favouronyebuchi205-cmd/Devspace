@@ -107,7 +107,7 @@ export async function pullCloudHistory() {
   if (!supabase) return 0;
   const { data: sessionData } = await supabase.auth.getSession();
   const userId = sessionData.session?.user.id;
-  if (!userId || !(await shouldSaveCloudHistory(userId))) return 0;
+  if (!userId || !(await getPrivacySettings(userId)).save) return 0;
 
   const { data: conversations, error: conversationError } = await supabase
     .from("sabi_conversations")
