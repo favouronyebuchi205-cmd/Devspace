@@ -1,5 +1,6 @@
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
 import * as Speech from "expo-speech";
+import { Platform } from "react-native";
 
 export async function startVoiceInput(
   onText: (text: string) => void,
@@ -30,7 +31,9 @@ export async function startVoiceInput(
   let offlineReady = false;
   if (preferOffline && ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()) {
     try {
-      const locales = await ExpoSpeechRecognitionModule.getSupportedLocales();
+      const locales = await ExpoSpeechRecognitionModule.getSupportedLocales(
+        Platform.OS === "android" ? { androidRecognitionServicePackage: "com.google.android.as" } : {},
+      );
       offlineReady = locales.installedLocales?.includes("en-US") ?? false;
     } catch {
       offlineReady = false;
