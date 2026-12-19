@@ -191,7 +191,7 @@ export default function App() {
       }
       return true;
     }
-    const callMatch = command.match(/^call\\s+([+0-9][+0-9 ()-]{5,})$/i);
+    const callMatch = command.match(/^call\s+([+0-9][+0-9 ()-]{5,})$/i);
     if (callMatch) {
       await addMessage("user", command, mode, targetId);
       try {
@@ -205,7 +205,7 @@ export default function App() {
       }
       return true;
     }
-    const textMatch = command.match(/^text\\s+([+0-9][+0-9 ()-]{5,})\\s+saying\\s+(.+)$/i);
+    const textMatch = command.match(/^text\s+([+0-9][+0-9 ()-]{5,})\s+saying\s+(.+)$/i);
     if (textMatch) {
       await addMessage("user", command, mode, targetId);
       try {
