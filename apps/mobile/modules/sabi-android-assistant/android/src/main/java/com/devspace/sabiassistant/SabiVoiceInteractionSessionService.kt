@@ -35,7 +35,7 @@ class SabiVoiceInteractionSession(context: Context) : VoiceInteractionSession(co
         screenshot.compress(Bitmap.CompressFormat.JPEG, 72, output)
       }
       val screenUri = Uri.fromFile(file).toString()
-      openSabi("sabi://chat?assistant=1&screenUri=" + Uri.encode(screenUri))
+      openSabi("sabi://chat?screenUri=" + Uri.encode(screenUri))
     } finally {
       finish()
     }
