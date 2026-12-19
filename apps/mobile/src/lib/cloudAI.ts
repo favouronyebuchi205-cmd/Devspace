@@ -125,11 +125,16 @@ export async function pullCloudHistory() {
     .order("created_at", { ascending: true });
   if (messageError) throw messageError;
 
+  const existingIds = new Map<string, Set<string>>();
   for (const conversation of conversations) {
     await ensureConversation(conversation.id, conversation.title || "Cloud conversation");
+    const localMessages = await loadMessages(conversation.id);
+    existingIds.set(conversation.id, new Set(localMessages.map((message) => message.id)));
   }
   for (const row of messages ?? []) {
     if (row.role !== "user" && row.role !== "assistant") continue;
+    const known = existingIds.get(row.conversation_id) ?? new Set<string>();
+    if (known.has(row.id)) continue;
     const message: ChatMessage = {
       id: row.id,
       conversationId: row.conversation_id,
@@ -139,6 +144,8 @@ export async function pullCloudHistory() {
       mode: row.metadata?.mode === "offline" ? "offline" : "online",
     };
     await saveMessage(message);
+    known.add(row.id);
+    existingIds.set(row.conversation_id, known);
   }
   return conversations.length;
 }
