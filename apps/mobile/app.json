@@ -11,8 +11,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.devspace.sabi",
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "SABI uses your microphone when you tap the voice button.",
-        "NSSpeechRecognitionUsageDescription": "SABI converts your spoken prompts into text when you choose voice input."
+        "NSMicrophoneUsageDescription": "SABI uses your microphone only when you tap the voice button.",
+        "NSSpeechRecognitionUsageDescription": "SABI transcribes voice prompts that you explicitly start."
       }
     },
     "android": {
@@ -35,7 +35,8 @@
           "microphonePermission": "Allow SABI to use your microphone for voice commands.",
           "speechRecognitionPermission": "Allow SABI to transcribe voice commands you start."
         }
-      ]
+      ],
+      "./plugins/withSabiSystemActions"
     ],
     "extra": {
       "eas": {
