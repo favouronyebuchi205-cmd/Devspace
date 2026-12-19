@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Linking,
+  ActivityIndicator, Alert, FlatList, Image, KeyboardAvoidingView, Linking,
   Platform, Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet,
   Switch, Text, TextInput, View,
 } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
+import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import {
@@ -47,6 +48,8 @@ export default function App() {
   const [accountData, setAccountData] = useState<any>(null);
   const [memoryTitle, setMemoryTitle] = useState("");
   const [memoryContent, setMemoryContent] = useState("");
+  const [screenImageBase64, setScreenImageBase64] = useState<string | null>(null);
+  const [screenImageUri, setScreenImageUri] = useState<string | null>(null);
   const [assistantLaunchPending, setAssistantLaunchPending] = useState(false);
 
   const refreshAccountData = async () => {
@@ -105,10 +108,10 @@ export default function App() {
     return () => subscription.remove();
   }, []);
 
-  const addMessage = async (role: "user" | "assistant", content: string, messageMode: "offline" | "online", targetId: string) => {
+  const addMessage = async (role: "user" | "assistant", content: string, messageMode: "offline" | "online", targetId: string, attachmentUri?: string | null) => {
     const item: ChatMessage = {
       id: newId(), conversationId: targetId, role, content,
-      createdAt: new Date().toISOString(), mode: messageMode,
+      createdAt: new Date().toISOString(), mode: messageMode, attachmentUri: attachmentUri ?? null,
     };
     setMessages((current) => [...current, item]);
     await saveMessage(item);
@@ -210,26 +213,52 @@ export default function App() {
     const prompt = text.trim();
     const activeId = conversationId;
     if (!prompt || busy || !activeId) return;
+    if (screenImageBase64 && mode !== "online") {
+      Alert.alert("Screen understanding needs Cloud AI", "Switch to Cloud AI before sending a screenshot. The image will only be uploaded when you press Send.");
+      return;
+    }
+    const imageBase64ToSend = screenImageBase64;
+    const imageUriToSave = screenImageUri;
     setDraft(""); setBusy(true);
     let runId: string | null = null;
     try {
-      if (await handleLocalCommand(prompt, activeId)) return;
+      if (!imageBase64ToSend && await handleLocalCommand(prompt, activeId)) return;
       runId = await startAgentRun(prompt, agent, mode === "online" && research);
-      await addMessage("user", prompt, mode, activeId);
+      await addMessage("user", prompt, mode, activeId, imageUriToSave);
       const history = [...messages, {
         id: "pending", conversationId: activeId, role: "user" as const, content: prompt,
         createdAt: new Date().toISOString(), mode,
       }];
       const reply = mode === "offline"
         ? await generateOfflineReply(history.map(({role,content})=>({role,content})), undefined, agent)
-        : await generateCloudReply(history.map(({role,content})=>({role,content})), { agent, research });
+        : await generateCloudReply(history.map(({role,content})=>({role,content})), {
+            agent, research, screenImageBase64: imageBase64ToSend ?? undefined, screenImageMime: "image/jpeg",
+          });
       const assistantMessage = await addMessage("assistant", reply, mode, activeId);
       await finishAgentRun(runId, "completed", { agent, research: mode === "online" && research, answer: reply });
+      if (imageBase64ToSend) { setScreenImageBase64(null); setScreenImageUri(null); }
       if (assistantMessage.content) speakReply(assistantMessage.content, () => { if (voiceModeRef.current) void startMic(); });
     } catch (error) {
       await finishAgentRun(runId, "failed", { error: error instanceof Error ? error.message : String(error) }).catch(() => {});
       Alert.alert("SABI couldn't complete that", error instanceof Error ? error.message : String(error));
     } finally { setBusy(false); }
+  };
+
+  const chooseScreenImage = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: false,
+      quality: 0.65,
+      base64: true,
+    });
+    if (result.canceled || !result.assets?.[0]) return;
+    const asset = result.assets[0];
+    if (!asset.base64) {
+      Alert.alert("Screenshot unavailable", "SABI couldn't read this image. Please choose another screenshot.");
+      return;
+    }
+    setScreenImageBase64(asset.base64);
+    setScreenImageUri(asset.uri);
   };
 
   const importModel = async () => {
@@ -499,14 +528,23 @@ export default function App() {
             renderItem={({item}) => (
               <View style={[styles.bubble, item.role === "user" ? styles.userBubble : styles.assistantBubble]}>
                 <Text style={[styles.bubbleRole, item.role === "user" && styles.userText]}>{item.role === "user" ? "YOU" : "SABI · " + item.mode.toUpperCase()}</Text>
+                {item.attachmentUri && <Image source={{uri:item.attachmentUri}} style={styles.messageImage} resizeMode="cover" />}
                 <Text style={[styles.bubbleText, item.role === "user" && styles.userText]}>{item.content}</Text>
               </View>
             )}
           />
           {busy && <View style={styles.thinking}><ActivityIndicator color="#1e7a5a"/><Text style={styles.muted}>SABI is thinking…</Text></View>}
+          {screenImageUri && (
+            <View style={styles.imagePreview}>
+              <Image source={{uri:screenImageUri}} style={styles.previewImage} resizeMode="cover"/>
+              <View style={{flex:1}}><Text style={styles.cardTitle}>Screenshot attached</Text><Text style={styles.muted}>Only sent with your next Cloud AI message. Images are not automatically redacted.</Text></View>
+              <Pressable onPress={() => {setScreenImageBase64(null);setScreenImageUri(null);}}><Text style={styles.dangerLink}>Remove</Text></Pressable>
+            </View>
+          )}
           <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
             <View style={styles.composer}>
               <TextInput value={draft} onChangeText={setDraft} placeholder="Message SABI…" placeholderTextColor="#82908a" multiline style={styles.textInput}/>
+              <Pressable onPress={chooseScreenImage} style={styles.iconButton}><Text style={styles.iconButtonText}>▧</Text></Pressable>
               <Pressable onPress={() => { if (listening) { stopVoiceInput(); setListening(false); } else void startMic(); }} style={[styles.iconButton, listening && styles.recording]}><Text style={styles.iconButtonText}>{listening ? "■" : "🎙"}</Text></Pressable>
               <Pressable disabled={busy || !draft.trim()} onPress={() => void send()} style={[styles.sendButton, (busy || !draft.trim()) && styles.disabled]}><Text style={styles.sendText}>Send</Text></Pressable>
             </View>
@@ -546,6 +584,9 @@ const styles = StyleSheet.create({
   assistantBubble:{alignSelf:"flex-start",backgroundColor:"#fff",borderWidth:1,borderColor:"#e5ebe7",borderBottomLeftRadius:5},
   bubbleRole:{fontSize:9,fontWeight:"800",letterSpacing:1,color:"#739184",marginBottom:7},
   bubbleText:{fontSize:15,lineHeight:22,color:"#26352d"},
+  messageImage:{width:220,height:150,borderRadius:12,marginBottom:8},
+  imagePreview:{flexDirection:"row",alignItems:"center",gap:10,padding:10,backgroundColor:"#fff",borderTopWidth:1,borderTopColor:"#e5ebe7"},
+  previewImage:{width:56,height:56,borderRadius:10},
   userText:{color:"#fff"},
   thinking:{flexDirection:"row",gap:8,alignItems:"center",paddingHorizontal:18,paddingBottom:8},
   composer:{flexDirection:"row",alignItems:"flex-end",gap:8,padding:12,backgroundColor:"#fff",borderTopWidth:1,borderTopColor:"#e5ebe7"},
