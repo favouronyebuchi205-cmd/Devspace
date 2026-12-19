@@ -39,20 +39,22 @@ export async function startVoiceInput(
       onError("On-device speech recognition is not supported on this device. Type your message or switch to Cloud AI voice input.");
       return;
     }
-    try {
-      const locales = await ExpoSpeechRecognitionModule.getSupportedLocales(
-        Platform.OS === "android" ? { androidRecognitionServicePackage: "com.google.android.as" } : {},
-      );
-      const installed = locales.installedLocales?.includes("en-US") ?? false;
-      if (!installed) {
+    if (Platform.OS === "android") {
+      try {
+        const locales = await ExpoSpeechRecognitionModule.getSupportedLocales({
+          androidRecognitionServicePackage: "com.google.android.as",
+        });
+        const installed = locales.installedLocales?.includes("en-US") ?? false;
+        if (!installed) {
+          cleanup();
+          onError("The offline English speech pack is not installed. Download it in Android speech settings, or switch to Cloud AI for online voice input.");
+          return;
+        }
+      } catch {
         cleanup();
-        onError("The offline English speech pack is not installed. Download it in your device's speech settings, or switch to Cloud AI for online voice input.");
+        onError("SABI couldn't verify an offline speech pack. Switch to Cloud AI voice input or type your message.");
         return;
       }
-    } catch {
-      cleanup();
-      onError("SABI couldn't verify an offline speech pack. Switch to Cloud AI voice input or type your message.");
-      return;
     }
   }
 
@@ -62,6 +64,7 @@ export async function startVoiceInput(
       interimResults: true,
       continuous: false,
       requiresOnDeviceRecognition: preferOffline,
+      androidRecognitionServicePackage: Platform.OS === "android" ? "com.google.android.as" : undefined,
       addsPunctuation: true,
     });
   } catch (error) {
