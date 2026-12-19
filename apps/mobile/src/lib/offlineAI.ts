@@ -4,7 +4,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { Platform } from "react-native";
 
 const MODEL_KEY = "sabi.local-model-uri";
-const STARTER_MODEL_URL = "https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf";
+const STARTER_MODEL_URL = "https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/ba3979d6e9ad24cfa15136fef1f59c9b3bcab8b9/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf";
 const STARTER_MODEL_NAME = "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf";
 let context: Awaited<ReturnType<typeof initLlama>> | null = null;
 let loadedModelUri: string | null = null;
