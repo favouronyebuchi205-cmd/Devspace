@@ -141,6 +141,10 @@ export default function App() {
     const command = prompt.trim();
     const normalized = command.toLowerCase();
     if (normalized === "stop speaking" || normalized === "stop talking") {
+      voiceModeRef.current = false;
+      setVoiceMode(false);
+      stopVoiceInput();
+      setListening(false);
       stopSpeaking();
       await addMessage("user", command, mode, targetId);
       await addMessage("assistant", "Okay, I've stopped speaking.", mode, targetId);
