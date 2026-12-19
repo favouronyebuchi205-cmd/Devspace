@@ -10,7 +10,7 @@ Mobile-first SABI client built with Expo / React Native. This branch focuses on 
 - On-device GGUF inference through `llama.rn` / llama.cpp, with iOS Metal acceleration and Android CPU fallback.
 - One-tap download of the starter Qwen2.5 1.5B Q4_K_M model (about 986 MB), or import another GGUF model.
 - Push-to-talk and foreground continuous voice conversation mode with spoken assistant replies.
-- Offline voice recognition requires an installed on-device English speech pack and never silently falls back to network speech. Cloud mode may use the system's online speech recognizer.
+- Offline voice recognition requires an installed on-device English speech pack (Android 13+ or a compatible iPhone) and never silently falls back to network speech. Cloud mode may use the system's online speech recognizer.
 - Siri App Intents / App Shortcuts for opening SABI and auto-submitting a user-provided prompt.
 - Android App Actions declarations plus a user-selectable `VoiceInteractionService` and session service. Selecting SABI as the default assistant is optional and requires the Android system role chooser.
 - Android assistant screenshot callback handoff when the OS provides a screenshot; the app shows a preview before any cloud upload.
