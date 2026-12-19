@@ -12,26 +12,27 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
-    "expo": "~54.0.0",
-    "expo-constants": "~18.0.0",
-    "expo-document-picker": "~14.0.7",
-    "expo-file-system": "~19.0.0",
-    "expo-linking": "~8.0.8",
-    "expo-secure-store": "~15.0.7",
-    "expo-speech": "~14.0.7",
-    "expo-speech-recognition": "sdk-54",
-    "expo-sqlite": "~16.0.9",
-    "expo-status-bar": "~3.0.8",
-    "llama.rn": "0.13.0-rc.13",
-    "react": "19.1.0",
-    "react-native": "0.81.4",
-    "react-native-safe-area-context": "~5.6.0"
+    "expo": "~58.0.0",
+    "expo-constants": "~58.0.16",
+    "expo-document-picker": "~58.0.5",
+    "expo-file-system": "~58.0.18",
+    "expo-linking": "~58.0.17",
+    "expo-modules-core": "~58.2.3",
+    "expo-secure-store": "~58.0.4",
+    "expo-speech": "~58.0.4",
+    "expo-speech-recognition": "^58.2.0",
+    "expo-sqlite": "~58.0.19",
+    "expo-status-bar": "~58.0.6",
+    "llama.rn": "^0.13.0",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1"
   },
   "devDependencies": {
-    "@types/react": "~19.1.0",
-    "typescript": "~5.9.2"
+    "@types/react": "~19.2.0",
+    "typescript": "~5.9.3"
   },
   "engines": {
-    "node": ">=20.19.4"
+    "node": ">=22.13.0"
   }
 }
