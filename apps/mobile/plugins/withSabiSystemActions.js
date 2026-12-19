@@ -67,6 +67,36 @@ module.exports = function withSabiSystemActions(config) {
         $: { "android:name": "android.app.shortcuts", "android:resource": "@xml/shortcuts" }
       });
     }
+    if (application) {
+      application.service = application.service || [];
+      const voiceService = "com.devspace.sabiassistant.SabiVoiceInteractionService";
+      const sessionService = "com.devspace.sabiassistant.SabiVoiceInteractionSessionService";
+      if (!application.service.some((service) => service.$?.["android:name"] === voiceService)) {
+        application.service.push({
+          $: {
+            "android:name": voiceService,
+            "android:label": "@string/app_name",
+            "android:permission": "android.permission.BIND_VOICE_INTERACTION",
+            "android:exported": "true",
+            "android:process": ":sabi_assistant"
+          },
+          "meta-data": [{ $: { "android:name": "android.voice_interaction", "android:resource": "@xml/voice_interaction_service" } }],
+          "intent-filter": [{ action: [{ $: { "android:name": "android.service.voice.VoiceInteractionService" } }] }]
+        });
+      }
+      if (!application.service.some((service) => service.$?.["android:name"] === sessionService)) {
+        application.service.push({
+          $: {
+            "android:name": sessionService,
+            "android:label": "@string/app_name",
+            "android:permission": "android.permission.BIND_VOICE_INTERACTION",
+            "android:exported": "true",
+            "android:process": ":sabi_assistant"
+          },
+          "intent-filter": [{ action: [{ $: { "android:name": "android.service.voice.VoiceInteractionSessionService" } }] }]
+        });
+      }
+    }
     return config;
   });
 
@@ -85,6 +115,12 @@ module.exports = function withSabiSystemActions(config) {
     </intent>
   </capability>
 </shortcuts>`);
+    fs.writeFileSync(path.join(xmlDir, "voice_interaction_service.xml"), `<?xml version="1.0" encoding="utf-8"?>
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+  android:sessionService="com.devspace.sabiassistant.SabiVoiceInteractionSessionService"
+  android:supportsAssist="true"
+  android:supportsLaunchVoiceAssistFromKeyguard="false"
+  android:supportsLocalInteraction="true" />`);
     return config;
   }]);
 
