@@ -20,6 +20,7 @@ import {
   setMemoryPinned, startAgentRun, updatePrivacyPreference,
 } from "./src/lib/account";
 import { decideDeviceAction, requestDeviceAction } from "./src/lib/deviceActions";
+import { requestAndroidAssistantRole } from "./src/lib/androidAssistant";
 
 const newId = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
   const r = Math.random() * 16 | 0;
@@ -46,6 +47,7 @@ export default function App() {
   const [accountData, setAccountData] = useState<any>(null);
   const [memoryTitle, setMemoryTitle] = useState("");
   const [memoryContent, setMemoryContent] = useState("");
+  const [assistantLaunchPending, setAssistantLaunchPending] = useState(false);
 
   const refreshAccountData = async () => {
     const data = await getSabiAccountData();
@@ -62,9 +64,10 @@ export default function App() {
     try {
       const parsed = new URL(url);
       const prompt = parsed.searchParams.get("prompt");
-      if (parsed.hostname === "chat" && prompt) {
+      if (parsed.hostname === "chat") {
         setScreen("chat");
-        setDraft(prompt);
+        if (prompt) setDraft(prompt);
+        if (parsed.searchParams.get("assistant") === "1") setAssistantLaunchPending(true);
       }
       const code = parsed.searchParams.get("code");
       if (code && supabase) {
@@ -283,6 +286,13 @@ export default function App() {
       (message) => { setListening(false); Alert.alert("Voice input", message); }, true, () => setListening(false));
   };
 
+  useEffect(() => {
+    if (assistantLaunchPending && conversationId) {
+      setAssistantLaunchPending(false);
+      void startMic();
+    }
+  }, [assistantLaunchPending, conversationId]);
+
   const savePrivacy = async (next: any) => {
     try {
       await updatePrivacyPreference({
@@ -379,6 +389,22 @@ export default function App() {
             <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Email address" style={styles.input}/>
             <Pressable onPress={signIn} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Email me a sign-in link</Text></Pressable>
           </View>
+
+          {Platform.OS === "android" && (
+            <>
+              <Text style={styles.sectionTitle}>Android assistant integration</Text>
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Use SABI as your default assistant</Text>
+                <Text style={styles.muted}>Optional. Android will ask you to choose the default assistant. If you select SABI, invoking the system assistant opens SABI voice mode. You can change this choice in Android settings at any time.</Text>
+                <Pressable onPress={() => {
+                  try {
+                    const opened = requestAndroidAssistantRole();
+                    if (opened) Alert.alert("Choose your assistant", "Select SABI in Android's system role selector if you want to make it your default assistant.");
+                  } catch (error) { Alert.alert("Assistant setup", error instanceof Error ? error.message : String(error)); }
+                }} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Set SABI as default assistant</Text></Pressable>
+              </View>
+            </>
+          )}
 
           <Text style={styles.sectionTitle}>Privacy dashboard</Text>
           {accountData ? (
