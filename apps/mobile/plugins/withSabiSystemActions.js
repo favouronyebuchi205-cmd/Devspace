@@ -37,7 +37,7 @@ struct SABIShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: OpenSABIIntent(),
-            phrases: ["Open SABI", "Start SABI with \\ .applicationName"],
+            phrases: ["Open SABI", "Start SABI with \\(.applicationName)"],
             shortTitle: "Open SABI",
             systemImageName: "sparkles"
         )
@@ -71,7 +71,21 @@ const withSystemActions = (config) => {
     fs.mkdirSync(xmlDir, { recursive: true });
     fs.writeFileSync(path.join(xmlDir, "shortcuts.xml"), `<?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-  <shortcut android:shortcutId="open_sabi" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="Open SABI" android:shortcutLongLabel="Open your SABI assistant">
+  <capability android:name="actions.intent.OPEN_APP_FEATURE">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="com.devspace.sabi" android:targetClass="com.devspace.sabi.MainActivity">
+      <url-template android:value="sabi://chat" />
+    </intent>
+  </capability>
+  <capability android:name="actions.intent.GET_THING">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="com.devspace.sabi" android:targetClass="com.devspace.sabi.MainActivity">
+      <url-template android:value="sabi://chat?prompt={query}" />
+      <parameter android:name="thing.name" android:key="query" />
+    </intent>
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="com.devspace.sabi" android:targetClass="com.devspace.sabi.MainActivity">
+      <url-template android:value="sabi://chat" />
+    </intent>
+  </capability>
+  <shortcut android:shortcutId="open_sabi" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sabi_shortcut_short" android:shortcutLongLabel="@string/sabi_shortcut_long">
     <intent android:action="android.intent.action.VIEW" android:targetPackage="com.devspace.sabi" android:targetClass="com.devspace.sabi.MainActivity">
       <data android:scheme="sabi" android:host="chat" />
     </intent>
