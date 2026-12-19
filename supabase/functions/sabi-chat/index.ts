@@ -169,7 +169,7 @@ Deno.serve(async (request: Request) => {
   }
   const sources = Array.from(sourceMap.entries()).slice(0, 10);
   const sourceText = sources.length
-    ? "\\n\\nSources:\\n" + sources.map(([url, title]) => "- " + title + ": " + url).join("\\n")
+    ? "\n\nSources:\n" + sources.map(([url, title]) => "- " + title + ": " + url).join("\n")
     : "";
   const text = answerText + sourceText;
 
