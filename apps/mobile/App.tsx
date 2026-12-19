@@ -227,10 +227,15 @@ export default function App() {
     return false;
   };
 
-  const send = async (text = draft) => {
+  const send = async (text = draft, fromVoice = false) => {
     const prompt = text.trim();
     const activeId = conversationId;
     if (!prompt || busy || !activeId) return;
+    if (screenImageBase64 && fromVoice) {
+      setDraft(prompt);
+      Alert.alert("Review screenshot before sending", "SABI has a screenshot attached. Review the preview and tap Send to approve sharing it with Cloud AI.");
+      return;
+    }
     if (screenImageBase64 && mode !== "online") {
       Alert.alert("Screen understanding needs Cloud AI", "Switch to Cloud AI before sending a screenshot. The image will only be uploaded when you press Send.");
       return;
@@ -358,7 +363,7 @@ export default function App() {
 
   const startMic = async () => {
     setListening(true);
-    await startVoiceInput((transcript) => { setListening(false); void send(transcript); },
+    await startVoiceInput((transcript) => { setListening(false); void send(transcript, true); },
       (message) => { setListening(false); Alert.alert("Voice input", message); }, mode === "offline", () => setListening(false));
   };
 
