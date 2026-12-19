@@ -1,6 +1,7 @@
 import { initLlama } from "llama.rn";
 import * as SecureStore from "expo-secure-store";
 import * as FileSystem from "expo-file-system/legacy";
+import { Platform } from "react-native";
 
 const MODEL_KEY = "sabi.local-model-uri";
 const STARTER_MODEL_URL = "https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf";
@@ -65,10 +66,10 @@ async function getContext() {
   if (context) await context.release();
   context = await initLlama({
     model: model.startsWith("file://") ? model : `file://${model}`,
-    n_ctx: 4096,
+    n_ctx: 2048,
     n_batch: 256,
     n_threads: 4,
-    n_gpu_layers: 0,
+    n_gpu_layers: Platform.OS === "ios" ? 99 : 0,
     use_mlock: true,
   });
   loadedModelUri = model;
