@@ -19,7 +19,7 @@ Mobile-first SABI client built with Expo / React Native. The web DEVSPACE app re
 
 ## Install and run
 
-Use Node.js 20.19.4 or newer.
+Use Node.js 22.13 or newer.
 
 ```bash
 cd apps/mobile
