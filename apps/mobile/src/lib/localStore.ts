@@ -98,3 +98,9 @@ export async function deleteConversation(id: string) {
   await db.runAsync("DELETE FROM messages WHERE conversation_id=?", id);
   await db.runAsync("DELETE FROM conversations WHERE id=?", id);
 }
+
+export async function clearLocalHistory() {
+  const db = await getDatabase();
+  await db.runAsync("DELETE FROM messages");
+  await db.runAsync("DELETE FROM conversations");
+}
