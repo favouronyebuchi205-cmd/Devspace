@@ -1,4 +1,5 @@
 import * as SQLite from "expo-sqlite";
+import * as FileSystem from "expo-file-system/legacy";
 
 export type ChatMessage = {
   id: string;
@@ -101,6 +102,12 @@ export async function deleteConversation(id: string) {
 
 export async function clearLocalHistory() {
   const db = await getDatabase();
+  const attachments = await db.getAllAsync<{attachment_uri:string|null}>(
+    "SELECT attachment_uri FROM messages WHERE attachment_uri IS NOT NULL",
+  );
+  await Promise.all(attachments.map((item) =>
+    item.attachment_uri ? FileSystem.deleteAsync(item.attachment_uri, { idempotent: true }).catch(() => {}) : Promise.resolve()
+  ));
   await db.runAsync("DELETE FROM messages");
   await db.runAsync("DELETE FROM conversations");
 }
