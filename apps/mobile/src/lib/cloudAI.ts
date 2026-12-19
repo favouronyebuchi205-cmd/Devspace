@@ -72,7 +72,7 @@ export async function syncMessageToCloud(conversationId: string, message: ChatMe
 
   const { error: messageError } = await supabase.from("sabi_messages").upsert({
     id: message.id, conversation_id: conversationId, user_id: userId,
-    role: message.role, content: message.content, metadata: { mode: message.mode },
+    role: message.role, content: message.content, metadata: { mode: message.mode, hasScreenImage: Boolean(message.attachmentUri) },
     created_at: message.createdAt,
   }, { onConflict: "id" });
   if (messageError) throw messageError;
