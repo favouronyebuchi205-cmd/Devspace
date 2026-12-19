@@ -266,11 +266,13 @@ export default function App() {
     });
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
-    const normalized = await ImageManipulator.manipulateAsync(
-      asset.uri,
-      [],
-      { compress: 0.65, format: ImageManipulator.SaveFormat.JPEG, base64: true },
-    );
+    const imageContext = ImageManipulator.manipulate(asset.uri);
+    const renderedImage = await imageContext.renderAsync();
+    const normalized = await renderedImage.saveAsync({
+      compress: 0.65,
+      format: ImageManipulator.SaveFormat.JPEG,
+      base64: true,
+    });
     if (!normalized.base64) {
       Alert.alert("Screenshot unavailable", "SABI couldn't read this image. Please choose another screenshot.");
       return;
