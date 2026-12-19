@@ -22,7 +22,7 @@
     "expo-speech-recognition": "sdk-54",
     "expo-sqlite": "~16.0.9",
     "expo-status-bar": "~3.0.8",
-    "llama.rn": "^0.13.0",
+    "llama.rn": "0.13.0-rc.13",
     "react": "19.1.0",
     "react-native": "0.81.4",
     "react-native-safe-area-context": "~5.6.0"
