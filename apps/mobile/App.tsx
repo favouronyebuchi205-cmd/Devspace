@@ -542,9 +542,11 @@ export default function App() {
           <Text style={styles.sectionTitle}>SABI memory</Text>
           <View style={styles.card}>
             <Text style={styles.muted}>Add notes SABI can use as remembered context in cloud conversations. You control what is saved and can pin or delete each memory.</Text>
-            <TextInput value={memoryTitle} onChangeText={setMemoryTitle} placeholder="Memory title" style={styles.input}/>
-            <TextInput value={memoryContent} onChangeText={setMemoryContent} placeholder="What should SABI remember?" multiline style={[styles.input,styles.memoryInput]}/>
-            <Pressable onPress={addMemory} style={styles.primaryButton}><Text style={styles.primaryButtonText}>Save memory</Text></Pressable>
+            {accountData ? <>
+              <TextInput value={memoryTitle} onChangeText={setMemoryTitle} placeholder="Memory title" style={styles.input}/>
+              <TextInput value={memoryContent} onChangeText={setMemoryContent} placeholder="What should SABI remember?" multiline style={[styles.input,styles.memoryInput]}/>
+              <Pressable onPress={addMemory} style={styles.primaryButton}><Text style={styles.primaryButtonText}>Save memory</Text></Pressable>
+            </> : <Text style={styles.muted}>Sign in to save and manage cloud memories. Offline chat does not require an account.</Text>}
             {(accountData?.memories ?? []).map((memory: any) => (
               <View key={memory.id} style={styles.memoryItem}>
                 <View style={{flex:1}}><Text style={styles.cardTitle}>{memory.title}</Text><Text style={styles.muted}>{memory.content}</Text></View>
