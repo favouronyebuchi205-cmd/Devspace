@@ -31,7 +31,13 @@ export async function getDatabase() {
     }
 
     const opened = await SQLite.openDatabaseAsync("sabi.db");
-    const cipher = await opened.getFirstAsync<{cipher_version:string}>("PRAGMA cipher_version");
+    let cipher: {cipher_version:string} | null = null;
+    try {
+      cipher = await opened.getFirstAsync<{cipher_version:string}>("PRAGMA cipher_version");
+    } catch (error) {
+      await opened.closeAsync().catch(() => {});
+      throw new Error("Encrypted local storage is unavailable in this build. Rebuild SABI with SQLCipher enabled. " + String(error));
+    }
     if (!cipher?.cipher_version) {
       await opened.closeAsync();
       throw new Error("Encrypted local storage is unavailable in this build. Rebuild SABI with SQLCipher enabled; do not use an unencrypted database.");
