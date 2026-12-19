@@ -19,7 +19,7 @@ async function shouldSaveCloudHistory(userId: string) {
 
 export async function generateCloudReply(
   messages: { role: "user" | "assistant"; content: string }[],
-  options: { agent?: SabiAgent; research?: boolean } = {},
+  options: { agent?: SabiAgent; research?: boolean; screenImageBase64?: string; screenImageMime?: string } = {},
 ) {
   if (!supabase) throw new Error("Cloud AI is not configured. Offline SABI remains available.");
   const { data: sessionData } = await supabase.auth.getSession();
@@ -44,6 +44,8 @@ export async function generateCloudReply(
       memoryContext,
       agent: options.agent ?? "general",
       research: options.research ?? false,
+      screenImageBase64: options.screenImageBase64,
+      screenImageMime: options.screenImageMime ?? "image/jpeg",
     },
   });
   if (error) throw new Error(error.message);
