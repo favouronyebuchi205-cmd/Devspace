@@ -1,5 +1,7 @@
 import * as SQLite from "expo-sqlite";
 import * as FileSystem from "expo-file-system/legacy";
+import * as SecureStore from "expo-secure-store";
+import * as Crypto from "expo-crypto";
 
 export type ChatMessage = {
   id: string;
@@ -12,26 +14,61 @@ export type ChatMessage = {
 };
 
 let database: SQLite.SQLiteDatabase | null = null;
+let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
+const DATABASE_KEY_NAME = "sabi_sqlcipher_key";
 
 export async function getDatabase() {
   if (database) return database;
-  database = await SQLite.openDatabaseAsync("sabi.db");
-  await database.execAsync(
-    "PRAGMA journal_mode = WAL;" +
-    "PRAGMA foreign_keys = ON;" +
-    "CREATE TABLE IF NOT EXISTS conversations (" +
-    "id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);" +
-    "CREATE TABLE IF NOT EXISTS messages (" +
-    "id TEXT PRIMARY KEY NOT NULL, conversation_id TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('user','assistant'))," +
-    "content TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'offline', created_at TEXT NOT NULL, attachment_uri TEXT," +
-    "FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE);" +
-    "CREATE INDEX IF NOT EXISTS messages_conversation_created ON messages(conversation_id, created_at);"
-  );
-  const columns = await database.getAllAsync<{name:string}>("PRAGMA table_info(messages)");
-  if (!columns.some((column) => column.name === "attachment_uri")) {
-    await database.execAsync("ALTER TABLE messages ADD COLUMN attachment_uri TEXT");
+  if (databasePromise) return databasePromise;
+
+  databasePromise = (async () => {
+    let key = await SecureStore.getItemAsync(DATABASE_KEY_NAME);
+    if (!key) {
+      key = Crypto.randomUUID() + Crypto.randomUUID();
+      await SecureStore.setItemAsync(DATABASE_KEY_NAME, key, {
+        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+      });
+    }
+
+    const opened = await SQLite.openDatabaseAsync("sabi.db");
+    const cipher = await opened.getFirstAsync<{cipher_version:string}>("PRAGMA cipher_version");
+    if (!cipher?.cipher_version) {
+      await opened.closeAsync();
+      throw new Error("Encrypted local storage is unavailable in this build. Rebuild SABI with SQLCipher enabled; do not use an unencrypted database.");
+    }
+
+    try {
+      await opened.execAsync("PRAGMA key = '" + key + "'; PRAGMA cipher_memory_security = ON;");
+      await opened.getFirstAsync<{count:number}>("SELECT COUNT(*) AS count FROM sqlite_master");
+      await opened.execAsync(
+        "PRAGMA journal_mode = WAL;" +
+        "PRAGMA foreign_keys = ON;" +
+        "CREATE TABLE IF NOT EXISTS conversations (" +
+        "id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);" +
+        "CREATE TABLE IF NOT EXISTS messages (" +
+        "id TEXT PRIMARY KEY NOT NULL, conversation_id TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('user','assistant'))," +
+        "content TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'offline', created_at TEXT NOT NULL, attachment_uri TEXT," +
+        "FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE);" +
+        "CREATE INDEX IF NOT EXISTS messages_conversation_created ON messages(conversation_id, created_at);"
+      );
+      const columns = await opened.getAllAsync<{name:string}>("PRAGMA table_info(messages)");
+      if (!columns.some((column) => column.name === "attachment_uri")) {
+        await opened.execAsync("ALTER TABLE messages ADD COLUMN attachment_uri TEXT");
+      }
+      database = opened;
+      return opened;
+    } catch (error) {
+      await opened.closeAsync().catch(() => {});
+      throw new Error("SABI could not unlock its encrypted local history. The secure database key may be unavailable or the database may be damaged. " + String(error));
+    }
+  })();
+
+  try {
+    return await databasePromise;
+  } catch (error) {
+    databasePromise = null;
+    throw error;
   }
-  return database;
 }
 
 export async function ensureConversation(id: string, title = "New conversation") {
