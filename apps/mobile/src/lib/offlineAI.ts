@@ -2,6 +2,7 @@ import { initLlama } from "llama.rn";
 import * as SecureStore from "expo-secure-store";
 import * as FileSystem from "expo-file-system/legacy";
 import { Platform } from "react-native";
+import * as Device from "expo-device";
 
 const MODEL_KEY = "sabi.local-model-uri";
 const STARTER_MODEL_URL = "https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/ba3979d6e9ad24cfa15136fef1f59c9b3bcab8b9/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf";
