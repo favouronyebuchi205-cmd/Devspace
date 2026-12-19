@@ -14,7 +14,7 @@
         "NSMicrophoneUsageDescription": "SABI uses your microphone only when you tap the voice button.",
         "NSSpeechRecognitionUsageDescription": "SABI transcribes voice prompts that you explicitly start."
       },
-      "deploymentTarget": "16.0"
+      "deploymentTarget": "16.4"
     },
     "android": {
       "package": "com.devspace.sabi",
