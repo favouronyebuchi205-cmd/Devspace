@@ -25,7 +25,7 @@ class SabiVoiceInteractionSession(context: Context) : VoiceInteractionSession(co
   override fun onShow(args: Bundle?, showFlags: Int) {
     super.onShow(args, showFlags)
     openSabi("sabi://chat?assistant=1")
-    handler.postDelayed({ finish() }, 1800)
+    handler.postDelayed({ finish() }, 4000)
   }
 
   override fun onHandleScreenshot(screenshot: Bitmap) {
