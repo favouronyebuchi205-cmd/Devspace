@@ -10,7 +10,7 @@ import * as ImageManipulator from "expo-image-manipulator";
 import * as FileSystem from "expo-file-system/legacy";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import {
-  createConversation, getOrCreateLatestConversation, listConversations,
+  clearLocalHistory, createConversation, getOrCreateLatestConversation, listConversations,
   loadMessages, saveMessage, type ChatMessage,
 } from "./src/lib/localStore";
 import { downloadStarterModel, generateOfflineReply, getLocalModelUri, setLocalModelUri } from "./src/lib/offlineAI";
@@ -18,7 +18,7 @@ import { generateCloudReply, pullCloudHistory, pushLocalHistory, syncMessageToCl
 import { startVoiceInput, stopVoiceInput, speakReply, stopSpeaking } from "./src/lib/voice";
 import { supabase, isCloudConfigured } from "./src/lib/supabase";
 import {
-  createMemory, deleteMemory, finishAgentRun, getSabiAccountData,
+  createMemory, deleteCloudHistory, deleteMemory, finishAgentRun, getSabiAccountData,
   setMemoryPinned, startAgentRun, updatePrivacyPreference,
 } from "./src/lib/account";
 import { decideDeviceAction, requestDeviceAction } from "./src/lib/deviceActions";
@@ -367,6 +367,27 @@ export default function App() {
     } catch (error) { Alert.alert("Privacy settings", error instanceof Error ? error.message : String(error)); }
   };
 
+  const clearDeviceHistory = () => {
+    Alert.alert("Clear this phone's history?", "This deletes local conversations and screenshot previews from this device. Cloud history is separate.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Clear local history", style: "destructive", onPress: () => void (async () => {
+        await clearLocalHistory();
+        const id = newId();
+        await createConversation(id);
+        setConversationId(id);
+        setMessages([]);
+        setConversations([]);
+      })().catch((error) => Alert.alert("History", String(error))) },
+    ]);
+  };
+
+  const clearCloudHistory = () => {
+    Alert.alert("Delete cloud history?", "This permanently deletes your saved cloud conversations and turns off future cloud history sync. Local history on this phone is not deleted.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete cloud history", style: "destructive", onPress: () => void deleteCloudHistory().then(refreshAccountData).catch((error) => Alert.alert("Cloud history", String(error))) },
+    ]);
+  };
+
   const addMemory = async () => {
     if (!memoryTitle.trim() || !memoryContent.trim()) return;
     try {
@@ -500,6 +521,13 @@ export default function App() {
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Share a screenshot with SABI</Text>
             <Text style={styles.muted}>Tap the screenshot icon in chat to choose an image, or invoke SABI through Android's assistant role when the OS supplies a screenshot. You see the preview first. Nothing is uploaded until you send a Cloud AI message. Screenshots are not automatically redacted, so check the preview before sharing. Continuous live screen streaming is not enabled.</Text>
+          </View>
+
+          <Text style={styles.sectionTitle}>Conversation data controls</Text>
+          <View style={styles.card}>
+            <Text style={styles.muted}>Clear local conversations separately from cloud-saved conversations. Cloud deletion also turns off future cloud history sync.</Text>
+            <Pressable onPress={clearDeviceHistory} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Clear this phone's history</Text></Pressable>
+            {accountData && <Pressable onPress={clearCloudHistory} style={styles.dangerButton}><Text style={styles.dangerButtonText}>Delete cloud history</Text></Pressable>}
           </View>
 
           <Text style={styles.sectionTitle}>SABI memory</Text>
@@ -656,6 +684,8 @@ const styles = StyleSheet.create({
   primaryButtonText:{fontSize:13,fontWeight:"800",color:"#fff"},
   secondaryButton:{alignSelf:"flex-start",backgroundColor:"#edf4ef",paddingHorizontal:16,paddingVertical:12,borderRadius:12},
   secondaryButtonText:{fontSize:13,fontWeight:"800",color:"#1b6048"},
+  dangerButton:{alignSelf:"flex-start",backgroundColor:"#fceeee",paddingHorizontal:16,paddingVertical:12,borderRadius:12},
+  dangerButtonText:{fontSize:13,fontWeight:"800",color:"#b34343"},
   input:{borderWidth:1,borderColor:"#dce5de",borderRadius:12,padding:12,color:"#20372b"},
   memoryInput:{minHeight:76,textAlignVertical:"top"},
   switchRow:{flexDirection:"row",alignItems:"center",gap:12},
