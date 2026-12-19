@@ -29,7 +29,8 @@
     "react-native-safe-area-context": "~5.11.1",
     "expo-image-picker": "~58.0.10",
     "expo-image-manipulator": "~58.0.16",
-    "expo-dev-client": "~58.0.23"
+    "expo-dev-client": "~58.0.23",
+    "expo-crypto": "~58.0.9"
   },
   "devDependencies": {
     "@types/react": "~19.2.0",
