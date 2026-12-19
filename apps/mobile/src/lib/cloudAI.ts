@@ -10,11 +10,15 @@ function redactPersonalData(value: string) {
     .replace(/\b(?:\d[ -]*?){13,19}\b/g, "[number redacted]");
 }
 
-async function shouldSaveCloudHistory(userId: string) {
-  if (!supabase) return false;
+async function getPrivacySettings(userId: string) {
+  if (!supabase) return { save: false, redact: true };
   const { data } = await supabase.from("sabi_privacy_preferences")
-    .select("save_conversation_history").eq("user_id", userId).maybeSingle();
-  return data?.save_conversation_history ?? false;
+    .select("save_conversation_history,redact_personal_data_before_cloud")
+    .eq("user_id", userId).maybeSingle();
+  return {
+    save: data?.save_conversation_history ?? false,
+    redact: data?.redact_personal_data_before_cloud ?? true,
+  };
 }
 
 export async function generateCloudReply(
@@ -59,20 +63,24 @@ export async function syncMessageToCloud(conversationId: string, message: ChatMe
   if (!supabase) return;
   const { data: sessionData } = await supabase.auth.getSession();
   const userId = sessionData.session?.user.id;
-  if (!userId || !(await shouldSaveCloudHistory(userId))) return;
+  if (!userId) return;
+  const privacy = await getPrivacySettings(userId);
+  if (!privacy.save) return;
 
   const conversations = await listConversations();
   const local = conversations.find((item) => item.id === conversationId);
   const { error: conversationError } = await supabase.from("sabi_conversations").upsert({
     id: conversationId, user_id: userId,
-    title: local?.title || message.content.slice(0, 48),
+    title: privacy.redact ? redactPersonalData(local?.title || message.content.slice(0, 48)) : (local?.title || message.content.slice(0, 48)),
     updated_at: message.createdAt,
   }, { onConflict: "id" });
   if (conversationError) throw conversationError;
 
   const { error: messageError } = await supabase.from("sabi_messages").upsert({
     id: message.id, conversation_id: conversationId, user_id: userId,
-    role: message.role, content: message.content, metadata: { mode: message.mode, hasScreenImage: Boolean(message.attachmentUri) },
+    role: message.role,
+    content: privacy.redact ? redactPersonalData(message.content) : message.content,
+    metadata: { mode: message.mode, hasScreenImage: Boolean(message.attachmentUri) },
     created_at: message.createdAt,
   }, { onConflict: "id" });
   if (messageError) throw messageError;
@@ -82,7 +90,7 @@ export async function pushLocalHistory() {
   if (!supabase) return 0;
   const { data: sessionData } = await supabase.auth.getSession();
   const userId = sessionData.session?.user.id;
-  if (!userId || !(await shouldSaveCloudHistory(userId))) return 0;
+  if (!userId || !(await getPrivacySettings(userId)).save) return 0;
   const conversations = await listConversations();
   let synced = 0;
   for (const conversation of conversations) {
