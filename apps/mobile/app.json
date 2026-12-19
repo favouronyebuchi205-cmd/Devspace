@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "SABI AI",
+    "slug": "sabi-ai",
+    "scheme": "sabiai",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.devspace.sabiai",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.devspace.sabiai"
+    },
+    "plugins": [
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Allow SABI AI to find a contact when you ask it to call someone."
+        }
+      ],
+      "expo-document-picker",
+      [
+        "expo-build-properties",
+        {}
+      ],
+      [
+        "llama.rn",
+        {
+          "enableEntitlements": true,
+          "entitlementsProfile": "production",
+          "forceCxx20": true,
+          "enableOpenCL": true
+        }
+      ],
+      "./plugins/with-sabi-app-visibility",
+      "./plugins/with-sabi-app-schemes"
+    ]
+  }
+}
