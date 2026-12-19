@@ -3,9 +3,14 @@ package com.devspace.sabiassistant
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
 import android.service.voice.VoiceInteractionSession
 import android.service.voice.VoiceInteractionSessionService
 import android.content.Context
+import java.io.File
+import java.io.FileOutputStream
 
 class SabiVoiceInteractionSessionService : VoiceInteractionSessionService() {
   override fun onNewSession(args: Bundle): VoiceInteractionSession {
@@ -15,14 +20,32 @@ class SabiVoiceInteractionSessionService : VoiceInteractionSessionService() {
 
 class SabiVoiceInteractionSession(context: Context) : VoiceInteractionSession(context) {
   private val appContext = context
+  private val handler = Handler(Looper.getMainLooper())
 
   override fun onShow(args: Bundle?, showFlags: Int) {
     super.onShow(args, showFlags)
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("sabi://chat?assistant=1")).apply {
+    openSabi("sabi://chat?assistant=1")
+    handler.postDelayed({ finish() }, 1800)
+  }
+
+  override fun onHandleScreenshot(screenshot: Bitmap) {
+    try {
+      val file = File(appContext.cacheDir, "sabi-assist-screen-" + System.currentTimeMillis() + ".jpg")
+      FileOutputStream(file).use { output ->
+        screenshot.compress(Bitmap.CompressFormat.JPEG, 72, output)
+      }
+      val screenUri = Uri.fromFile(file).toString()
+      openSabi("sabi://chat?assistant=1&screenUri=" + Uri.encode(screenUri))
+    } finally {
+      finish()
+    }
+  }
+
+  private fun openSabi(uri: String) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply {
       setClassName(appContext.packageName, "com.devspace.sabi.MainActivity")
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
     appContext.startActivity(intent)
-    finish()
   }
 }
