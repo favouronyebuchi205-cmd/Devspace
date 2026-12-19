@@ -72,7 +72,7 @@ export default function App() {
       if (parsed.hostname === "chat") {
         setScreen("chat");
         if (prompt) setPendingPromptToSend(prompt);
-        if (parsed.searchParams.get("assistant") === "1") setAssistantLaunchPending(true);
+        const assistantRequested = parsed.searchParams.get("assistant") === "1";
         const systemScreenUri = parsed.searchParams.get("screenUri");
         if (systemScreenUri) {
           try {
@@ -88,6 +88,7 @@ export default function App() {
             Alert.alert("Screen share", "The system screenshot could not be opened: " + String(error));
           }
         }
+        if (assistantRequested) setAssistantLaunchPending(true);
       }
       const code = parsed.searchParams.get("code");
       if (code && supabase) {
