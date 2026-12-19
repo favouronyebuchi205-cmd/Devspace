@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { ensureConversation, saveMessage, type ChatMessage } from "./localStore";
+import { ensureConversation, listConversations, loadMessages, saveMessage, type ChatMessage } from "./localStore";
 
 export async function generateCloudReply(
   messages: { role: "user" | "assistant"; content: string }[],
@@ -24,9 +24,12 @@ export async function syncMessageToCloud(conversationId: string, message: ChatMe
   if (!userId) return;
 
   if (message.role === "user") {
+    const conversations = await listConversations();
+    const local = conversations.find((item) => item.id === conversationId);
     const { error } = await supabase.from("sabi_conversations").upsert({
       id: conversationId, user_id: userId,
-      title: message.content.slice(0, 48), updated_at: message.createdAt,
+      title: local?.title || message.content.slice(0, 48),
+      updated_at: message.createdAt,
     }, { onConflict: "id" });
     if (error) throw error;
   }
@@ -37,6 +40,22 @@ export async function syncMessageToCloud(conversationId: string, message: ChatMe
     created_at: message.createdAt,
   }, { onConflict: "id" });
   if (messageError) throw messageError;
+}
+
+export async function pushLocalHistory() {
+  if (!supabase) return 0;
+  const { data: sessionData } = await supabase.auth.getSession();
+  if (!sessionData.session) return 0;
+  const conversations = await listConversations();
+  let synced = 0;
+  for (const conversation of conversations) {
+    const messages = await loadMessages(conversation.id);
+    for (const message of messages) {
+      await syncMessageToCloud(conversation.id, message);
+      synced += 1;
+    }
+  }
+  return synced;
 }
 
 export async function pullCloudHistory() {
