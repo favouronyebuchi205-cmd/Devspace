@@ -37,7 +37,13 @@
           "speechRecognitionPermission": "Allow SABI to transcribe voice commands you start."
         }
       ],
-      "./plugins/withSabiSystemActions"
+      "./plugins/withSabiSystemActions",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow SABI to access photos only when you choose a screenshot to share."
+        }
+      ]
     ]
   }
 }
