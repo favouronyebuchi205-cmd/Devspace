@@ -1,67 +1,99 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform,
-  Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text,
-  TextInput, View,
+  ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Linking,
+  Platform, Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet,
+  Text, TextInput, View,
 } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
-import { ensureConversation, loadMessages, saveMessage, type ChatMessage } from "./src/lib/localStore";
+import {
+  createConversation, getOrCreateLatestConversation, listConversations,
+  loadMessages, saveMessage, type ChatMessage,
+} from "./src/lib/localStore";
 import { generateOfflineReply, getLocalModelUri, setLocalModelUri } from "./src/lib/offlineAI";
-import { generateCloudReply } from "./src/lib/cloudAI";
+import { generateCloudReply, syncMessageToCloud } from "./src/lib/cloudAI";
 import { startVoiceInput, stopVoiceInput, speakReply, stopSpeaking } from "./src/lib/voice";
 import { supabase, isCloudConfigured } from "./src/lib/supabase";
 
-const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+const newId = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+  const r = Math.random() * 16 | 0;
+  return (c === "x" ? r : (r & 0x3 | 0x8)).toString(16);
+});
 
 export default function App() {
-  const [conversationId] = useState(newId);
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [conversations, setConversations] = useState<any[]>([]);
   const [draft, setDraft] = useState("");
   const [mode, setMode] = useState<"offline" | "online">("offline");
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const [modelUri, setModelUri] = useState<string | null>(null);
-  const [screen, setScreen] = useState<"chat" | "settings">("chat");
+  const [screen, setScreen] = useState<"chat" | "settings" | "history">("chat");
   const [email, setEmail] = useState("");
   const [cloudStatus, setCloudStatus] = useState("Not signed in");
 
+  const openDeepLink = async (url: string) => {
+    try {
+      const parsed = new URL(url);
+      const prompt = parsed.searchParams.get("prompt");
+      if (parsed.hostname === "chat" && prompt) {
+        setScreen("chat");
+        setDraft(prompt);
+      }
+      const code = parsed.searchParams.get("code");
+      if (code && supabase) {
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        if (error) Alert.alert("Sign-in", error.message);
+        else setCloudStatus("Signed in");
+      }
+    } catch { /* Ignore unrelated system URLs. */ }
+  };
+
   useEffect(() => {
     (async () => {
-      await ensureConversation(conversationId, "SABI conversation");
-      const [saved, model, session] = await Promise.all([
-        loadMessages(conversationId), getLocalModelUri(), supabase?.auth.getSession(),
-      ]);
-      setMessages(saved); setModelUri(model);
+      const id = await getOrCreateLatestConversation(newId);
+      setConversationId(id);
+      setMessages(await loadMessages(id));
+      setModelUri(await getLocalModelUri());
+      const session = await supabase?.auth.getSession();
       if (session?.data.session) setCloudStatus("Signed in");
+      const initialUrl = await Linking.getInitialURL();
+      if (initialUrl) await openDeepLink(initialUrl);
     })().catch((error) => Alert.alert("SABI", String(error)));
-  }, [conversationId]);
+    const subscription = Linking.addEventListener("url", ({url}) => { void openDeepLink(url); });
+    return () => subscription.remove();
+  }, []);
 
-  const addMessage = async (role: "user" | "assistant", content: string, messageMode: "offline" | "online") => {
+  const addMessage = async (role: "user" | "assistant", content: string, messageMode: "offline" | "online", targetId: string) => {
     const item: ChatMessage = {
-      id: newId(), conversationId, role, content,
+      id: newId(), conversationId: targetId, role, content,
       createdAt: new Date().toISOString(), mode: messageMode,
     };
     setMessages((current) => [...current, item]);
     await saveMessage(item);
+    void syncMessageToCloud(targetId, item).catch(() => {
+      // Local-first guarantee: a temporary sync failure never loses the local message.
+    });
     return item;
   };
 
   const send = async (text = draft) => {
     const prompt = text.trim();
-    if (!prompt || busy) return;
+    const activeId = conversationId;
+    if (!prompt || busy || !activeId) return;
     setDraft(""); setBusy(true);
     try {
-      await addMessage("user", prompt, mode);
+      await addMessage("user", prompt, mode, activeId);
       const history = [...messages, {
-        id: "pending", conversationId, role: "user" as const, content: prompt,
+        id: "pending", conversationId: activeId, role: "user" as const, content: prompt,
         createdAt: new Date().toISOString(), mode,
       }];
       const reply = mode === "offline"
         ? await generateOfflineReply(history.map(({role,content})=>({role,content})))
         : await generateCloudReply(history.map(({role,content})=>({role,content})));
-      const assistantMessage = await addMessage("assistant", reply, mode);
+      const assistantMessage = await addMessage("assistant", reply, mode, activeId);
       if (assistantMessage.content) speakReply(assistantMessage.content);
     } catch (error) {
       Alert.alert("SABI couldn't complete that", error instanceof Error ? error.message : String(error));
@@ -83,29 +115,54 @@ export default function App() {
     await FileSystem.copyAsync({ from: asset.uri, to: destination });
     await setLocalModelUri(destination);
     setModelUri(destination);
-    Alert.alert("Offline model ready", "SABI can now answer locally without an internet connection.");
+    Alert.alert("Offline model ready", "SABI can now answer locally without internet.");
   };
 
   const signIn = async () => {
     if (!supabase) return Alert.alert("Cloud unavailable", "Add the Supabase URL and publishable key to the mobile build environment.");
     if (!email.includes("@")) return Alert.alert("Check email", "Enter a valid email address.");
-    const { error } = await supabase.auth.signInWithOtp({ email });
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: "sabi://auth/callback" },
+    });
     if (error) return Alert.alert("Sign-in failed", error.message);
-    Alert.alert("Check your email", "Use the sign-in link to finish signing in, then return to SABI.");
+    Alert.alert("Check your email", "Open the sign-in link on this device to finish signing in.");
   };
 
   const startMic = async () => {
     setListening(true);
-    await startVoiceInput((transcript) => { setListening(false); send(transcript); },
+    await startVoiceInput((transcript) => { setListening(false); void send(transcript); },
       (message) => { setListening(false); Alert.alert("Voice input", message); }, true);
+  };
+
+  const openHistory = async () => {
+    setConversations(await listConversations());
+    setScreen("history");
+  };
+
+  const switchConversation = async (id: string) => {
+    setConversationId(id);
+    setMessages(await loadMessages(id));
+    setScreen("chat");
+  };
+
+  const newConversation = async () => {
+    const id = newId();
+    await createConversation(id);
+    setConversationId(id);
+    setMessages([]);
+    setScreen("chat");
   };
 
   const header = (
     <View style={styles.header}>
       <View><Text style={styles.brand}>SABI</Text><Text style={styles.subBrand}>Your personal AI assistant</Text></View>
-      <Pressable onPress={() => setScreen(screen === "chat" ? "settings" : "chat")} style={styles.settingsButton}>
-        <Text style={styles.settingsButtonText}>{screen === "chat" ? "Settings" : "Back to chat"}</Text>
-      </Pressable>
+      <View style={styles.headerActions}>
+        {screen === "chat" && <Pressable onPress={openHistory} style={styles.settingsButton}><Text style={styles.settingsButtonText}>History</Text></Pressable>}
+        <Pressable onPress={() => setScreen(screen === "settings" ? "chat" : "settings")} style={styles.settingsButton}>
+          <Text style={styles.settingsButtonText}>{screen === "settings" ? "Back" : "Settings"}</Text>
+        </Pressable>
+      </View>
     </View>
   );
 
@@ -119,31 +176,42 @@ export default function App() {
           <Text style={styles.sectionTitle}>AI engine</Text>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Offline model</Text>
-            <Text style={styles.muted}>{modelUri ? "A local GGUF model is installed on this device." : "No local model installed yet. Import a GGUF model to use SABI without internet."}</Text>
+            <Text style={styles.muted}>{modelUri ? "A local GGUF model is installed on this device." : "Import a GGUF model to use SABI without internet."}</Text>
             <Pressable onPress={importModel} style={styles.primaryButton}><Text style={styles.primaryButtonText}>{modelUri ? "Replace local model" : "Import GGUF model"}</Text></Pressable>
           </View>
           <Text style={styles.sectionTitle}>Cloud account</Text>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{cloudStatus}</Text>
-            <Text style={styles.muted}>{isCloudConfigured ? "Cloud sync and cloud AI are available after sign-in and backend provider setup." : "Cloud connection is not configured in this build. Local offline chat still works."}</Text>
+            <Text style={styles.muted}>{isCloudConfigured ? "Cloud AI and cross-device sync require sign-in and a configured server-side AI provider." : "Cloud is not configured in this build. Offline SABI remains available."}</Text>
             <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Email address" style={styles.input}/>
             <Pressable onPress={signIn} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Email me a sign-in link</Text></Pressable>
           </View>
-          <Text style={styles.sectionTitle}>Privacy</Text>
-          <View style={styles.card}><Text style={styles.muted}>Offline chats and messages are stored on this device in SQLite. Voice recognition is started only when you tap the microphone. The app does not run an always-on microphone listener.</Text></View>
+          <Text style={styles.sectionTitle}>Privacy & permissions</Text>
+          <View style={styles.card}><Text style={styles.muted}>Messages are saved locally first. Voice recognition starts only after you tap the microphone. No always-on microphone is enabled. Online requests are sent only when you select Cloud AI.</Text></View>
         </ScrollView>
+      ) : screen === "history" ? (
+        <View style={styles.history}>
+          <View style={styles.historyHeading}><Text style={styles.sectionTitle}>Conversation history</Text><Pressable onPress={newConversation} style={styles.primaryButton}><Text style={styles.primaryButtonText}>New chat</Text></Pressable></View>
+          <FlatList data={conversations} keyExtractor={(item) => item.id}
+            ListEmptyComponent={<Text style={styles.muted}>Your saved conversations will appear here.</Text>}
+            renderItem={({item}) => <Pressable onPress={() => void switchConversation(item.id)} style={styles.historyItem}>
+              <Text style={styles.cardTitle}>{item.title || "New conversation"}</Text>
+              <Text numberOfLines={1} style={styles.muted}>{item.preview || "No messages yet"}</Text>
+              <Text style={styles.historyDate}>{new Date(item.updated_at).toLocaleString()}</Text>
+            </Pressable>} />
+        </View>
       ) : (
         <>
           <View style={styles.modeBar}>
             <Pressable onPress={() => setMode("offline")} style={[styles.modeChip, mode === "offline" && styles.modeActive]}><Text style={[styles.modeText, mode === "offline" && styles.modeTextActive]}>Offline AI</Text></Pressable>
-            <Pressable onPress={() => setMode("online")} style={[styles.modeChip, mode === "online" && styles.modeActive]}><Text style={[styles.modeText, mode === "online" && styles.modeTextActive]}>Cloud AI</Text></Pressable>
+            <Pressable onPress={() => setMode("online")} style={[styles.modeChip, mode === "online" && styles.modeActive]}><Text style={[styles.modeText, mode === "online" && styles.modeActive && styles.modeTextActive]}>Cloud AI</Text></Pressable>
             <Text style={styles.modeHint}>{mode === "offline" ? (modelUri ? "On-device" : "Model needed") : "Internet required"}</Text>
           </View>
           <FlatList
             data={messages}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.messages}
-            ListEmptyComponent={<View style={styles.empty}><Text style={styles.emptyTitle}>What can I help you with?</Text><Text style={styles.muted}>Ask a question, use your voice, or switch to Settings to install an offline model.</Text></View>}
+            ListEmptyComponent={<View style={styles.empty}><Text style={styles.emptyTitle}>What can I help you with?</Text><Text style={styles.muted}>Ask a question, use your voice, or open Settings to install an offline model.</Text></View>}
             renderItem={({item}) => (
               <View style={[styles.bubble, item.role === "user" ? styles.userBubble : styles.assistantBubble]}>
                 <Text style={[styles.bubbleRole, item.role === "user" && styles.userText]}>{item.role === "user" ? "YOU" : "SABI · " + item.mode.toUpperCase()}</Text>
@@ -156,10 +224,10 @@ export default function App() {
             <View style={styles.composer}>
               <TextInput value={draft} onChangeText={setDraft} placeholder="Message SABI…" placeholderTextColor="#82908a" multiline style={styles.textInput}/>
               <Pressable onPress={listening ? stopVoiceInput : startMic} style={[styles.iconButton, listening && styles.recording]}><Text style={styles.iconButtonText}>{listening ? "■" : "🎙"}</Text></Pressable>
-              <Pressable disabled={busy || !draft.trim()} onPress={() => send()} style={[styles.sendButton, (busy || !draft.trim()) && styles.disabled]}><Text style={styles.sendText}>Send</Text></Pressable>
+              <Pressable disabled={busy || !draft.trim()} onPress={() => void send()} style={[styles.sendButton, (busy || !draft.trim()) && styles.disabled]}><Text style={styles.sendText}>Send</Text></Pressable>
             </View>
           </KeyboardAvoidingView>
-          <Text style={styles.footer}>Chats stay on this device unless you choose cloud features. <Text onPress={stopSpeaking} style={styles.link}>Stop voice</Text></Text>
+          <Text style={styles.footer}>Local-first conversations. <Text onPress={stopSpeaking} style={styles.link}>Stop voice</Text></Text>
         </>
       )}
     </SafeAreaView>
@@ -169,6 +237,7 @@ export default function App() {
 const styles = StyleSheet.create({
   safe:{flex:1,backgroundColor:"#f5f7f5"},
   header:{paddingHorizontal:20,paddingVertical:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between",backgroundColor:"#fff",borderBottomWidth:1,borderBottomColor:"#e5ebe7"},
+  headerActions:{flexDirection:"row",gap:8},
   brand:{fontSize:25,fontWeight:"800",letterSpacing:1,color:"#153c30"},
   subBrand:{fontSize:12,color:"#73827a",marginTop:2},
   settingsButton:{paddingHorizontal:13,paddingVertical:9,borderRadius:12,backgroundColor:"#edf4ef"},
@@ -209,4 +278,8 @@ const styles = StyleSheet.create({
   secondaryButton:{alignSelf:"flex-start",backgroundColor:"#edf4ef",paddingHorizontal:16,paddingVertical:12,borderRadius:12},
   secondaryButtonText:{fontSize:13,fontWeight:"800",color:"#1b6048"},
   input:{borderWidth:1,borderColor:"#dce5de",borderRadius:12,padding:12,color:"#20372b"},
+  history:{flex:1,padding:18},
+  historyHeading:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginBottom:14},
+  historyItem:{padding:15,borderRadius:15,backgroundColor:"#fff",borderWidth:1,borderColor:"#e5ebe7",marginBottom:10,gap:5},
+  historyDate:{fontSize:10,color:"#98a39c"},
 });
