@@ -134,7 +134,7 @@ module.exports = function withSabiSystemActions(config) {
 <voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
   android:sessionService="com.devspace.sabiassistant.SabiVoiceInteractionSessionService"
   android:recognitionService="com.devspace.sabiassistant.SabiRecognitionService"
-  android:supportsAssist="false"
+  android:supportsAssist="true"
   android:supportsLaunchVoiceAssistFromKeyguard="false"
   android:supportsLocalInteraction="true" />`);
     fs.writeFileSync(path.join(xmlDir, "recognition_service.xml"), `<?xml version="1.0" encoding="utf-8"?>
