@@ -16,6 +16,7 @@ export async function getDatabase() {
   database = await SQLite.openDatabaseAsync("sabi.db");
   await database.execAsync(`
     PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
     CREATE TABLE IF NOT EXISTS conversations (
       id TEXT PRIMARY KEY NOT NULL,
       title TEXT NOT NULL,
@@ -46,6 +47,27 @@ export async function ensureConversation(id: string, title = "New conversation")
   );
 }
 
+export async function getOrCreateLatestConversation(createId: () => string) {
+  const db = await getDatabase();
+  const latest = await db.getFirstAsync<any>("SELECT id FROM conversations ORDER BY updated_at DESC LIMIT 1");
+  if (latest?.id) return String(latest.id);
+  const id = createId();
+  await ensureConversation(id);
+  return id;
+}
+
+export async function createConversation(id: string, title = "New conversation") {
+  await ensureConversation(id, title);
+  return id;
+}
+
+export async function listConversations() {
+  const db = await getDatabase();
+  return db.getAllAsync<any>(
+    "SELECT c.id,c.title,c.created_at,c.updated_at,(SELECT content FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS preview FROM conversations c ORDER BY c.updated_at DESC",
+  );
+}
+
 export async function saveMessage(message: ChatMessage) {
   const db = await getDatabase();
   await db.runAsync(
@@ -53,6 +75,13 @@ export async function saveMessage(message: ChatMessage) {
     message.id, message.conversationId, message.role, message.content, message.mode, message.createdAt,
   );
   await db.runAsync("UPDATE conversations SET updated_at=? WHERE id=?", message.createdAt, message.conversationId);
+  const firstUser = await db.getFirstAsync<any>(
+    "SELECT content FROM messages WHERE conversation_id=? AND role='user' ORDER BY created_at ASC LIMIT 1",
+    message.conversationId,
+  );
+  if (firstUser?.content) {
+    await db.runAsync("UPDATE conversations SET title=? WHERE id=?", String(firstUser.content).slice(0, 48), message.conversationId);
+  }
 }
 
 export async function loadMessages(conversationId: string): Promise<ChatMessage[]> {
@@ -65,11 +94,6 @@ export async function loadMessages(conversationId: string): Promise<ChatMessage[
     id: row.id, conversationId: row.conversation_id, role: row.role,
     content: row.content, mode: row.mode, createdAt: row.created_at,
   }));
-}
-
-export async function listConversations() {
-  const db = await getDatabase();
-  return db.getAllAsync<any>("SELECT * FROM conversations ORDER BY updated_at DESC");
 }
 
 export async function deleteConversation(id: string) {
