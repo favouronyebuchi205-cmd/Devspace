@@ -157,7 +157,7 @@ export default function App() {
   const startMic = async () => {
     setListening(true);
     await startVoiceInput((transcript) => { setListening(false); void send(transcript); },
-      (message) => { setListening(false); Alert.alert("Voice input", message); }, true);
+      (message) => { setListening(false); Alert.alert("Voice input", message); }, true, () => setListening(false));
   };
 
   const openHistory = async () => {
