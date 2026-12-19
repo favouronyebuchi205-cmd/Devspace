@@ -11,7 +11,7 @@ import {
   createConversation, getOrCreateLatestConversation, listConversations,
   loadMessages, saveMessage, type ChatMessage,
 } from "./src/lib/localStore";
-import { generateOfflineReply, getLocalModelUri, setLocalModelUri } from "./src/lib/offlineAI";
+import { downloadStarterModel, generateOfflineReply, getLocalModelUri, setLocalModelUri } from "./src/lib/offlineAI";
 import { generateCloudReply, syncMessageToCloud } from "./src/lib/cloudAI";
 import { startVoiceInput, stopVoiceInput, speakReply, stopSpeaking } from "./src/lib/voice";
 import { supabase, isCloudConfigured } from "./src/lib/supabase";
@@ -33,6 +33,7 @@ export default function App() {
   const [screen, setScreen] = useState<"chat" | "settings" | "history">("chat");
   const [email, setEmail] = useState("");
   const [cloudStatus, setCloudStatus] = useState("Not signed in");
+  const [modelProgress, setModelProgress] = useState<number | null>(null);
 
   const openDeepLink = async (url: string) => {
     try {
@@ -118,6 +119,17 @@ export default function App() {
     Alert.alert("Offline model ready", "SABI can now answer locally without internet.");
   };
 
+  const downloadModel = async () => {
+    try {
+      setModelProgress(0);
+      const uri = await downloadStarterModel((progress) => setModelProgress(progress));
+      setModelUri(uri);
+      Alert.alert("Offline SABI is ready", "The 986 MB model is installed. You can now use SABI without internet.");
+    } catch (error) {
+      Alert.alert("Model download failed", error instanceof Error ? error.message : String(error));
+    } finally { setModelProgress(null); }
+  };
+
   const signIn = async () => {
     if (!supabase) return Alert.alert("Cloud unavailable", "Add the Supabase URL and publishable key to the mobile build environment.");
     if (!email.includes("@")) return Alert.alert("Check email", "Enter a valid email address.");
@@ -177,7 +189,8 @@ export default function App() {
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Offline model</Text>
             <Text style={styles.muted}>{modelUri ? "A local GGUF model is installed on this device." : "Import a GGUF model to use SABI without internet."}</Text>
-            <Pressable onPress={importModel} style={styles.primaryButton}><Text style={styles.primaryButtonText}>{modelUri ? "Replace local model" : "Import GGUF model"}</Text></Pressable>
+            <Pressable onPress={downloadModel} disabled={modelProgress !== null} style={styles.primaryButton}><Text style={styles.primaryButtonText}>{modelProgress === null ? "Download starter model · 986 MB" : `Downloading ${Math.round(modelProgress * 100)}%`}</Text></Pressable>
+            <Pressable onPress={importModel} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Import a different GGUF model</Text></Pressable>
           </View>
           <Text style={styles.sectionTitle}>Cloud account</Text>
           <View style={styles.card}>
