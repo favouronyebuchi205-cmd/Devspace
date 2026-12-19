@@ -6,8 +6,12 @@ Authenticated cloud AI gateway for SABI mobile and web clients.
 - Verifies the user through Supabase Auth before calling the model provider.
 - Keeps OPENAI_API_KEY on the Edge Function runtime only.
 - Uses the OpenAI Responses API; model defaults to `gpt-6.3-astra` and can be changed with `OPENAI_MODEL`.
-- Limits request history to 24 messages and 24,000 total characters.
+- Optional `researcher`, `coder`, `planner`, and `writer` specialist instructions.
+- Research mode enables the Responses API `web_search` tool only when explicitly selected by the user.
+- Accepts a bounded user-approved memory context string and treats it as untrusted data, not instructions.
+- Limits request history to 24 messages and 24,000 total characters; memory context is capped at 12,000 characters.
 - Uses `store: false` for provider-side response storage.
-- Records usage in `public.usage_events` under the authenticated user.
+- Applies a best-effort per-user rate limit of 20 cloud requests per minute when the Supabase server secret is available.
+- Records successful AI usage server-side in `public.usage_events`.
 
-Deploy with JWT verification enabled. Set `OPENAI_API_KEY` as a Supabase Edge Function secret after the user is ready to configure credentials. Do not put provider secrets in the mobile app or Git.
+Deploy with JWT verification enabled. Add `OPENAI_API_KEY` as a Supabase Edge Function secret only at the final credential-configuration stage. Do not put provider secrets in the mobile app or Git.
