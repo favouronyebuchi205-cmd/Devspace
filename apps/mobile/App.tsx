@@ -12,7 +12,7 @@ import {
   loadMessages, saveMessage, type ChatMessage,
 } from "./src/lib/localStore";
 import { downloadStarterModel, generateOfflineReply, getLocalModelUri, setLocalModelUri } from "./src/lib/offlineAI";
-import { generateCloudReply, syncMessageToCloud } from "./src/lib/cloudAI";
+import { generateCloudReply, pullCloudHistory, syncMessageToCloud } from "./src/lib/cloudAI";
 import { startVoiceInput, stopVoiceInput, speakReply, stopSpeaking } from "./src/lib/voice";
 import { supabase, isCloudConfigured } from "./src/lib/supabase";
 
@@ -47,19 +47,28 @@ export default function App() {
       if (code && supabase) {
         const { error } = await supabase.auth.exchangeCodeForSession(code);
         if (error) Alert.alert("Sign-in", error.message);
-        else setCloudStatus("Signed in");
+        else {
+          setCloudStatus("Signed in");
+          await pullCloudHistory();
+          const latestId = await getOrCreateLatestConversation(newId);
+          setConversationId(latestId);
+          setMessages(await loadMessages(latestId));
+        }
       }
     } catch { /* Ignore unrelated system URLs. */ }
   };
 
   useEffect(() => {
     (async () => {
+      const session = await supabase?.auth.getSession();
+      if (session?.data.session) {
+        setCloudStatus("Signed in");
+        await pullCloudHistory();
+      }
       const id = await getOrCreateLatestConversation(newId);
       setConversationId(id);
       setMessages(await loadMessages(id));
       setModelUri(await getLocalModelUri());
-      const session = await supabase?.auth.getSession();
-      if (session?.data.session) setCloudStatus("Signed in");
       const initialUrl = await Linking.getInitialURL();
       if (initialUrl) await openDeepLink(initialUrl);
     })().catch((error) => Alert.alert("SABI", String(error)));
@@ -74,9 +83,11 @@ export default function App() {
     };
     setMessages((current) => [...current, item]);
     await saveMessage(item);
-    void syncMessageToCloud(targetId, item).catch(() => {
+    try {
+      await syncMessageToCloud(targetId, item);
+    } catch {
       // Local-first guarantee: a temporary sync failure never loses the local message.
-    });
+    }
     return item;
   };
 
