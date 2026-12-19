@@ -8,7 +8,9 @@ export async function startVoiceInput(
   preferOffline = true,
   onEnd?: () => void,
 ) {
-  const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+  const permission = preferOffline
+    ? await ExpoSpeechRecognitionModule.requestMicrophonePermissionsAsync()
+    : await ExpoSpeechRecognitionModule.requestPermissionsAsync();
   if (!permission.granted) {
     onError("Microphone and speech-recognition permissions are required for voice input.");
     return;
