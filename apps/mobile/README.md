@@ -5,7 +5,7 @@ Mobile-first SABI client built with Expo / React Native. This branch focuses on 
 ## Implemented in this branch
 
 - Expo native Android and iOS app configuration with a shared React Native interface.
-- Local-first conversation persistence in SQLite, including history list, reload after restart, local deletion, and saved screenshot previews.
+- Local-first conversation persistence in SQLCipher-encrypted SQLite, with the database key stored in iOS Keychain / Android Keystore through SecureStore. Includes history list, reload after restart, and local deletion.
 - Optional cross-device conversation sync for signed-in Supabase users. It is off by default; local history works without an account.
 - On-device GGUF inference through `llama.rn` / llama.cpp, with iOS Metal acceleration and Android CPU fallback.
 - One-tap download of the starter Qwen2.5 1.5B Q4_K_M model (about 986 MB), or import another GGUF model.
@@ -14,7 +14,7 @@ Mobile-first SABI client built with Expo / React Native. This branch focuses on 
 - Siri App Intents / App Shortcuts for opening SABI and auto-submitting a user-provided prompt.
 - Android App Actions declarations plus a user-selectable `VoiceInteractionService` and session service. Selecting SABI as the default assistant is optional and requires the Android system role chooser.
 - Android assistant screenshot callback handoff when the OS provides a screenshot; the app shows a preview before any cloud upload.
-- User-selected screenshot picker and JPEG normalization on both platforms. Screenshot understanding is sent to cloud vision only when the user sends the message.
+- User-selected screenshot picker and JPEG normalization on both platforms. Screenshot previews stay in a purgeable app cache, are not persisted into chat history or cloud storage, and are sent to cloud vision only after the user taps Send.
 - Cloud AI Edge Function using the OpenAI Responses API, with model routing, optional web research, screenshot vision, saved-memory context, and per-user rate limiting.
 - Specialist prompt modes: general, researcher, coder, planner, and writer. These are focused modes, not autonomous multi-agent orchestration.
 - User-managed cloud memories with pin/delete controls.
