@@ -78,7 +78,7 @@ module.exports = function withSabiSystemActions(config) {
             "android:label": "@string/app_name",
             "android:permission": "android.permission.BIND_VOICE_INTERACTION",
             "android:exported": "true",
-            "android:process": ":sabi_assistant"
+            "android:process": ":sabi_interactor"
           },
           "meta-data": [{ $: { "android:name": "android.voice_interaction", "android:resource": "@xml/voice_interaction_service" } }],
           "intent-filter": [{ action: [{ $: { "android:name": "android.service.voice.VoiceInteractionService" } }] }]
@@ -91,7 +91,7 @@ module.exports = function withSabiSystemActions(config) {
             "android:label": "@string/app_name",
             "android:permission": "android.permission.BIND_VOICE_INTERACTION",
             "android:exported": "true",
-            "android:process": ":sabi_assistant"
+            "android:process": ":sabi_session"
           },
           "intent-filter": [{ action: [{ $: { "android:name": "android.service.voice.VoiceInteractionSessionService" } }] }]
         });
@@ -134,7 +134,7 @@ module.exports = function withSabiSystemActions(config) {
 <voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
   android:sessionService="com.devspace.sabiassistant.SabiVoiceInteractionSessionService"
   android:recognitionService="com.devspace.sabiassistant.SabiRecognitionService"
-  android:supportsAssist="true"
+  android:supportsAssist="false"
   android:supportsLaunchVoiceAssistFromKeyguard="false"
   android:supportsLocalInteraction="true" />`);
     fs.writeFileSync(path.join(xmlDir, "recognition_service.xml"), `<?xml version="1.0" encoding="utf-8"?>
