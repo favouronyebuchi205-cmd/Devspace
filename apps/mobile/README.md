@@ -9,7 +9,7 @@ Mobile-first SABI client built with Expo / React Native. The web DEVSPACE app re
 - Cross-device conversation sync for signed-in Supabase users.
 - On-device GGUF inference through `llama.rn` / llama.cpp.
 - One-tap download of the starter Qwen2.5 1.5B Q4_K_M model (about 986 MB) or import another GGUF file.
-- Voice input through native iOS Speech and Android SpeechRecognizer, requested only after the user taps the microphone.
+- Voice input through native iOS Speech and Android SpeechRecognizer, requested only after the user taps the microphone. Offline mode requires an installed on-device English speech pack and never silently falls back to network speech.
 - Spoken assistant replies using the system TTS engine.
 - Optional Supabase Auth session persistence in SecureStore and a cloud AI invocation contract.
 - Siri App Intents / App Shortcuts source for opening SABI and forwarding a prompt.
