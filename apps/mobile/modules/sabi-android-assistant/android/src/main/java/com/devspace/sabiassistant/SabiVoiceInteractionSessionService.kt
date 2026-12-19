@@ -35,8 +35,9 @@ class SabiVoiceInteractionSession(context: Context) : VoiceInteractionSession(co
     handler.postDelayed({ finish() }, 4000)
   }
 
-  override fun onHandleScreenshot(screenshot: Bitmap) {
+  override fun onHandleScreenshot(screenshot: Bitmap?) {
     try {
+      if (screenshot == null) return
       val file = File(appContext.cacheDir, "sabi-assist-screen-" + System.currentTimeMillis() + ".jpg")
       FileOutputStream(file).use { output ->
         screenshot.compress(Bitmap.CompressFormat.JPEG, 72, output)
