@@ -60,7 +60,7 @@ The `sabi-chat` Edge Function is deployed to the DEVSPACE Supabase project with 
 2. Test local model download, load, generation, and memory release on real Android and iPhone devices.
 3. Test Siri App Shortcuts on a physical iPhone and confirm deep-link prompt handoff.
 4. Validate Android App Actions with Assistant preview and a Play test release.
-5. Add a native Android VoiceInteractionService only if the user opts into SABI as the default assistant.
+5. Validate Android's default-assistant role selection and VoiceInteractionSession launch on physical devices.
 6. Add a full screen-share consent UI and native MediaProjection / ReplayKit capture pipelines.
 7. Add device-action execution bridges, contact/message permission flows, and immutable activity audit.
 8. Configure the OpenAI provider secret after the user is ready for the final API-key stage.
