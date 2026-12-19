@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "SABI by DEVSPACE",
+    "slug": "sabi-mobile",
+    "scheme": "sabi",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.devspace.sabi",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "SABI uses your microphone when you tap the voice button.",
+        "NSSpeechRecognitionUsageDescription": "SABI converts your spoken prompts into text when you choose voice input."
+      }
+    },
+    "android": {
+      "package": "com.devspace.sabi",
+      "permissions": [
+        "RECORD_AUDIO",
+        "INTERNET"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#10251f"
+      }
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-secure-store",
+      "llama.rn",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow SABI to use your microphone for voice commands.",
+          "speechRecognitionPermission": "Allow SABI to transcribe voice commands you start."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "REPLACE_WITH_EAS_PROJECT_ID"
+      }
+    }
+  }
+}
