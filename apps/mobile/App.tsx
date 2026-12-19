@@ -350,7 +350,7 @@ export default function App() {
   const startMic = async () => {
     setListening(true);
     await startVoiceInput((transcript) => { setListening(false); void send(transcript); },
-      (message) => { setListening(false); Alert.alert("Voice input", message); }, true, () => setListening(false));
+      (message) => { setListening(false); Alert.alert("Voice input", message); }, mode === "offline", () => setListening(false));
   };
 
   useEffect(() => {
@@ -469,7 +469,7 @@ export default function App() {
           <Text style={styles.sectionTitle}>AI engine</Text>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Offline model</Text>
-            <Text style={styles.muted}>{modelUri ? "A local GGUF model is installed on this device." : "Import a GGUF model to use SABI without internet."}</Text>
+            <Text style={styles.muted}>{modelUri ? "A local GGUF model is installed on this device. Offline voice also requires the English on-device speech pack in your phone settings; SABI will not silently send offline-mode audio to an online speech service." : "Import a GGUF model to use SABI without internet."}</Text>
             <Pressable onPress={downloadModel} disabled={modelProgress !== null} style={styles.primaryButton}><Text style={styles.primaryButtonText}>{modelProgress === null ? "Download starter model · 986 MB" : `Downloading ${Math.round(modelProgress * 100)}%`}</Text></Pressable>
             <Pressable onPress={importModel} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Import a different GGUF model</Text></Pressable>
           </View>
