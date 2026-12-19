@@ -5,9 +5,9 @@ export type SabiAgent = "general" | "researcher" | "coder" | "planner" | "writer
 
 function redactPersonalData(value: string) {
   return value
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[email redacted]")
-    .replace(/(?:\\+?234|0)[ -]?(?:[789][01]\\d)[ -]?\\d{3}[ -]?\\d{4}/g, "[phone redacted]")
-    .replace(/\\b(?:\\d[ -]*?){13,19}\\b/g, "[number redacted]");
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email redacted]")
+    .replace(/(?:\+?234|0)[ -]?(?:[789][01]\d)[ -]?\d{3}[ -]?\d{4}/g, "[phone redacted]")
+    .replace(/\b(?:\d[ -]*?){13,19}\b/g, "[number redacted]");
 }
 
 async function shouldSaveCloudHistory(userId: string) {
@@ -32,9 +32,16 @@ export async function generateCloudReply(
     ...message,
     content: shouldRedact ? redactPersonalData(message.content) : message.content,
   }));
+  const { data: memories } = await supabase.from("sabi_memory_entries")
+    .select("title,content").eq("user_id", userId)
+    .order("is_pinned", { ascending: false }).order("updated_at", { ascending: false }).limit(12);
+  const memoryContext = (memories ?? []).map((memory) =>
+    memory.title + ": " + (shouldRedact ? redactPersonalData(memory.content) : memory.content)
+  ).join("\n").slice(0, 12000);
   const { data, error } = await supabase.functions.invoke("sabi-chat", {
     body: {
       messages: safeMessages,
+      memoryContext,
       agent: options.agent ?? "general",
       research: options.research ?? false,
     },
