@@ -492,6 +492,12 @@ export default function App() {
             </View>
           ) : <View style={styles.card}><Text style={styles.muted}>Sign in to manage account privacy, saved memories, agent activity and device approvals. Local offline chat works without an account.</Text></View>}
 
+          <Text style={styles.sectionTitle}>Screen understanding</Text>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Share a screenshot with SABI</Text>
+            <Text style={styles.muted}>Tap the screenshot icon in chat to choose an image, or invoke SABI through Android's assistant role when the OS supplies a screenshot. You see the preview first. Nothing is uploaded until you send a Cloud AI message. Screenshots are not automatically redacted, so check the preview before sharing. Continuous live screen streaming is not enabled.</Text>
+          </View>
+
           <Text style={styles.sectionTitle}>SABI memory</Text>
           <View style={styles.card}>
             <Text style={styles.muted}>Add notes SABI can use as remembered context in cloud conversations. You control what is saved and can pin or delete each memory.</Text>
