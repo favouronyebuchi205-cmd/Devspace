@@ -72,6 +72,18 @@ export default function App() {
         setScreen("chat");
         if (prompt) setDraft(prompt);
         if (parsed.searchParams.get("assistant") === "1") setAssistantLaunchPending(true);
+        const systemScreenUri = parsed.searchParams.get("screenUri");
+        if (systemScreenUri) {
+          try {
+            const base64 = await FileSystem.readAsStringAsync(systemScreenUri, { encoding: FileSystem.EncodingType.Base64 });
+            const savedUri = (FileSystem.documentDirectory ?? "") + "sabi-screen-" + Date.now() + ".jpg";
+            await FileSystem.copyAsync({ from: systemScreenUri, to: savedUri });
+            setScreenImageBase64(base64);
+            setScreenImageUri(savedUri);
+          } catch (error) {
+            Alert.alert("Screen share", "The system screenshot could not be opened: " + String(error));
+          }
+        }
       }
       const code = parsed.searchParams.get("code");
       if (code && supabase) {
@@ -263,8 +275,17 @@ export default function App() {
       Alert.alert("Screenshot unavailable", "SABI couldn't read this image. Please choose another screenshot.");
       return;
     }
+    const savedUri = (FileSystem.documentDirectory ?? "") + "sabi-screen-" + Date.now() + ".jpg";
+    await FileSystem.copyAsync({ from: normalized.uri, to: savedUri });
     setScreenImageBase64(normalized.base64);
-    setScreenImageUri(normalized.uri);
+    setScreenImageUri(savedUri);
+  };
+
+  const removeScreenImage = async () => {
+    const uri = screenImageUri;
+    setScreenImageBase64(null);
+    setScreenImageUri(null);
+    if (uri) await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
   };
 
   const importModel = async () => {
@@ -544,7 +565,7 @@ export default function App() {
             <View style={styles.imagePreview}>
               <Image source={{uri:screenImageUri}} style={styles.previewImage} resizeMode="cover"/>
               <View style={{flex:1}}><Text style={styles.cardTitle}>Screenshot attached</Text><Text style={styles.muted}>Only sent with your next Cloud AI message. Images are not automatically redacted.</Text></View>
-              <Pressable onPress={() => {setScreenImageBase64(null);setScreenImageUri(null);}}><Text style={styles.dangerLink}>Remove</Text></Pressable>
+              <Pressable onPress={() => void removeScreenImage()}><Text style={styles.dangerLink}>Remove</Text></Pressable>
             </View>
           )}
           <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
