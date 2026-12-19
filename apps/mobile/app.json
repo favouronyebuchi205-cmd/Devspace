@@ -37,6 +37,7 @@
           "speechRecognitionPermission": "Allow SABI to transcribe voice commands you start.",
           "androidSpeechServicePackages": [
             "com.google.android.as",
+            "com.google.android.tts",
             "com.google.android.googlequicksearchbox"
           ]
         }
