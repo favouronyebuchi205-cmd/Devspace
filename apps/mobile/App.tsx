@@ -537,7 +537,7 @@ export default function App() {
           <Text style={styles.sectionTitle}>Privacy dashboard</Text>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Voice and screen permissions</Text>
-            <Text style={styles.muted}>The microphone starts only after you tap the mic or invoke SABI as your Android assistant. Offline mode requires on-device speech recognition and will not silently fall back to network transcription. Cloud mode may use your phone's online speech-recognition provider. Screenshots are previewed and are never uploaded until you tap Send.</Text>
+            <Text style={styles.muted}>The microphone starts only after you tap the mic or invoke SABI as your Android assistant. Offline mode requires on-device speech recognition and will not silently fall back to network transcription. Cloud mode may use your phone's online speech-recognition provider. Local conversation history is encrypted on this device with a key held in secure storage. Screenshots are previewed and are never uploaded until you tap Send.</Text>
           </View>
           {accountData ? (
             <View style={styles.card}>
