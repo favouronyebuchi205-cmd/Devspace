@@ -32,16 +32,14 @@
         {
           "android": {
             "compileSdkVersion": 37,
-            "targetSdkVersion": 37,
+            "targetSdkVersion": 36,
             "buildToolsVersion": "37.0.0"
           },
           "ios": {
             "deploymentTarget": "16.4"
           }
         }
-      ],
-      "expo-sqlite",
-      "expo-secure-store",
+      ],      "expo-secure-store",
       [
         "llama.rn",
         {
