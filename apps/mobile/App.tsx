@@ -29,6 +29,23 @@ const newId = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) 
   return (c === "x" ? r : (r & 0x3 | 0x8)).toString(16);
 });
 
+function renderMessageContent(content: string, isUser: boolean) {
+  const parts = content.split(/(https?:\\/\\/[^\\s]+)/g);
+  return (
+    <Text>
+      {parts.map((part, index) => /^https?:\\/\\//i.test(part) ? (
+        <Text
+          key={index}
+          style={{ color: isUser ? "#d7f5e8" : "#176b50", textDecorationLine: "underline" }}
+          onPress={() => { void Linking.openURL(part).catch(() => {}); }}
+        >
+          {part}
+        </Text>
+      ) : part)}
+    </Text>
+  );
+}
+
 export default function App() {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
