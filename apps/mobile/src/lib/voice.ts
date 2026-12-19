@@ -31,9 +31,7 @@ export async function startVoiceInput(
   let offlineReady = false;
   if (preferOffline && ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()) {
     try {
-      const locales = await ExpoSpeechRecognitionModule.getSupportedLocales(
-        Platform.OS === "android" ? { androidRecognitionServicePackage: "com.google.android.as" } : {},
-      );
+      const locales = await ExpoSpeechRecognitionModule.getSupportedLocales(Platform.OS === "android" ? { androidRecognitionServicePackage: "com.google.android.as" } : {});
       offlineReady = locales.installedLocales?.includes("en-US") ?? false;
     } catch {
       offlineReady = false;
