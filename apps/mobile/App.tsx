@@ -448,6 +448,16 @@ export default function App() {
             <Pressable onPress={signIn} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Email me a sign-in link</Text></Pressable>
           </View>
 
+          {Platform.OS === "ios" && (
+            <>
+              <Text style={styles.sectionTitle}>Siri & Shortcuts</Text>
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Ask SABI with Siri</Text>
+                <Text style={styles.muted}>The iOS native build exposes SABI shortcuts to Siri and the Shortcuts app. You can ask SABI a prompt or open the assistant. Siri does not get replaced; it launches SABI when you invoke its shortcut.</Text>
+              </View>
+            </>
+          )}
+
           {Platform.OS === "android" && (
             <>
               <Text style={styles.sectionTitle}>Android assistant integration</Text>
