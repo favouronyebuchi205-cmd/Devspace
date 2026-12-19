@@ -23,16 +23,14 @@ export async function syncMessageToCloud(conversationId: string, message: ChatMe
   const userId = sessionData.session?.user.id;
   if (!userId) return;
 
-  if (message.role === "user") {
-    const conversations = await listConversations();
-    const local = conversations.find((item) => item.id === conversationId);
-    const { error } = await supabase.from("sabi_conversations").upsert({
-      id: conversationId, user_id: userId,
-      title: local?.title || message.content.slice(0, 48),
-      updated_at: message.createdAt,
-    }, { onConflict: "id" });
-    if (error) throw error;
-  }
+  const conversations = await listConversations();
+  const local = conversations.find((item) => item.id === conversationId);
+  const { error: conversationError } = await supabase.from("sabi_conversations").upsert({
+    id: conversationId, user_id: userId,
+    title: local?.title || message.content.slice(0, 48),
+    updated_at: message.createdAt,
+  }, { onConflict: "id" });
+  if (conversationError) throw conversationError;
 
   const { error: messageError } = await supabase.from("sabi_messages").upsert({
     id: message.id, conversation_id: conversationId, user_id: userId,
