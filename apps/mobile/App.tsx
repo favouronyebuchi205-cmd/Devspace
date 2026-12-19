@@ -625,7 +625,7 @@ export default function App() {
               <View style={[styles.bubble, item.role === "user" ? styles.userBubble : styles.assistantBubble]}>
                 <Text style={[styles.bubbleRole, item.role === "user" && styles.userText]}>{item.role === "user" ? "YOU" : "SABI · " + item.mode.toUpperCase()}</Text>
                 {item.attachmentUri && <Image source={{uri:item.attachmentUri}} style={styles.messageImage} resizeMode="cover" />}
-                <Text style={[styles.bubbleText, item.role === "user" && styles.userText]}>{item.content}</Text>
+                {renderMessageContent(item.content, item.role === "user")}
               </View>
             )}
           />
@@ -680,6 +680,7 @@ const styles = StyleSheet.create({
   assistantBubble:{alignSelf:"flex-start",backgroundColor:"#fff",borderWidth:1,borderColor:"#e5ebe7",borderBottomLeftRadius:5},
   bubbleRole:{fontSize:9,fontWeight:"800",letterSpacing:1,color:"#739184",marginBottom:7},
   bubbleText:{fontSize:15,lineHeight:22,color:"#26352d"},
+  sourceLink:{color:"#2474b9",textDecorationLine:"underline"},
   messageImage:{width:220,height:150,borderRadius:12,marginBottom:8},
   imagePreview:{flexDirection:"row",alignItems:"center",gap:10,padding:10,backgroundColor:"#fff",borderTopWidth:1,borderTopColor:"#e5ebe7"},
   previewImage:{width:56,height:56,borderRadius:10},
