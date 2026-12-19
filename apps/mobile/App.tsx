@@ -249,7 +249,7 @@ export default function App() {
           <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
             <View style={styles.composer}>
               <TextInput value={draft} onChangeText={setDraft} placeholder="Message SABI…" placeholderTextColor="#82908a" multiline style={styles.textInput}/>
-              <Pressable onPress={listening ? stopVoiceInput : startMic} style={[styles.iconButton, listening && styles.recording]}><Text style={styles.iconButtonText}>{listening ? "■" : "🎙"}</Text></Pressable>
+              <Pressable onPress={() => { if (listening) { stopVoiceInput(); setListening(false); } else void startMic(); }} style={[styles.iconButton, listening && styles.recording]}><Text style={styles.iconButtonText}>{listening ? "■" : "🎙"}</Text></Pressable>
               <Pressable disabled={busy || !draft.trim()} onPress={() => void send()} style={[styles.sendButton, (busy || !draft.trim()) && styles.disabled]}><Text style={styles.sendText}>Send</Text></Pressable>
             </View>
           </KeyboardAvoidingView>
