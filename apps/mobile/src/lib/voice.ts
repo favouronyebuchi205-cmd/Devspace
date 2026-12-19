@@ -5,6 +5,7 @@ export async function startVoiceInput(
   onText: (text: string) => void,
   onError: (message: string) => void,
   preferOffline = true,
+  onEnd?: () => void,
 ) {
   const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
   if (!permission.granted) {
@@ -23,6 +24,7 @@ export async function startVoiceInput(
     resultSub.remove();
     errorSub.remove();
     endSub.remove();
+    onEnd?.();
   });
 
   let offlineReady = false;
