@@ -30,10 +30,10 @@ const newId = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) 
 });
 
 function renderMessageContent(content: string, isUser: boolean) {
-  const parts = content.split(/(https?:\\/\\/[^\\s]+)/g);
+  const parts = content.split(/(https?:\/\/[^\s]+)/g);
   return (
     <Text>
-      {parts.map((part, index) => /^https?:\\/\\//i.test(part) ? (
+      {parts.map((part, index) => /^https?:\/\//i.test(part) ? (
         <Text
           key={index}
           style={{ color: isUser ? "#d7f5e8" : "#176b50", textDecorationLine: "underline" }}
