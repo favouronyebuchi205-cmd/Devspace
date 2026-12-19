@@ -27,14 +27,32 @@ export async function startVoiceInput(
     endSub.remove();
     onEnd?.();
   });
+  const cleanup = () => {
+    resultSub.remove();
+    errorSub.remove();
+    endSub.remove();
+  };
 
-  let offlineReady = false;
-  if (preferOffline && ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()) {
+  if (preferOffline) {
+    if (!ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()) {
+      cleanup();
+      onError("On-device speech recognition is not supported on this device. Type your message or switch to Cloud AI voice input.");
+      return;
+    }
     try {
-      const locales = await ExpoSpeechRecognitionModule.getSupportedLocales(Platform.OS === "android" ? { androidRecognitionServicePackage: "com.google.android.as" } : {});
-      offlineReady = locales.installedLocales?.includes("en-US") ?? false;
+      const locales = await ExpoSpeechRecognitionModule.getSupportedLocales(
+        Platform.OS === "android" ? { androidRecognitionServicePackage: "com.google.android.as" } : {},
+      );
+      const installed = locales.installedLocales?.includes("en-US") ?? false;
+      if (!installed) {
+        cleanup();
+        onError("The offline English speech pack is not installed. Download it in your device's speech settings, or switch to Cloud AI for online voice input.");
+        return;
+      }
     } catch {
-      offlineReady = false;
+      cleanup();
+      onError("SABI couldn't verify an offline speech pack. Switch to Cloud AI voice input or type your message.");
+      return;
     }
   }
 
@@ -43,11 +61,11 @@ export async function startVoiceInput(
       lang: "en-US",
       interimResults: true,
       continuous: false,
-      requiresOnDeviceRecognition: offlineReady,
+      requiresOnDeviceRecognition: preferOffline,
       addsPunctuation: true,
     });
   } catch (error) {
-    resultSub.remove(); errorSub.remove(); endSub.remove();
+    cleanup();
     onError(error instanceof Error ? error.message : "Could not start speech recognition.");
   }
 }
