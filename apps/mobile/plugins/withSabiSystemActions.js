@@ -75,11 +75,6 @@ module.exports = function withSabiSystemActions(config) {
     fs.mkdirSync(xmlDir, { recursive: true });
     fs.writeFileSync(path.join(xmlDir, "shortcuts.xml"), `<?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-  <capability android:name="actions.intent.OPEN_APP_FEATURE">
-    <intent android:action="android.intent.action.VIEW" android:targetPackage="com.devspace.sabi" android:targetClass="com.devspace.sabi.MainActivity">
-      <url-template android:value="sabi://chat" />
-    </intent>
-  </capability>
   <capability android:name="actions.intent.GET_THING">
     <intent android:action="android.intent.action.VIEW" android:targetPackage="com.devspace.sabi" android:targetClass="com.devspace.sabi.MainActivity">
       <url-template android:value="sabi://chat?prompt={query}" />
