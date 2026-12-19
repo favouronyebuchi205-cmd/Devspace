@@ -25,13 +25,22 @@ export async function startVoiceInput(
     endSub.remove();
   });
 
-  const offlineSupported = ExpoSpeechRecognitionModule.supportsOnDeviceRecognition();
+  let offlineReady = false;
+  if (preferOffline && ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()) {
+    try {
+      const locales = await ExpoSpeechRecognitionModule.getSupportedLocales();
+      offlineReady = locales.installedLocales?.includes("en-US") ?? false;
+    } catch {
+      offlineReady = false;
+    }
+  }
+
   try {
     ExpoSpeechRecognitionModule.start({
-      lang: "en-NG",
+      lang: "en-US",
       interimResults: true,
       continuous: false,
-      requiresOnDeviceRecognition: preferOffline && offlineSupported,
+      requiresOnDeviceRecognition: offlineReady,
       addsPunctuation: true,
     });
   } catch (error) {
