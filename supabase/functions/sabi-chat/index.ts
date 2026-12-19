@@ -53,6 +53,22 @@ Deno.serve(async (request: Request) => {
   const totalChars = messages.reduce((sum: number, item: {content:string}) => sum + item.content.length, 0);
   if (totalChars > 24000) return json(413, { error: "conversation_too_large" });
 
+  const secretMap = Deno.env.get("SUPABASE_SECRET_KEYS");
+  const secretKey = secretMap
+    ? (JSON.parse(secretMap) as Record<string, string>).default
+    : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const adminClient = secretKey ? createClient(supabaseUrl, secretKey) : null;
+  if (adminClient) {
+    const since = new Date(Date.now() - 60_000).toISOString();
+    const { count, error } = await adminClient
+      .from("usage_events")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userData.user.id)
+      .eq("feature", "ai_request")
+      .gte("created_at", since);
+    if (!error && (count ?? 0) >= 20) return json(429, { error: "rate_limit_exceeded", retry_after_seconds: 60 });
+  }
+
   const apiKey = Deno.env.get("OPENAI_API_KEY");
   if (!apiKey) return json(503, { error: "ai_provider_not_configured", detail: "Set OPENAI_API_KEY as a Supabase Edge Function secret." });
 
@@ -86,13 +102,15 @@ Deno.serve(async (request: Request) => {
         .map((part: any) => part.text).join("\n");
   if (!text) return json(502, { error: "empty_model_response" });
 
-  await userClient.from("usage_events").insert({
-    user_id: userData.user.id,
-    feature: "ai_request",
-    quantity: 1,
-    unit: "request",
-    metadata: { provider: "openai", model },
-  });
+  if (adminClient) {
+    await adminClient.from("usage_events").insert({
+      user_id: userData.user.id,
+      feature: "ai_request",
+      quantity: 1,
+      unit: "request",
+      metadata: { provider: "openai", model },
+    });
+  }
 
   return json(200, { text, model });
 });
