@@ -139,12 +139,8 @@ export async function deleteConversation(id: string) {
 
 export async function clearLocalHistory() {
   const db = await getDatabase();
-  const attachments = await db.getAllAsync<{attachment_uri:string|null}>(
-    "SELECT attachment_uri FROM messages WHERE attachment_uri IS NOT NULL",
-  );
-  await Promise.all(attachments.map((item) =>
-    item.attachment_uri ? FileSystem.deleteAsync(item.attachment_uri, { idempotent: true }).catch(() => {}) : Promise.resolve()
-  ));
+  const screenshotCache = FileSystem.cacheDirectory ? FileSystem.cacheDirectory + "sabi-screens/" : null;
+  if (screenshotCache) await FileSystem.deleteAsync(screenshotCache, { idempotent: true }).catch(() => {});
   await db.runAsync("DELETE FROM messages");
   await db.runAsync("DELETE FROM conversations");
 }
