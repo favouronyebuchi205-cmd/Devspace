@@ -70,7 +70,7 @@ async function getContext() {
     n_ctx: 2048,
     n_batch: 256,
     n_threads: 4,
-    n_gpu_layers: Platform.OS === "ios" ? 99 : 0,
+    n_gpu_layers: Platform.OS === "ios" && Device.isDevice ? 99 : 0,
     use_mlock: true,
   });
   loadedModelUri = model;
