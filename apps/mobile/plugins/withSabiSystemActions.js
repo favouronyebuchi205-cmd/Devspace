@@ -76,11 +76,11 @@ module.exports = function withSabiSystemActions(config) {
     fs.writeFileSync(path.join(xmlDir, "shortcuts.xml"), `<?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
   <capability android:name="actions.intent.GET_THING">
-    <intent android:action="android.intent.action.VIEW" android:targetPackage="com.devspace.sabi" android:targetClass="com.devspace.sabi.MainActivity">
+    <intent android:action="android.intent.action.VIEW">
       <url-template android:value="sabi://chat?prompt={query}" />
       <parameter android:name="thing.name" android:key="query" />
     </intent>
-    <intent android:action="android.intent.action.VIEW" android:targetPackage="com.devspace.sabi" android:targetClass="com.devspace.sabi.MainActivity">
+    <intent android:action="android.intent.action.VIEW">
       <url-template android:value="sabi://chat" />
     </intent>
   </capability>
