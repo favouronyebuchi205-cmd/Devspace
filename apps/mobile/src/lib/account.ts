@@ -109,4 +109,8 @@ export async function deleteCloudHistory() {
   if (messagesError) throw messagesError;
   const { error: conversationsError } = await supabase.from("sabi_conversations").delete().eq("user_id", userId);
   if (conversationsError) throw conversationsError;
+  const { error: privacyError } = await supabase.from("sabi_privacy_preferences").upsert({
+    user_id: userId, save_conversation_history: false, updated_at: new Date().toISOString(),
+  }, { onConflict: "user_id" });
+  if (privacyError) throw privacyError;
 }
