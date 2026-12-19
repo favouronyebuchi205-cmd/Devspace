@@ -161,8 +161,8 @@ export default function App() {
     if (normalized === "open settings" || normalized === "open device settings") {
       await addMessage("user", command, mode, targetId);
       try {
-        await requestDeviceAction("open_settings", "Open device settings", {}, "low");
-        await addMessage("assistant", "I've created a device-action request. Open Settings and approve it before I open your device settings.", mode, targetId);
+        await requestDeviceAction("open_settings", "Open SABI app settings", {}, "low");
+        await addMessage("assistant", "I've created a device-action request. Open Settings and approve it before I open SABI app settings.", mode, targetId);
         setScreen("settings");
         await refreshAccountData();
       } catch (error) {
@@ -296,7 +296,7 @@ export default function App() {
 
   const requestOpenSettings = async () => {
     try {
-      await requestDeviceAction("open_settings", "Open device settings", {}, "low");
+      await requestDeviceAction("open_settings", "Open SABI app settings", {}, "low");
       await refreshAccountData();
     } catch (error) { Alert.alert("Device action", error instanceof Error ? error.message : String(error)); }
   };
