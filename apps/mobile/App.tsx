@@ -52,6 +52,7 @@ export default function App() {
   const [screenImageBase64, setScreenImageBase64] = useState<string | null>(null);
   const [screenImageUri, setScreenImageUri] = useState<string | null>(null);
   const [assistantLaunchPending, setAssistantLaunchPending] = useState(false);
+  const [pendingPromptToSend, setPendingPromptToSend] = useState<string | null>(null);
 
   const refreshAccountData = async () => {
     const data = await getSabiAccountData();
@@ -70,7 +71,7 @@ export default function App() {
       const prompt = parsed.searchParams.get("prompt");
       if (parsed.hostname === "chat") {
         setScreen("chat");
-        if (prompt) setDraft(prompt);
+        if (prompt) setPendingPromptToSend(prompt);
         if (parsed.searchParams.get("assistant") === "1") setAssistantLaunchPending(true);
         const systemScreenUri = parsed.searchParams.get("screenUri");
         if (systemScreenUri) {
@@ -256,6 +257,14 @@ export default function App() {
       Alert.alert("SABI couldn't complete that", error instanceof Error ? error.message : String(error));
     } finally { setBusy(false); }
   };
+
+  useEffect(() => {
+    if (pendingPromptToSend && conversationId && !busy) {
+      const prompt = pendingPromptToSend;
+      setPendingPromptToSend(null);
+      void send(prompt);
+    }
+  }, [pendingPromptToSend, conversationId, busy]);
 
   const chooseScreenImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
