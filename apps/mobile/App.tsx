@@ -560,7 +560,7 @@ export default function App() {
           <Text style={styles.sectionTitle}>Device permissions & approvals</Text>
           <View style={styles.card}>
             <Text style={styles.muted}>SABI never opens device settings, places calls or prepares messages without an explicit approval. Voice commands can create requests for you to review here.</Text>
-            <Pressable onPress={requestOpenSettings} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Create an Open Settings request</Text></Pressable>
+            {accountData ? <Pressable onPress={requestOpenSettings} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Create an Open Settings request</Text></Pressable> : <Text style={styles.muted}>Sign in to create and review device-action requests.</Text>}
             {(accountData?.actions ?? []).map((action: any) => (
               <View key={action.id} style={styles.actionItem}>
                 <View style={{flex:1}}><Text style={styles.cardTitle}>{action.title}</Text><Text style={styles.muted}>{action.capability} · {action.risk_level} risk · {action.status}</Text></View>
