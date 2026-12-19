@@ -152,12 +152,26 @@ Deno.serve(async (request: Request) => {
   }
 
   const result = await upstream.json();
-  const text = typeof result.output_text === "string"
-    ? result.output_text
-    : (result.output ?? []).flatMap((item: any) => item.content ?? [])
-        .filter((part: any) => part.type === "output_text")
-        .map((part: any) => part.text).join("\n");
-  if (!text) return json(502, { error: "empty_model_response" });
+  const outputParts = (result.output ?? []).flatMap((item: any) => item.content ?? []);
+  const extractedText = outputParts
+    .filter((part: any) => part.type === "output_text")
+    .map((part: any) => part.text).join("\n");
+  const answerText = typeof result.output_text === "string" ? result.output_text : extractedText;
+  if (!answerText) return json(502, { error: "empty_model_response" });
 
-  return json(200, { text, model });
+  const sourceMap = new Map<string, string>();
+  for (const part of outputParts) {
+    for (const annotation of part.annotations ?? []) {
+      if (annotation.type === "url_citation" && typeof annotation.url === "string") {
+        sourceMap.set(annotation.url, typeof annotation.title === "string" ? annotation.title : annotation.url);
+      }
+    }
+  }
+  const sources = Array.from(sourceMap.entries()).slice(0, 10);
+  const sourceText = sources.length
+    ? "\\n\\nSources:\\n" + sources.map(([url, title]) => "- " + title + ": " + url).join("\\n")
+    : "";
+  const text = answerText + sourceText;
+
+  return json(200, { text, model, sources: sources.map(([url, title]) => ({ url, title })) });
 });
