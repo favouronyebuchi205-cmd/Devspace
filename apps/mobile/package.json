@@ -2,7 +2,7 @@
   "name": "@devspace/mobile",
   "version": "0.1.0",
   "private": true,
-  "main": "expo-router/entry",
+  "main": "index.ts",
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
@@ -16,6 +16,7 @@
     "expo-constants": "~18.0.0",
     "expo-document-picker": "~14.0.7",
     "expo-file-system": "~19.0.0",
+    "expo-linking": "~8.0.8",
     "expo-secure-store": "~15.0.7",
     "expo-speech": "~14.0.7",
     "expo-speech-recognition": "sdk-54",
