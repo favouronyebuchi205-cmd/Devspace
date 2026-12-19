@@ -75,3 +75,27 @@ export async function deleteMemory(id: string) {
   const { error } = await supabase.from("sabi_memory_entries").delete().eq("id", id);
   if (error) throw error;
 }
+
+export async function startAgentRun(task: string, agent: string, research: boolean) {
+  if (!supabase) return null;
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) return null;
+  const { data, error } = await supabase.from("sabi_agent_runs").insert({
+    user_id: userId,
+    task: task.slice(0, 4000),
+    status: "running",
+    plan: [{ agent, research }],
+    result: {},
+  }).select("id").single();
+  if (error) throw error;
+  return data.id as string;
+}
+
+export async function finishAgentRun(id: string | null, status: "completed" | "failed", result: Record<string, unknown>) {
+  if (!supabase || !id) return;
+  const { error } = await supabase.from("sabi_agent_runs").update({
+    status, result, updated_at: new Date().toISOString(),
+  }).eq("id", id);
+  if (error) throw error;
+}
