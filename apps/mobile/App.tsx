@@ -6,6 +6,7 @@ import {
 } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
+import * as ImageManipulator from "expo-image-manipulator";
 import * as FileSystem from "expo-file-system/legacy";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import {
@@ -253,12 +254,17 @@ export default function App() {
     });
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
-    if (!asset.base64) {
+    const normalized = await ImageManipulator.manipulateAsync(
+      asset.uri,
+      [],
+      { compress: 0.65, format: ImageManipulator.SaveFormat.JPEG, base64: true },
+    );
+    if (!normalized.base64) {
       Alert.alert("Screenshot unavailable", "SABI couldn't read this image. Please choose another screenshot.");
       return;
     }
-    setScreenImageBase64(asset.base64);
-    setScreenImageUri(asset.uri);
+    setScreenImageBase64(normalized.base64);
+    setScreenImageUri(normalized.uri);
   };
 
   const importModel = async () => {
