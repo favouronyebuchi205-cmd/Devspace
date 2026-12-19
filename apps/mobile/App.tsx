@@ -359,6 +359,10 @@ export default function App() {
         allow_model_improvement: next.allow_model_improvement,
         consents: next.consents ?? {},
       });
+      if (next.save_conversation_history) {
+        await pushLocalHistory();
+        await pullCloudHistory();
+      }
       await refreshAccountData();
     } catch (error) { Alert.alert("Privacy settings", error instanceof Error ? error.message : String(error)); }
   };
@@ -482,7 +486,7 @@ export default function App() {
                 <Switch value={privacy.redact_personal_data_before_cloud} onValueChange={(value) => void savePrivacy({...privacy,redact_personal_data_before_cloud:value})}/>
               </View>
               <View style={styles.switchRow}>
-                <View style={styles.switchCopy}><Text style={styles.cardTitle}>Save history to my account</Text><Text style={styles.muted}>Off by default. When enabled, conversations sync across signed-in devices. Local chat history stays on this phone.</Text></View>
+                <View style={styles.switchCopy}><Text style={styles.cardTitle}>Save history to my account</Text><Text style={styles.muted}>Off by default. When enabled, conversations sync across signed-in devices. Local chat history stays on this phone. Turning it off stops future sync but does not delete cloud history already saved.</Text></View>
                 <Switch value={privacy.save_conversation_history} onValueChange={(value) => void savePrivacy({...privacy,save_conversation_history:value})}/>
               </View>
               <View style={styles.switchRow}>
