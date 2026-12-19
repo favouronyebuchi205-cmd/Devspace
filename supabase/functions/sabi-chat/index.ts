@@ -35,7 +35,7 @@ Deno.serve(async (request: Request) => {
   const { data: userData, error: userError } = await userClient.auth.getUser(token);
   if (userError || !userData.user) return json(401, { error: "invalid_session" });
 
-  let body: { messages?: unknown };
+  let body: { messages?: unknown; agent?: unknown; research?: unknown };
   try { body = await request.json(); }
   catch { return json(400, { error: "invalid_json" }); }
 
@@ -98,7 +98,7 @@ Deno.serve(async (request: Request) => {
       tools,
       store: false,
     }),
-  });;
+  });
 
   if (!upstream.ok) {
     const errorBody = await upstream.text();
