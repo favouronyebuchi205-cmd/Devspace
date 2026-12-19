@@ -266,9 +266,14 @@ export default function App() {
     if (pendingPromptToSend && conversationId && !busy) {
       const prompt = pendingPromptToSend;
       setPendingPromptToSend(null);
+      if (screenImageBase64) {
+        setDraft(prompt);
+        Alert.alert("Review screenshot before sending", "SABI has a screenshot attached. Review the preview and tap Send to approve sharing it with Cloud AI.");
+        return;
+      }
       void send(prompt);
     }
-  }, [pendingPromptToSend, conversationId, busy]);
+  }, [pendingPromptToSend, conversationId, busy, screenImageBase64]);
 
   const chooseScreenImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
