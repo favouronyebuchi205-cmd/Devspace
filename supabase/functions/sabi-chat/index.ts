@@ -73,10 +73,16 @@ Deno.serve(async (request: Request) => {
   const totalChars = messages.reduce((sum: number, item: {content:string}) => sum + item.content.length, 0);
   if (totalChars > 24000) return json(413, { error: "conversation_too_large" });
 
-  const secretMap = Deno.env.get("SUPABASE_SECRET_KEYS");
-  const secretKey = secretMap
-    ? (JSON.parse(secretMap) as Record<string, string>).default
-    : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  let secretKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const secretMapRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
+  if (secretMapRaw) {
+    try {
+      const secretMap = JSON.parse(secretMapRaw) as Record<string, string>;
+      if (typeof secretMap.default === "string") secretKey = secretMap.default;
+    } catch {
+      // Fall back to the standard service-role secret if the secret map is unavailable.
+    }
+  }
   const adminClient = secretKey ? createClient(supabaseUrl, secretKey) : null;
   if (adminClient) {
     const since = new Date(Date.now() - 60_000).toISOString();
