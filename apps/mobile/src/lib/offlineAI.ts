@@ -1,17 +1,16 @@
-import { initLlama, type LlamaContext } from "llama.rn";
+import { initLlama } from "llama.rn";
 import * as SecureStore from "expo-secure-store";
+import * as FileSystem from "expo-file-system/legacy";
 
 const MODEL_KEY = "sabi.local-model-uri";
-let context: LlamaContext | null = null;
+const STARTER_MODEL_URL = "https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf";
+const STARTER_MODEL_NAME = "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf";
+let context: Awaited<ReturnType<typeof initLlama>> | null = null;
 let loadedModelUri: string | null = null;
 
 export async function setLocalModelUri(uri: string) {
+  if (context) { await context.release(); context = null; loadedModelUri = null; }
   await SecureStore.setItemAsync(MODEL_KEY, uri);
-  if (context) {
-    await context.release();
-    context = null;
-    loadedModelUri = null;
-  }
 }
 
 export async function getLocalModelUri() {
@@ -23,9 +22,45 @@ export async function isLocalModelReady() {
   return Boolean(uri);
 }
 
+export async function downloadStarterModel(onProgress?: (progress: number) => void) {
+  const directory = FileSystem.documentDirectory;
+  if (!directory) throw new Error("Private app storage is unavailable.");
+  const freeBytes = await FileSystem.getFreeDiskStorageAsync();
+  const requiredBytes = 1_250_000_000;
+  if (freeBytes < requiredBytes) {
+    throw new Error("At least 1.25 GB of free storage is recommended before downloading the offline model.");
+  }
+  const destination = directory + STARTER_MODEL_NAME;
+  const existing = await FileSystem.getInfoAsync(destination);
+  if (existing.exists && existing.size && existing.size > 900_000_000) {
+    await setLocalModelUri(destination);
+    return destination;
+  }
+  if (existing.exists) await FileSystem.deleteAsync(destination, { idempotent: true });
+  const task = FileSystem.createDownloadResumable(
+    STARTER_MODEL_URL,
+    destination,
+    {},
+    (event) => {
+      if (event.totalBytesExpectedToWrite > 0) {
+        onProgress?.(event.totalBytesWritten / event.totalBytesExpectedToWrite);
+      }
+    },
+  );
+  const result = await task.downloadAsync();
+  if (!result?.uri) throw new Error("Model download did not finish.");
+  const downloaded = await FileSystem.getInfoAsync(result.uri);
+  if (!downloaded.exists || !downloaded.size || downloaded.size < 900_000_000) {
+    await FileSystem.deleteAsync(result.uri, { idempotent: true });
+    throw new Error("The downloaded model is incomplete. Please retry on a stable Wi-Fi connection.");
+  }
+  await setLocalModelUri(result.uri);
+  return result.uri;
+}
+
 async function getContext() {
   const model = await getLocalModelUri();
-  if (!model) throw new Error("Import a GGUF model in Settings before using offline SABI.");
+  if (!model) throw new Error("Download or import a GGUF model in Settings before using offline SABI.");
   if (context && loadedModelUri === model) return context;
   if (context) await context.release();
   context = await initLlama({
