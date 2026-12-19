@@ -30,11 +30,12 @@ export async function decideDeviceAction(
   if (!userId) throw new Error("Sign in to use device-action approvals.");
 
   const now = new Date().toISOString();
-  const { error: decisionError } = await supabase.from("sabi_device_action_requests").update({
+  const { data: decision, error: decisionError } = await supabase.from("sabi_device_action_requests").update({
     status: approved ? "approved" : "denied",
     decided_at: now,
-  }).eq("id", id).eq("user_id", userId).eq("status", "pending");
+  }).eq("id", id).eq("user_id", userId).eq("status", "pending").select("id").maybeSingle();
   if (decisionError) throw decisionError;
+  if (!decision) throw new Error("This request is no longer pending. Refresh the approvals list.");
   if (!approved) return;
 
   try {
