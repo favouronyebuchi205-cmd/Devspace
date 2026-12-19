@@ -138,7 +138,7 @@ module.exports = function withSabiSystemActions(config) {
   android:supportsLaunchVoiceAssistFromKeyguard="false"
   android:supportsLocalInteraction="true" />`);
     fs.writeFileSync(path.join(xmlDir, "recognition_service.xml"), `<?xml version="1.0" encoding="utf-8"?>
-<recognition-service xmlns:android="http://schemas.android.com/apk/res/android" />`);
+<recognition-service xmlns:android="http://schemas.android.com/apk/res/android" android:label="@string/app_name" />`);
     return config;
   }]);
 
