@@ -44,7 +44,7 @@ Copy `.env.example` to `.env` and fill in the Supabase URL and publishable key w
 
 The starter model download is approximately 986 MB. Use Wi-Fi and keep at least 1.25 GB free before downloading. The model is stored in the app's private documents directory. Inference runs locally after installation and does not need an API key or internet.
 
-The starter model is a small general-purpose model, not a replacement for cloud reasoning quality. Actual speed and memory use depend on the phone.
+The starter model is a small general-purpose model, not a replacement for cloud reasoning quality. SABI blocks loading below 3 GB of detected RAM; 4 GB or more is recommended. Actual speed and memory use depend on the phone.
 
 ## Cloud AI
 
