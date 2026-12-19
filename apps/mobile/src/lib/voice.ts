@@ -55,8 +55,8 @@ export function stopVoiceInput() {
   ExpoSpeechRecognitionModule.stop();
 }
 
-export function speakReply(text: string) {
-  Speech.speak(text, { language: "en", rate: 0.96, pitch: 1.0 });
+export function speakReply(text: string, onDone?: () => void) {
+  Speech.speak(text, { language: "en", rate: 0.96, pitch: 1.0, onDone });
 }
 
 export function stopSpeaking() {
