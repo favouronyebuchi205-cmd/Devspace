@@ -10,9 +10,7 @@ struct OpenSABIIntent: AppIntent {
     static var description = IntentDescription("Open your SABI assistant.")
     static var openAppWhenRun = true
 
-    func perform() async throws -> some IntentResult {
-        .result()
-    }
+    func perform() async throws -> some IntentResult { .result() }
 }
 
 struct AskSABIIntent: AppIntent {
@@ -50,18 +48,24 @@ struct SABIShortcuts: AppShortcutsProvider {
     }
 }
 
-enum SABIIntentError: Error {
-    case invalidPrompt
-}
+enum SABIIntentError: Error { case invalidPrompt }
 `;
 
-const withSystemActions = (config) => {
+module.exports = function withSabiSystemActions(config) {
   config = withAndroidManifest(config, (config) => {
-    const app = config.modResults.manifest.application?.[0];
-    if (app) {
-      app["meta-data"] = app["meta-data"] || [];
-      const exists = app["meta-data"].some((item) => item.$?.["android:name"] === "android.app.shortcuts");
-      if (!exists) app["meta-data"].push({ $: { "android:name": "android.app.shortcuts", "android:resource": "@xml/shortcuts" } });
+    const application = config.modResults.manifest.application?.[0];
+    const launcher = application?.activity?.find((activity) =>
+      activity["intent-filter"]?.some((filter) =>
+        filter.action?.some((action) => action.$?.["android:name"] === "android.intent.action.MAIN") &&
+        filter.category?.some((category) => category.$?.["android:name"] === "android.intent.category.LAUNCHER")
+      )
+    );
+    if (launcher) {
+      launcher["meta-data"] = launcher["meta-data"] || [];
+      const exists = launcher["meta-data"].some((item) => item.$?.["android:name"] === "android.app.shortcuts");
+      if (!exists) launcher["meta-data"].push({
+        $: { "android:name": "android.app.shortcuts", "android:resource": "@xml/shortcuts" }
+      });
     }
     return config;
   });
@@ -85,33 +89,24 @@ const withSystemActions = (config) => {
       <url-template android:value="sabi://chat" />
     </intent>
   </capability>
-  <shortcut android:shortcutId="open_sabi" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sabi_shortcut_short" android:shortcutLongLabel="@string/sabi_shortcut_long">
-    <intent android:action="android.intent.action.VIEW" android:targetPackage="com.devspace.sabi" android:targetClass="com.devspace.sabi.MainActivity">
-      <data android:scheme="sabi" android:host="chat" />
-    </intent>
-  </shortcut>
 </shortcuts>`);
     return config;
   }]);
 
   config = withDangerousMod(config, ["ios", async (config) => {
-    const iosRoot = config.modRequest.platformProjectRoot;
-    fs.writeFileSync(path.join(iosRoot, "SABIAppIntents.swift"), swiftSource);
+    fs.writeFileSync(path.join(config.modRequest.platformProjectRoot, "SABIAppIntents.swift"), swiftSource);
     return config;
   }]);
 
   config = withXcodeProject(config, (config) => {
     const project = config.modResults;
-    const filePath = "SABIAppIntents.swift";
-    const sources = project.pbxGroupByName("Sources");
     try {
-      project.addSourceFile(filePath, { target: project.getFirstTarget().uuid }, sources?.uuid);
-    } catch (_) {
-      // The project may already contain this source on a later prebuild.
+      project.addSourceFile("SABIAppIntents.swift", { target: project.getFirstTarget().uuid });
+    } catch (error) {
+      // Avoid duplicate project references on repeated prebuilds.
     }
     return config;
   });
 
   return config;
 };
-module.exports = withSystemActions;
