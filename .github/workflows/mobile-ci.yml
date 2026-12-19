@@ -7,7 +7,7 @@ on:
       - "apps/mobile/**"
       - ".github/workflows/mobile-ci.yml"
   pull_request:
-    branches: [mobile-first-sabi]
+    branches: [main]
     paths:
       - "apps/mobile/**"
       - ".github/workflows/mobile-ci.yml"
