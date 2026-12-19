@@ -2,16 +2,20 @@
 
 Mobile-first SABI client built with Expo / React Native. The web DEVSPACE app remains separate and can share the same Supabase project.
 
-## Current implementation
+## Implemented in this branch
 
 - Native Android and iOS project generation through Expo prebuild.
-- Local-first conversation persistence in SQLite (survives restarts and works offline).
+- Local-first conversation persistence in SQLite, including conversation list and reload after app restarts.
+- Cross-device conversation sync for signed-in Supabase users.
 - On-device GGUF inference through `llama.rn` / llama.cpp.
-- Import a GGUF model from device storage in Settings. Model files are private app files.
+- One-tap download of the starter Qwen2.5 1.5B Q4_K_M model (about 986 MB) or import another GGUF file.
 - Voice input through native iOS Speech and Android SpeechRecognizer, requested only after the user taps the microphone.
-- Optional spoken replies with system text-to-speech.
+- Spoken assistant replies using the system TTS engine.
 - Optional Supabase Auth session persistence in SecureStore and a cloud AI invocation contract.
+- Siri App Intents / App Shortcuts source for opening SABI and forwarding a prompt.
+- Android App Actions capability declarations for opening SABI and passing a voice search prompt.
 - Offline and cloud modes are separate and visibly labelled.
+- GitHub Actions workflow for Android APK build and iOS simulator build.
 
 ## Install and run
 
@@ -26,36 +30,40 @@ npx expo run:android
 npx expo run:ios
 ```
 
-This is a native development build, not Expo Go: llama.cpp and speech recognition use native modules.
+This is a native development build, not Expo Go: llama.cpp, speech recognition, and App Intents use native modules.
 
 ## Offline model
 
-Open SABI Settings and import a compatible `.gguf` model. Use a quantized model appropriate for the device's RAM; 1B–3B parameter Q4 models are a practical starting point on modern phones. Model files are large and are not bundled into the app. Inference runs locally after import and does not need an API key or internet.
+The starter model download is approximately 986 MB. Use Wi-Fi and keep at least 1.25 GB free before downloading. The model is stored in the app's private documents directory. Inference runs locally after installation and does not need an API key or internet.
+
+The starter model is a small general-purpose model, not a replacement for the cloud model's reasoning quality. Actual speed and memory use depend on the phone.
 
 ## Cloud AI
 
 Set the two `EXPO_PUBLIC_...` values from the DEVSPACE Supabase project in the build environment. These are public project identifiers; RLS and Supabase Auth enforce data access. Do not put a Supabase secret key or an AI provider key in this app.
 
-The `sabi-chat` Edge Function is the server-side cloud provider boundary. Add the provider key as a Supabase Edge Function secret (for example `OPENAI_API_KEY`) only after the backend function is deployed. The function must validate the caller's user JWT and use per-user rate limits.
+The `sabi-chat` Edge Function is deployed to the DEVSPACE Supabase project with JWT verification enabled. It uses the OpenAI Responses API and defaults to `gpt-6.3-astra`. Add `OPENAI_API_KEY` as a Supabase Edge Function secret only at the final credential-configuration stage. Until then, cloud AI deliberately returns a provider-not-configured response; offline AI remains available.
 
-## Important platform limits
+## Platform limits and release gates
 
-- iOS Siri integration must be implemented as native App Intents / App Shortcuts in an Xcode build. Siri remains Apple's assistant; SABI exposes approved app actions to Siri and Shortcuts.
-- Android assistant integration requires native App Actions / shortcuts and, if SABI is ever offered as a full default assistant, a user-selected Android `VoiceInteractionService`. A normal app cannot silently take over the assistant role.
-- Always-on wake-word listening is deliberately not enabled. It needs a separate native foreground/background service, clear opt-in, battery controls, and store-policy review. Push-to-talk is the safe default.
-- Speech recognition is not guaranteed to be offline on every device/language. The app requests on-device recognition where the OS reports support; otherwise the user must explicitly choose a network-backed recognizer.
+- Siri integration exposes SABI actions to Siri and Shortcuts; it does not replace Apple's Siri. The Swift App Intents source is added by the Expo config plugin, but must pass the iOS CI build and physical-iPhone tests.
+- Android App Actions require a Play Store test release, Assistant test preview, and Google's review/deployment process. The capability source is added, but it must be validated with the App Actions test tool.
+- A full Android default-assistant implementation using `VoiceInteractionService` is a separate user-opt-in integration. App Actions do not silently replace Google Assistant.
+- Always-on wake-word listening is deliberately not enabled. It needs a separate native foreground/background service, clear opt-in, battery controls, and store-policy review. Push-to-talk is the default.
+- Speech recognition is not guaranteed to be offline on every device or language. The app requests on-device recognition where the OS reports support; otherwise it may use the system recognizer's network service.
 - Screen capture uses Android MediaProjection / iOS ReplayKit and always requires OS/user consent. It is not silently available to an app.
 - Local inference performance depends on the actual handset, available RAM, CPU architecture, and model quantization.
 
-## Next native release gates
+## Remaining device/release verification
 
-1. Add and test the Swift App Intents target and App Shortcuts on physical iPhones.
-2. Add Android App Actions and verify Assistant invocation on Play-installed builds.
-3. Implement the optional Android VoiceInteractionService as a separately permissioned user opt-in.
-4. Add model download manager with checksum verification and disk-space checks.
-5. Add signed-in conversation sync, attachments, and deletion/export controls.
-6. Deploy and test the `sabi-chat` Edge Function with a configured provider secret.
-7. Add screen-share consent UI and native MediaProjection / ReplayKit capture pipelines.
-8. Run Android/iOS device QA, accessibility checks, crash reporting, and store signing.
+1. Confirm the GitHub Android and iOS native build workflows pass.
+2. Test local model download, load, generation, and memory release on real Android and iPhone devices.
+3. Test Siri App Shortcuts on a physical iPhone and confirm deep-link prompt handoff.
+4. Validate Android App Actions with Assistant preview and a Play test release.
+5. Add a native Android VoiceInteractionService only if the user opts into SABI as the default assistant.
+6. Add a full screen-share consent UI and native MediaProjection / ReplayKit capture pipelines.
+7. Add device-action execution bridges, contact/message permission flows, and immutable activity audit.
+8. Configure the OpenAI provider secret after the user is ready for the final API-key stage.
+9. Run store signing, privacy disclosures, accessibility checks, and release QA.
 
-Do not mark these release gates complete until they pass on physical devices.
+Do not mark a release gate complete until it passes on physical devices.
