@@ -31,7 +31,12 @@ class SabiVoiceInteractionSession(context: Context) : VoiceInteractionSession(co
 
   override fun onShow(args: Bundle?, showFlags: Int) {
     super.onShow(args, showFlags)
-    handler.postDelayed(launchFallback, 900)
+    if ((showFlags and VoiceInteractionSession.SHOW_WITH_SCREENSHOT) != 0) {
+      handler.postDelayed(launchFallback, 900)
+    } else {
+      launchedToApp = true
+      openSabi("sabi://chat?assistant=1")
+    }
     handler.postDelayed({ finish() }, 4000)
   }
 
