@@ -7,6 +7,7 @@ export type ChatMessage = {
   content: string;
   createdAt: string;
   mode: "offline" | "online";
+  attachmentUri?: string | null;
 };
 
 let database: SQLite.SQLiteDatabase | null = null;
@@ -14,27 +15,21 @@ let database: SQLite.SQLiteDatabase | null = null;
 export async function getDatabase() {
   if (database) return database;
   database = await SQLite.openDatabaseAsync("sabi.db");
-  await database.execAsync(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA foreign_keys = ON;
-    CREATE TABLE IF NOT EXISTS conversations (
-      id TEXT PRIMARY KEY NOT NULL,
-      title TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS messages (
-      id TEXT PRIMARY KEY NOT NULL,
-      conversation_id TEXT NOT NULL,
-      role TEXT NOT NULL CHECK(role IN ('user','assistant')),
-      content TEXT NOT NULL,
-      mode TEXT NOT NULL DEFAULT 'offline',
-      created_at TEXT NOT NULL,
-      FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
-    );
-    CREATE INDEX IF NOT EXISTS messages_conversation_created
-      ON messages(conversation_id, created_at);
-  `);
+  await database.execAsync(
+    "PRAGMA journal_mode = WAL;" +
+    "PRAGMA foreign_keys = ON;" +
+    "CREATE TABLE IF NOT EXISTS conversations (" +
+    "id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);" +
+    "CREATE TABLE IF NOT EXISTS messages (" +
+    "id TEXT PRIMARY KEY NOT NULL, conversation_id TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('user','assistant'))," +
+    "content TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'offline', created_at TEXT NOT NULL, attachment_uri TEXT," +
+    "FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE);" +
+    "CREATE INDEX IF NOT EXISTS messages_conversation_created ON messages(conversation_id, created_at);"
+  );
+  const columns = await database.getAllAsync<{name:string}>("PRAGMA table_info(messages)");
+  if (!columns.some((column) => column.name === "attachment_uri")) {
+    await database.execAsync("ALTER TABLE messages ADD COLUMN attachment_uri TEXT");
+  }
   return database;
 }
 
@@ -71,8 +66,9 @@ export async function listConversations() {
 export async function saveMessage(message: ChatMessage) {
   const db = await getDatabase();
   await db.runAsync(
-    "INSERT OR REPLACE INTO messages (id,conversation_id,role,content,mode,created_at) VALUES (?,?,?,?,?,?)",
-    message.id, message.conversationId, message.role, message.content, message.mode, message.createdAt,
+    "INSERT OR REPLACE INTO messages (id,conversation_id,role,content,mode,created_at,attachment_uri) VALUES (?,?,?,?,?,?,?)",
+    message.id, message.conversationId, message.role, message.content, message.mode,
+    message.createdAt, message.attachmentUri ?? null,
   );
   await db.runAsync("UPDATE conversations SET updated_at=? WHERE id=?", message.createdAt, message.conversationId);
   const firstUser = await db.getFirstAsync<any>(
@@ -87,12 +83,13 @@ export async function saveMessage(message: ChatMessage) {
 export async function loadMessages(conversationId: string): Promise<ChatMessage[]> {
   const db = await getDatabase();
   const rows = await db.getAllAsync<any>(
-    "SELECT id,conversation_id,role,content,mode,created_at FROM messages WHERE conversation_id=? ORDER BY created_at ASC",
+    "SELECT id,conversation_id,role,content,mode,created_at,attachment_uri FROM messages WHERE conversation_id=? ORDER BY created_at ASC",
     conversationId,
   );
   return rows.map((row) => ({
     id: row.id, conversationId: row.conversation_id, role: row.role,
     content: row.content, mode: row.mode, createdAt: row.created_at,
+    attachmentUri: row.attachment_uri ?? null,
   }));
 }
 
