@@ -33,7 +33,7 @@ export async function decideDeviceAction(
   const { data: decision, error: decisionError } = await supabase.from("sabi_device_action_requests").update({
     status: approved ? "approved" : "denied",
     decided_at: now,
-  }).eq("id", id).eq("user_id", userId).eq("status", "pending").select("id").maybeSingle();
+  }).eq("id", id).eq("user_id", userId).eq("status", "pending").gt("expires_at", now).select("id").maybeSingle();
   if (decisionError) throw decisionError;
   if (!decision) throw new Error("This request is no longer pending. Refresh the approvals list.");
   if (!approved) return;
