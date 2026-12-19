@@ -92,7 +92,7 @@ Deno.serve(async (request: Request) => {
   const apiKey = Deno.env.get("OPENAI_API_KEY");
   if (!apiKey) return json(503, { error: "ai_provider_not_configured", detail: "Set OPENAI_API_KEY as a Supabase Edge Function secret." });
 
-  const model = Deno.env.get("OPENAI_MODEL") || "gpt-6.3-astra";
+  const model = Deno.env.get("OPENAI_MODEL") || (screenImageBase64 ? "gpt-6.1-terra" : agent === "general" ? "gpt-6.2-sol" : "gpt-6.3-astra");
   const agentInstructions: Record<string, string> = {
     general: "You are SABI, a reliable personal assistant. Be clear and helpful.",
     researcher: "You are SABI Research. Investigate questions carefully, use web search when available, compare credible sources, distinguish facts from uncertainty, and cite sources in your answer.",
