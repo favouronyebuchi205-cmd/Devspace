@@ -148,7 +148,7 @@ export default function App() {
     }
     if (normalized === "repeat that" || normalized === "repeat your last answer") {
       const last = [...messages].reverse().find((item) => item.role === "assistant");
-      if (last) speakReply(last.content);
+      if (last) speakReply(last.content, () => { if (voiceModeRef.current) void startMic(); });
       await addMessage("user", command, mode, targetId);
       await addMessage("assistant", last?.content ?? "There isn't an earlier answer to repeat.", mode, targetId);
       return true;
