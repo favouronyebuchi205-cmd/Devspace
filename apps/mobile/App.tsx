@@ -368,11 +368,15 @@ export default function App() {
         allow_model_improvement: next.allow_model_improvement,
         consents: next.consents ?? {},
       });
-      if (next.save_conversation_history) {
-        await pushLocalHistory();
-        await pullCloudHistory();
-      }
       await refreshAccountData();
+      if (next.save_conversation_history) {
+        try {
+          await pushLocalHistory();
+          await pullCloudHistory();
+        } catch (syncError) {
+          Alert.alert("History sync", "Your preference was saved, but some conversations could not sync: " + String(syncError));
+        }
+      }
     } catch (error) { Alert.alert("Privacy settings", error instanceof Error ? error.message : String(error)); }
   };
 
