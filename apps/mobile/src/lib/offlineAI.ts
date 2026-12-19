@@ -78,13 +78,21 @@ async function getContext() {
 export async function generateOfflineReply(
   history: { role: "user" | "assistant"; content: string }[],
   onToken?: (token: string) => void,
+  agent: "general" | "researcher" | "coder" | "planner" | "writer" = "general",
 ) {
   const llama = await getContext();
+  const agentPrompts = {
+    general: "You are SABI, a capable, calm, privacy-first personal assistant.",
+    researcher: "You are SABI Research. You are offline and have no live web access. Analyze only the information provided and clearly say when fresh sources are needed.",
+    coder: "You are SABI Code, a senior software engineer. Write secure, maintainable code and explain tests and assumptions.",
+    planner: "You are SABI Planner. Break goals into practical steps, dependencies, milestones, and risks.",
+    writer: "You are SABI Writer. Produce clear, polished writing in the requested format and tone.",
+  };
   const result = await llama.completion({
     messages: [
       {
         role: "system",
-        content: "You are SABI, a capable, calm, privacy-first personal assistant. Be concise, honest about limitations, and ask before taking consequential actions. Never claim to have performed an action unless a connected tool confirms it.",
+        content: agentPrompts[agent] + " Be concise, honest about limitations, and ask before consequential actions. Never claim to have performed an action unless a connected tool confirms it.",
       },
       ...history.slice(-18),
     ],
