@@ -96,6 +96,21 @@ module.exports = function withSabiSystemActions(config) {
           "intent-filter": [{ action: [{ $: { "android:name": "android.service.voice.VoiceInteractionSessionService" } }] }]
         });
       }
+      const recognitionService = "com.devspace.sabiassistant.SabiRecognitionService";
+      if (!application.service.some((service) => service.$?.["android:name"] === recognitionService)) {
+        application.service.push({
+          $: {
+            "android:name": recognitionService,
+            "android:label": "@string/app_name",
+            "android:exported": "true"
+          },
+          "meta-data": [{ $: { "android:name": "android.speech", "android:resource": "@xml/recognition_service" } }],
+          "intent-filter": [{
+            action: [{ $: { "android:name": "android.speech.RecognitionService" } }],
+            category: [{ $: { "android:name": "android.intent.category.DEFAULT" } }]
+          }]
+        });
+      }
     }
     return config;
   });
@@ -118,9 +133,12 @@ module.exports = function withSabiSystemActions(config) {
     fs.writeFileSync(path.join(xmlDir, "voice_interaction_service.xml"), `<?xml version="1.0" encoding="utf-8"?>
 <voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
   android:sessionService="com.devspace.sabiassistant.SabiVoiceInteractionSessionService"
+  android:recognitionService="com.devspace.sabiassistant.SabiRecognitionService"
   android:supportsAssist="true"
   android:supportsLaunchVoiceAssistFromKeyguard="false"
   android:supportsLocalInteraction="true" />`);
+    fs.writeFileSync(path.join(xmlDir, "recognition_service.xml"), `<?xml version="1.0" encoding="utf-8"?>
+<recognition-service xmlns:android="http://schemas.android.com/apk/res/android" />`);
     return config;
   }]);
 
