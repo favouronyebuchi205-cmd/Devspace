@@ -84,16 +84,16 @@ Deno.serve(async (request: Request) => {
     }
   }
   const adminClient = secretKey ? createClient(supabaseUrl, secretKey) : null;
-  if (adminClient) {
-    const since = new Date(Date.now() - 60_000).toISOString();
-    const { count, error } = await adminClient
-      .from("usage_events")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userData.user.id)
-      .eq("feature", "ai_request")
-      .gte("created_at", since);
-    if (!error && (count ?? 0) >= 20) return json(429, { error: "rate_limit_exceeded", retry_after_seconds: 60 });
-  }
+  if (!adminClient) return json(503, { error: "server_security_not_configured" });
+  const since = new Date(Date.now() - 60_000).toISOString();
+  const { count, error: rateError } = await adminClient
+    .from("usage_events")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userData.user.id)
+    .eq("feature", "ai_request")
+    .gte("created_at", since);
+  if (rateError) return json(503, { error: "rate_limit_unavailable" });
+  if ((count ?? 0) >= 20) return json(429, { error: "rate_limit_exceeded", retry_after_seconds: 60 });
 
   const apiKey = Deno.env.get("OPENAI_API_KEY");
   if (!apiKey) return json(503, { error: "ai_provider_not_configured", detail: "Set OPENAI_API_KEY as a Supabase Edge Function secret." });
@@ -107,6 +107,14 @@ Deno.serve(async (request: Request) => {
     writer: "You are SABI Writer. Produce clear, polished writing in the requested format and tone.",
   };
   const tools = research ? [{ type: "web_search" }] : undefined;
+  const { error: usageError } = await adminClient.from("usage_events").insert({
+    user_id: userData.user.id,
+    feature: "ai_request",
+    quantity: 1,
+    unit: "request",
+    metadata: { provider: "openai", model, stage: "requested" },
+  });
+  if (usageError) return json(503, { error: "usage_tracking_unavailable" });
   const modelInput: any[] = messages.map((message: any) => ({ role: message.role, content: message.content }));
   if (screenImageBase64) {
     const lastUserIndex = modelInput.map((message) => message.role).lastIndexOf("user");
@@ -150,16 +158,6 @@ Deno.serve(async (request: Request) => {
         .filter((part: any) => part.type === "output_text")
         .map((part: any) => part.text).join("\n");
   if (!text) return json(502, { error: "empty_model_response" });
-
-  if (adminClient) {
-    await adminClient.from("usage_events").insert({
-      user_id: userData.user.id,
-      feature: "ai_request",
-      quantity: 1,
-      unit: "request",
-      metadata: { provider: "openai", model },
-    });
-  }
 
   return json(200, { text, model });
 });
