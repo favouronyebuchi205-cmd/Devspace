@@ -3,16 +3,38 @@ import { ensureConversation, listConversations, loadMessages, saveMessage, type 
 
 export type SabiAgent = "general" | "researcher" | "coder" | "planner" | "writer";
 
+function redactPersonalData(value: string) {
+  return value
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[email redacted]")
+    .replace(/(?:\\+?234|0)[ -]?(?:[789][01]\\d)[ -]?\\d{3}[ -]?\\d{4}/g, "[phone redacted]")
+    .replace(/\\b(?:\\d[ -]*?){13,19}\\b/g, "[number redacted]");
+}
+
+async function shouldSaveCloudHistory(userId: string) {
+  if (!supabase) return false;
+  const { data } = await supabase.from("sabi_privacy_preferences")
+    .select("save_conversation_history").eq("user_id", userId).maybeSingle();
+  return data?.save_conversation_history ?? false;
+}
+
 export async function generateCloudReply(
   messages: { role: "user" | "assistant"; content: string }[],
   options: { agent?: SabiAgent; research?: boolean } = {},
 ) {
   if (!supabase) throw new Error("Cloud AI is not configured. Offline SABI remains available.");
   const { data: sessionData } = await supabase.auth.getSession();
-  if (!sessionData.session) throw new Error("Sign in to use cloud AI.");
+  const userId = sessionData.session?.user.id;
+  if (!userId) throw new Error("Sign in to use cloud AI.");
+  const { data: privacy } = await supabase.from("sabi_privacy_preferences")
+    .select("redact_personal_data_before_cloud").eq("user_id", userId).maybeSingle();
+  const shouldRedact = privacy?.redact_personal_data_before_cloud ?? true;
+  const safeMessages = messages.slice(-24).map((message) => ({
+    ...message,
+    content: shouldRedact ? redactPersonalData(message.content) : message.content,
+  }));
   const { data, error } = await supabase.functions.invoke("sabi-chat", {
     body: {
-      messages: messages.slice(-24),
+      messages: safeMessages,
       agent: options.agent ?? "general",
       research: options.research ?? false,
     },
@@ -28,7 +50,7 @@ export async function syncMessageToCloud(conversationId: string, message: ChatMe
   if (!supabase) return;
   const { data: sessionData } = await supabase.auth.getSession();
   const userId = sessionData.session?.user.id;
-  if (!userId) return;
+  if (!userId || !(await shouldSaveCloudHistory(userId))) return;
 
   const conversations = await listConversations();
   const local = conversations.find((item) => item.id === conversationId);
@@ -50,7 +72,8 @@ export async function syncMessageToCloud(conversationId: string, message: ChatMe
 export async function pushLocalHistory() {
   if (!supabase) return 0;
   const { data: sessionData } = await supabase.auth.getSession();
-  if (!sessionData.session) return 0;
+  const userId = sessionData.session?.user.id;
+  if (!userId || !(await shouldSaveCloudHistory(userId))) return 0;
   const conversations = await listConversations();
   let synced = 0;
   for (const conversation of conversations) {
@@ -67,7 +90,7 @@ export async function pullCloudHistory() {
   if (!supabase) return 0;
   const { data: sessionData } = await supabase.auth.getSession();
   const userId = sessionData.session?.user.id;
-  if (!userId) return 0;
+  if (!userId || !(await shouldSaveCloudHistory(userId))) return 0;
 
   const { data: conversations, error: conversationError } = await supabase
     .from("sabi_conversations")
