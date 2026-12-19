@@ -43,12 +43,13 @@ Deno.serve(async (request: Request) => {
     return json(400, { error: "messages_must_be_an_array_of_1_to_24_items" });
   }
 
-  const messages = body.messages.map((item: any) => {
-    if (!item || !["user", "assistant"].includes(item.role) || typeof item.content !== "string") {
-      throw new Error("invalid_message_shape");
-    }
-    return { role: item.role, content: item.content.slice(0, 8000) };
-  });
+  if (body.messages.some((item: any) =>
+    !item || !["user", "assistant"].includes(item.role) || typeof item.content !== "string"
+  )) return json(400, { error: "invalid_message_shape" });
+  const messages = body.messages.map((item: any) => ({
+    role: item.role,
+    content: item.content.slice(0, 8000),
+  }));
   const totalChars = messages.reduce((sum: number, item: {content:string}) => sum + item.content.length, 0);
   if (totalChars > 24000) return json(413, { error: "conversation_too_large" });
 
