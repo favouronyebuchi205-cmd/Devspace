@@ -47,6 +47,12 @@
         {
           "photosPermission": "Allow SABI to access photos only when you choose a screenshot to share."
         }
+      ],
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
       ]
     ]
   }
