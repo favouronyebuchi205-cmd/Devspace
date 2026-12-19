@@ -11,14 +11,7 @@ export async function startVoiceInput(
     onError("Microphone and speech-recognition permissions are required for voice input.");
     return;
   }
-  const offlineSupported = ExpoSpeechRecognitionModule.supportsOnDeviceRecognition();
-  ExpoSpeechRecognitionModule.start({
-    lang: "en-NG",
-    interimResults: true,
-    continuous: false,
-    requiresOnDeviceRecognition: preferOffline && offlineSupported,
-    addsPunctuation: true,
-  });
+
   const resultSub = ExpoSpeechRecognitionModule.addListener("result", (event) => {
     const transcript = event.results?.[0]?.transcript;
     if (transcript && event.isFinal) onText(transcript.trim());
@@ -27,8 +20,24 @@ export async function startVoiceInput(
     onError(event.message || event.error || "Speech recognition failed.");
   });
   const endSub = ExpoSpeechRecognitionModule.addListener("end", () => {
-    resultSub.remove(); errorSub.remove(); endSub.remove();
+    resultSub.remove();
+    errorSub.remove();
+    endSub.remove();
   });
+
+  const offlineSupported = ExpoSpeechRecognitionModule.supportsOnDeviceRecognition();
+  try {
+    ExpoSpeechRecognitionModule.start({
+      lang: "en-NG",
+      interimResults: true,
+      continuous: false,
+      requiresOnDeviceRecognition: preferOffline && offlineSupported,
+      addsPunctuation: true,
+    });
+  } catch (error) {
+    resultSub.remove(); errorSub.remove(); endSub.remove();
+    onError(error instanceof Error ? error.message : "Could not start speech recognition.");
+  }
 }
 
 export function stopVoiceInput() {
