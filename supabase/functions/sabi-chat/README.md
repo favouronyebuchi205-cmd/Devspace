@@ -13,6 +13,6 @@ Authenticated cloud AI gateway for SABI mobile and web clients.
 - Limits request history to 24 messages and 24,000 total characters; memory context is capped at 12,000 characters.
 - Uses `store: false` for provider-side response storage.
 - Applies a best-effort per-user rate limit of 20 cloud requests per minute when the Supabase server secret is available.
-- Records successful AI usage server-side in `public.usage_events`.
+- Records each provider attempt server-side in `public.usage_events` before calling the model, so failed upstream requests also count toward the limit.
 
 Deploy with JWT verification enabled. Add `OPENAI_API_KEY` as a Supabase Edge Function secret only at the final credential-configuration stage. Do not put provider secrets in the mobile app or Git.
