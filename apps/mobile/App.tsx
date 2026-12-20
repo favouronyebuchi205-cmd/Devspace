@@ -51,7 +51,7 @@ export default function App() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversations, setConversations] = useState<any[]>([]);
   const [draft, setDraft] = useState("");
-  const [mode, setMode] = useState<"offline" | "online">("offline");
+  const [mode, setMode] = useState<"offline" | "online">("online");
   const [agent, setAgent] = useState<SabiAgent>("general");
   const [research, setResearch] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -513,15 +513,15 @@ export default function App() {
           <Text style={styles.sectionTitle}>AI engine</Text>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Offline model</Text>
-            <Text style={styles.muted}>{modelUri ? "A local GGUF model is installed on this device. Offline voice also requires the English on-device speech pack in your phone settings; SABI will not silently send offline-mode audio to an online speech service." : "Import a GGUF model to use SABI without internet."}</Text>
-            <Pressable onPress={downloadModel} disabled={modelProgress !== null} style={styles.primaryButton}><Text style={styles.primaryButtonText}>{modelProgress === null ? "Download starter model · 986 MB" : `Downloading ${Math.round(modelProgress * 100)}%`}</Text></Pressable>
+            <Text style={styles.muted}>{modelUri ? "A local GGUF model is installed on this device. Offline voice also requires the English on-device speech pack in your phone settings; SABI will not silently send offline-mode audio to an online speech service." : "SABI uses Cloud AI by default so it can run on lower-memory phones. Offline AI is optional and needs a capable device plus a large model download."}</Text>
+            <Pressable onPress={downloadModel} disabled={modelProgress !== null} style={styles.primaryButton}><Text style={styles.primaryButtonText}>{modelProgress === null ? "Optional offline model · 986 MB" : `Downloading ${Math.round(modelProgress * 100)}%`}</Text></Pressable>
             <Pressable onPress={importModel} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Import a different GGUF model</Text></Pressable>
           </View>
 
           <Text style={styles.sectionTitle}>Cloud account</Text>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{cloudStatus}</Text>
-            <Text style={styles.muted}>{isCloudConfigured ? "Cloud AI and optional account sync require sign-in and a configured server-side AI provider." : "Cloud is not configured in this build. Offline SABI remains available."}</Text>
+            <Text style={styles.muted}>{isCloudConfigured ? "Cloud AI and optional account sync require sign-in and a configured server-side AI provider." : "Cloud AI needs an internet connection and account configuration. Offline AI is optional and can be enabled separately."}</Text>
             <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Email address" style={styles.input}/>
             <Pressable onPress={signIn} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Email me a sign-in link</Text></Pressable>
           </View>
@@ -660,7 +660,7 @@ export default function App() {
             data={messages}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.messages}
-            ListEmptyComponent={<View style={styles.empty}><Text style={styles.emptyTitle}>What can I help you with?</Text><Text style={styles.muted}>Ask a question, use your voice, choose a specialist agent, or install an offline model in Settings.</Text></View>}
+            ListEmptyComponent={<View style={styles.empty}><Text style={styles.emptyTitle}>What can I help you with?</Text><Text style={styles.muted}>Ask SABI anything. Use voice, choose a specialist, or enable offline AI on a capable device.</Text></View>}
             renderItem={({item}) => (
               <View style={[styles.bubble, item.role === "user" ? styles.userBubble : styles.assistantBubble]}>
                 <Text style={[styles.bubbleRole, item.role === "user" && styles.userText]}>{item.role === "user" ? "YOU" : "SABI · " + item.mode.toUpperCase()}</Text>
@@ -685,7 +685,7 @@ export default function App() {
               <Pressable disabled={busy || !draft.trim()} onPress={() => void send()} style={[styles.sendButton, (busy || !draft.trim()) && styles.disabled]}><Text style={styles.sendText}>Send</Text></Pressable>
             </View>
           </KeyboardAvoidingView>
-          <Text style={styles.footer}>Local-first conversations. <Text onPress={stopSpeaking} style={styles.link}>Stop voice</Text></Text>
+          <Text style={styles.footer}>Cloud-first assistant. <Text onPress={stopSpeaking} style={styles.link}>Stop voice</Text></Text>
         </>
       )}
     </SafeAreaView>
