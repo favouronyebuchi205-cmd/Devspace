@@ -61,6 +61,13 @@ export async function downloadStarterModel(onProgress?: (progress: number) => vo
 }
 
 async function getContext() {
+  // Keep low-memory phones on the cloud path. A 1.5B GGUF model is not a safe
+  // default workload on 2 GB devices even when the app itself can run there.
+  const totalMemory = Device.totalMemory ?? 0;
+  if (totalMemory > 0 && totalMemory < 4 * 1024 * 1024 * 1024) {
+    throw new Error("Offline AI is disabled on this device because it has less than 4 GB RAM. SABI Cloud AI is designed to work on lower-memory phones.");
+  }
+  const lowMemoryDevice = totalMemory > 0 && totalMemory < 6 * 1024 * 1024 * 1024;
   const model = await getLocalModelUri();
   if (!model) throw new Error("Download or import a GGUF model in Settings before using offline SABI.");
   if (context && loadedModelUri === model) return context;
@@ -71,7 +78,7 @@ async function getContext() {
     n_batch: 256,
     n_threads: 4,
     n_gpu_layers: Platform.OS === "ios" && Device.isDevice ? 99 : 0,
-    use_mlock: true,
+    use_mlock: false,
   });
   loadedModelUri = model;
   return context;
