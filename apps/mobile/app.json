@@ -33,13 +33,18 @@
           "android": {
             "compileSdkVersion": 37,
             "targetSdkVersion": 36,
-            "buildToolsVersion": "37.0.0"
+            "buildToolsVersion": "37.0.0",
+            "buildArchs": [
+              "armeabi-v7a",
+              "arm64-v8a"
+            ]
           },
           "ios": {
             "deploymentTarget": "16.4"
           }
         }
-      ],      "expo-secure-store",
+      ],
+      "expo-secure-store",
       [
         "llama.rn",
         {
