@@ -1,14 +1,14 @@
 # SABI Mobile (Android + iOS)
 
-Mobile-first SABI client built with Expo / React Native. This branch focuses on Android and iPhone; desktop remains out of scope for this phase.
+Mobile-first SABI client built with Expo / React Native. This branch focuses on Android and iPhone; desktop remains out of scope for this phase. The app is cloud-first so low-memory phones can use the core assistant without loading a local language model.
 
 ## Implemented in this branch
 
 - Expo native Android and iOS app configuration with a shared React Native interface.
 - Local-first conversation persistence in SQLCipher-encrypted SQLite, with the database key stored in iOS Keychain / Android Keystore through SecureStore. Includes history list, reload after restart, and local deletion.
 - Optional cross-device conversation sync for signed-in Supabase users. It is off by default; local history works without an account.
-- On-device GGUF inference through `llama.rn` / llama.cpp, with iOS Metal acceleration and Android CPU fallback.
-- One-tap download of the starter Qwen2.5 1.5B Q4_K_M model (about 986 MB), or import another GGUF model.
+- Cloud-first assistant experience: chat does not require downloading a local language model. This is the primary path for lower-memory Android phones (including a 2 GB RAM target) and iPhones.
+- Optional on-device GGUF inference through `llama.rn` / llama.cpp, with iOS Metal acceleration and Android CPU fallback. Local inference is gated below 4 GB RAM; it is not required for normal SABI use.\n- Optional one-tap download of the starter Qwen2.5 1.5B Q4_K_M model (about 986 MB), or import another GGUF model.
 - Push-to-talk and foreground continuous voice conversation mode with spoken assistant replies.
 - Offline voice recognition requires an installed on-device English speech pack (Android 13+ or a compatible iPhone) and never silently falls back to network speech. Cloud mode may use the system's online speech recognizer.
 - Siri App Intents / App Shortcuts for opening SABI and auto-submitting a user-provided prompt.
@@ -44,7 +44,7 @@ Copy `.env.example` to `.env` and fill in the Supabase URL and publishable key w
 
 The starter model download is approximately 986 MB. Use Wi-Fi and keep at least 1.25 GB free before downloading. The model is stored in the app's private documents directory. Inference runs locally after installation and does not need an API key or internet.
 
-The starter model is a small general-purpose model, not a replacement for cloud reasoning quality. SABI blocks loading below 3 GB of detected RAM; 4 GB or more is recommended. Actual speed and memory use depend on the phone.
+The starter model is a small general-purpose model, not a replacement for cloud reasoning quality. SABI blocks local model loading below 4 GB of detected RAM. Devices with 4–6 GB use a reduced context, batch size, and thread count. Actual speed and memory use depend on the phone. Cloud AI is the intended experience on 2 GB devices.
 
 ## Cloud AI
 
@@ -66,7 +66,7 @@ Add `OPENAI_API_KEY` as a Supabase Edge Function secret only at the final creden
 
 ## Remaining device/release verification
 
-1. Confirm the GitHub Android and iOS native build workflows pass.
+1. Confirm the GitHub Android and iOS native build workflows pass.\n2. Validate the cloud-first app launch, chat UI, voice controls, and memory use on a 2 GB Android device; validate the same core experience on supported iPhones.
 2. Test local model download, load, generation, and memory release on real Android and iPhone devices.
 3. Test Siri App Shortcuts and prompt handoff on a physical iPhone.
 4. Validate Android default-assistant role selection, speech handoff, and screenshot callback on physical devices.
