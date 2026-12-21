@@ -288,7 +288,7 @@ export default function App() {
     let runId: string | null = null;
     try {
       if (!imageBase64ToSend && await handleLocalCommand(prompt, activeId)) return;
-      runId = mode === "online" ? await startAgentRun(prompt, agent, research) : null;
+      runId = mode === "online" ? await startAgentRun(prompt, agent, research).catch(() => null) : null;
       await addMessage("user", prompt, mode, activeId, imageUriToSave);
       const history = [...messages, {
         id: "pending", conversationId: activeId, role: "user" as const, content: prompt,
