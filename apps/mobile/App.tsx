@@ -288,7 +288,7 @@ export default function App() {
     let runId: string | null = null;
     try {
       if (!imageBase64ToSend && await handleLocalCommand(prompt, activeId)) return;
-      runId = await startAgentRun(prompt, agent, mode === "online" && research);
+      runId = mode === "online" ? await startAgentRun(prompt, agent, research) : null;
       await addMessage("user", prompt, mode, activeId, imageUriToSave);
       const history = [...messages, {
         id: "pending", conversationId: activeId, role: "user" as const, content: prompt,
@@ -300,11 +300,11 @@ export default function App() {
             agent, research, screenImageBase64: imageBase64ToSend ?? undefined, screenImageMime: "image/jpeg",
           });
       const assistantMessage = await addMessage("assistant", reply, mode, activeId);
-      await finishAgentRun(runId, "completed", { agent, research: mode === "online" && research, answer: reply });
+      await finishAgentRun(runId, "completed", { agent, research, completed: true });
       if (imageBase64ToSend) { setScreenImageBase64(null); setScreenImageUri(null); }
       if (assistantMessage.content) speakReply(assistantMessage.content, () => { if (voiceModeRef.current) void startMic(); });
     } catch (error) {
-      await finishAgentRun(runId, "failed", { error: error instanceof Error ? error.message : String(error) }).catch(() => {});
+      await finishAgentRun(runId, "failed", { failed: true }).catch(() => {});
       Alert.alert("SABI couldn't complete that", error instanceof Error ? error.message : String(error));
     } finally { setBusy(false); }
   };
