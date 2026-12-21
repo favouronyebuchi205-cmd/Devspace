@@ -84,6 +84,15 @@ export default function App() {
   }, [screen]);
 
   useEffect(() => {
+    if (!supabase) return;
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setCloudStatus(session ? "Signed in" : "Not signed in");
+      if (!session) setAccountData(null);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
       if (state !== "active") void unloadLocalModel().catch(() => {});
     });
@@ -389,6 +398,19 @@ export default function App() {
     Alert.alert("Check your email", "Open the sign-in link on this device to finish signing in.");
   };
 
+  const signOut = () => {
+    Alert.alert("Sign out of SABI?", "Your encrypted conversations on this phone will remain here. Cloud memories and account sync will be unavailable until you sign in again.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Sign out", style: "destructive", onPress: () => void (async () => {
+        if (!supabase) return;
+        const { error } = await supabase.auth.signOut();
+        if (error) throw error;
+        setCloudStatus("Not signed in");
+        setAccountData(null);
+      })().catch((error) => Alert.alert("Sign out", error instanceof Error ? error.message : String(error))) },
+    ]);
+  };
+
   const toggleVoiceMode = () => {
     const next = !voiceModeRef.current;
     voiceModeRef.current = next;
@@ -554,6 +576,7 @@ export default function App() {
             <Text style={styles.muted}>{isCloudConfigured ? "Cloud AI and optional account sync require sign-in and a configured server-side AI provider." : "Cloud AI needs an internet connection and account configuration. Offline AI is optional and can be enabled separately."}</Text>
             <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Email address" style={styles.input}/>
             <Pressable onPress={signIn} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Email me a sign-in link</Text></Pressable>
+            {cloudStatus === "Signed in" && <Pressable onPress={signOut} style={styles.dangerButton}><Text style={styles.dangerButtonText}>Sign out</Text></Pressable>}
           </View>
 
           {Platform.OS === "ios" && (
