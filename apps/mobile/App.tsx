@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator, Alert, FlatList, Image, KeyboardAvoidingView, Linking,
+  ActivityIndicator, Alert, AppState, FlatList, Image, KeyboardAvoidingView, Linking,
   Platform, Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet,
   Switch, Text, TextInput, View,
 } from "react-native";
@@ -13,7 +13,7 @@ import {
   clearLocalHistory, createConversation, getOrCreateLatestConversation, listConversations,
   loadMessages, saveMessage, type ChatMessage,
 } from "./src/lib/localStore";
-import { downloadStarterModel, generateOfflineReply, getLocalModelUri, setLocalModelUri } from "./src/lib/offlineAI";
+import { downloadStarterModel, generateOfflineReply, getLocalModelUri, setLocalModelUri, unloadLocalModel } from "./src/lib/offlineAI";
 import { generateCloudReply, pullCloudHistory, pushLocalHistory, syncMessageToCloud, type SabiAgent } from "./src/lib/cloudAI";
 import { startVoiceInput, stopVoiceInput, speakReply, stopSpeaking } from "./src/lib/voice";
 import { supabase, isCloudConfigured } from "./src/lib/supabase";
@@ -81,6 +81,17 @@ export default function App() {
       void refreshAccountData().catch((error) => Alert.alert("Settings", String(error)));
     }
   }, [screen]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") void unloadLocalModel().catch(() => {});
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (mode === "online") void unloadLocalModel().catch(() => {});
+  }, [mode]);
 
   const openDeepLink = async (url: string) => {
     try {
