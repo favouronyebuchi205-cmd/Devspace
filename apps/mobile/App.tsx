@@ -7,6 +7,7 @@ import {
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
+import * as Device from "expo-device";
 import * as FileSystem from "expo-file-system/legacy";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import {
@@ -513,6 +514,7 @@ export default function App() {
     allow_model_improvement: false,
     consents: {},
   };
+  const offlineRamSupported = (Device.totalMemory ?? 0) >= 4 * 1024 * 1024 * 1024;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -524,7 +526,7 @@ export default function App() {
           <Text style={styles.sectionTitle}>AI engine</Text>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Offline model</Text>
-            <Text style={styles.muted}>{modelUri ? "A local GGUF model is installed on this device. Offline voice also requires the English on-device speech pack in your phone settings; SABI will not silently send offline-mode audio to an online speech service." : "SABI uses Cloud AI by default so it can run on lower-memory phones. Offline AI is optional and needs a capable device plus a large model download."}</Text>
+            <Text style={styles.muted}>{modelUri ? "A local GGUF model is installed on this device. Offline voice also requires the English on-device speech pack in your phone settings; SABI will not silently send offline-mode audio to an online speech service." : "SABI uses Cloud AI by default so it can run on lower-memory phones. Offline AI needs at least 4 GB of detected RAM and a large model download. Devices with 4–6 GB use reduced inference settings; if RAM cannot be detected, local inference stays disabled."}</Text>
             <Pressable onPress={downloadModel} disabled={modelProgress !== null} style={styles.primaryButton}><Text style={styles.primaryButtonText}>{modelProgress === null ? "Optional offline model · 986 MB" : `Downloading ${Math.round(modelProgress * 100)}%`}</Text></Pressable>
             <Pressable onPress={importModel} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Import a different GGUF model</Text></Pressable>
           </View>
@@ -656,9 +658,9 @@ export default function App() {
       ) : (
         <>
           <View style={styles.modeBar}>
-            <Pressable onPress={() => setMode("offline")} style={[styles.modeChip, mode === "offline" && styles.modeActive]}><Text style={[styles.modeText, mode === "offline" && styles.modeTextActive]}>Offline AI</Text></Pressable>
+            <Pressable onPress={() => setMode("offline")} disabled={!offlineRamSupported} style={[styles.modeChip, mode === "offline" && styles.modeActive, !offlineRamSupported && styles.disabled]}><Text style={[styles.modeText, mode === "offline" && styles.modeTextActive]}>Offline AI</Text></Pressable>
             <Pressable onPress={() => setMode("online")} style={[styles.modeChip, mode === "online" && styles.modeActive]}><Text style={[styles.modeText, mode === "online" && styles.modeTextActive]}>Cloud AI</Text></Pressable>
-            <Text style={styles.modeHint}>{mode === "offline" ? (modelUri ? "On-device" : "Model needed") : "Internet required"}</Text>
+            <Text style={styles.modeHint}>{!offlineRamSupported ? "4 GB RAM required" : mode === "offline" ? (modelUri ? "On-device" : "Model needed") : "Internet required"}</Text>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.agentBar}>
             {(["general","researcher","coder","planner","writer"] as SabiAgent[]).map((item) => (
