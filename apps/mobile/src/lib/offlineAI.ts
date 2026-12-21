@@ -64,19 +64,23 @@ async function getContext() {
   // Keep low-memory phones on the cloud path. A 1.5B GGUF model is not a safe
   // default workload on 2 GB devices even when the app itself can run there.
   const totalMemory = Device.totalMemory ?? 0;
-  if (totalMemory > 0 && totalMemory < 4 * 1024 * 1024 * 1024) {
-    throw new Error("Offline AI is disabled on this device because it has less than 4 GB RAM. SABI Cloud AI is designed to work on lower-memory phones.");
+  if (totalMemory < 4 * 1024 * 1024 * 1024) {
+    throw new Error(
+      totalMemory > 0
+        ? "Offline AI is disabled on this device because it has less than 4 GB RAM. SABI Cloud AI is designed to work on lower-memory phones."
+        : "SABI couldn't verify this device's RAM, so offline AI is disabled to protect stability. Cloud AI remains available."
+    );
   }
-  const lowMemoryDevice = totalMemory > 0 && totalMemory < 6 * 1024 * 1024 * 1024;
+  const midTierDevice = totalMemory < 6 * 1024 * 1024 * 1024;
   const model = await getLocalModelUri();
   if (!model) throw new Error("Download or import a GGUF model in Settings before using offline SABI.");
   if (context && loadedModelUri === model) return context;
   if (context) await context.release();
   context = await initLlama({
     model: model.startsWith("file://") ? model : `file://${model}`,
-    n_ctx: 2048,
-    n_batch: 256,
-    n_threads: 4,
+    n_ctx: midTierDevice ? 1024 : 2048,
+    n_batch: midTierDevice ? 128 : 256,
+    n_threads: midTierDevice ? 2 : 4,
     n_gpu_layers: Platform.OS === "ios" && Device.isDevice ? 99 : 0,
     use_mlock: false,
   });
