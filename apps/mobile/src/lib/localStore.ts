@@ -44,6 +44,7 @@ export async function getDatabase() {
     }
 
     try {
+      // SQLCipher requires the key before the first database read (including sqlite_master).
       await opened.execAsync("PRAGMA key = '" + key + "'; PRAGMA cipher_memory_security = ON;");
       await opened.getFirstAsync<{count:number}>("SELECT COUNT(*) AS count FROM sqlite_master");
       await opened.execAsync(
