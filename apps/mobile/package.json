@@ -1,0 +1,44 @@
+{
+  "name": "@devspace/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "prebuild": "expo prebuild",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.57.0",
+    "expo": "~58.0.0",
+    "expo-constants": "~58.0.16",
+    "expo-document-picker": "~58.0.5",
+    "expo-file-system": "~58.0.18",
+    "expo-linking": "~58.0.17",
+    "expo-modules-core": "~58.2.3",
+    "expo-secure-store": "~58.0.4",
+    "expo-speech": "~58.0.4",
+    "expo-speech-recognition": "^58.2.0",
+    "expo-sqlite": "~58.0.19",
+    "expo-status-bar": "~58.0.6",
+    "llama.rn": "^0.13.0",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "expo-image-picker": "~58.0.10",
+    "expo-image-manipulator": "~58.0.16",
+    "expo-dev-client": "~58.0.23",
+    "expo-crypto": "~58.0.9",
+    "expo-device": "~58.0.5",
+    "expo-build-properties": "~58.0.12"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.0",
+    "typescript": "~5.9.3"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}
