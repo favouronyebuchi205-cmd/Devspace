@@ -2,9 +2,9 @@ import { supabase } from "./supabase";
 
 function redactPersonalData(value: string) {
   return value
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[email redacted]")
-    .replace(/(?:\\+?234|0)[ -]?(?:[789][01]\\d)[ -]?\\d{3}[ -]?\\d{4}/g, "[phone redacted]")
-    .replace(/\\b(?:\\d[ -]*?){13,19}\\b/g, "[number redacted]");
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email redacted]")
+    .replace(/(?:\+?234|0)[ -]?(?:[789][01]\d)[ -]?\d{3}[ -]?\d{4}/g, "[phone redacted]")
+    .replace(/\b(?:\d[ -]*?){13,19}\b/g, "[number redacted]");
 }
 
 export async function getSabiAccountData() {
