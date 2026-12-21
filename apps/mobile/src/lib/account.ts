@@ -1,5 +1,12 @@
 import { supabase } from "./supabase";
 
+function redactPersonalData(value: string) {
+  return value
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[email redacted]")
+    .replace(/(?:\\+?234|0)[ -]?(?:[789][01]\\d)[ -]?\\d{3}[ -]?\\d{4}/g, "[phone redacted]")
+    .replace(/\\b(?:\\d[ -]*?){13,19}\\b/g, "[number redacted]");
+}
+
 export async function getSabiAccountData() {
   if (!supabase) return null;
   const { data: session } = await supabase.auth.getSession();
@@ -81,9 +88,17 @@ export async function startAgentRun(task: string, agent: string, research: boole
   const { data: session } = await supabase.auth.getSession();
   const userId = session.session?.user.id;
   if (!userId) return null;
+  const { data: privacy } = await supabase.from("sabi_privacy_preferences")
+    .select("save_conversation_history,redact_personal_data_before_cloud")
+    .eq("user_id", userId).maybeSingle();
+  const saveTaskText = privacy?.save_conversation_history ?? false;
+  const shouldRedact = privacy?.redact_personal_data_before_cloud ?? true;
+  const activityLabel = saveTaskText
+    ? (shouldRedact ? redactPersonalData(task) : task).slice(0, 4000)
+    : "Cloud assistant run · " + agent;
   const { data, error } = await supabase.from("sabi_agent_runs").insert({
     user_id: userId,
-    task: task.slice(0, 4000),
+    task: activityLabel,
     status: "running",
     plan: [{ agent, research }],
     result: {},
