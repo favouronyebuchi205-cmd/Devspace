@@ -505,7 +505,7 @@ export default function App() {
   };
 
   const removeConversation = (item: any) => {
-    Alert.alert("Delete conversation?", item.title || "This conversation will be removed from this phone.", [
+    Alert.alert("Delete from this phone?", "This removes the conversation from local history only. Any cloud-saved copy remains in your account.", [
       { text: "Cancel", style: "cancel" },
       { text: "Delete", style: "destructive", onPress: () => void (async () => {
         await deleteConversation(item.id);
