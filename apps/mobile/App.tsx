@@ -11,7 +11,7 @@ import * as Device from "expo-device";
 import * as FileSystem from "expo-file-system/legacy";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import {
-  clearLocalHistory, createConversation, getOrCreateLatestConversation, listConversations,
+  clearLocalHistory, createConversation, deleteConversation, getOrCreateLatestConversation, listConversations,
   loadMessages, saveMessage, type ChatMessage,
 } from "./src/lib/localStore";
 import { downloadStarterModel, generateOfflineReply, getLocalModelUri, setLocalModelUri, unloadLocalModel } from "./src/lib/offlineAI";
@@ -482,6 +482,23 @@ export default function App() {
     setScreen("history");
   };
 
+  const removeConversation = (item: any) => {
+    Alert.alert("Delete conversation?", item.title || "This conversation will be removed from this phone.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => void (async () => {
+        await deleteConversation(item.id);
+        const remaining = await listConversations();
+        setConversations(remaining);
+        if (conversationId === item.id) {
+          const nextId = remaining[0]?.id ?? newId();
+          if (!remaining.length) await createConversation(nextId);
+          setConversationId(nextId);
+          setMessages(await loadMessages(nextId));
+        }
+      })().catch((error) => Alert.alert("Conversation history", String(error))) },
+    ]);
+  };
+
   const switchConversation = async (id: string) => {
     setConversationId(id);
     setMessages(await loadMessages(id));
@@ -649,11 +666,18 @@ export default function App() {
           <View style={styles.historyHeading}><Text style={styles.sectionTitle}>Conversation history</Text><Pressable onPress={newConversation} style={styles.primaryButton}><Text style={styles.primaryButtonText}>New chat</Text></Pressable></View>
           <FlatList data={conversations} keyExtractor={(item) => item.id}
             ListEmptyComponent={<Text style={styles.muted}>Your saved conversations will appear here.</Text>}
-            renderItem={({item}) => <Pressable onPress={() => void switchConversation(item.id)} style={styles.historyItem}>
-              <Text style={styles.cardTitle}>{item.title || "New conversation"}</Text>
-              <Text numberOfLines={1} style={styles.muted}>{item.preview || "No messages yet"}</Text>
-              <Text style={styles.historyDate}>{new Date(item.updated_at).toLocaleString()}</Text>
-            </Pressable>} />
+            renderItem={({item}) => (
+              <View style={styles.historyItem}>
+                <Pressable onPress={() => void switchConversation(item.id)} style={{flex:1,gap:5}}>
+                  <Text style={styles.cardTitle}>{item.title || "New conversation"}</Text>
+                  <Text numberOfLines={1} style={styles.muted}>{item.preview || "No messages yet"}</Text>
+                  <Text style={styles.historyDate}>{new Date(item.updated_at).toLocaleString()}</Text>
+                </Pressable>
+                <Pressable onPress={() => removeConversation(item)} style={styles.historyDelete}>
+                  <Text style={styles.dangerLink}>Delete</Text>
+                </Pressable>
+              </View>
+            )} />
         </View>
       ) : (
         <>
@@ -769,6 +793,7 @@ const styles = StyleSheet.create({
   dangerLink:{fontSize:12,fontWeight:"800",color:"#b34343"},
   history:{flex:1,padding:18},
   historyHeading:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginBottom:14},
-  historyItem:{padding:15,borderRadius:15,backgroundColor:"#fff",borderWidth:1,borderColor:"#e5ebe7",marginBottom:10,gap:5},
+  historyItem:{flexDirection:"row",alignItems:"center",gap:12,padding:15,borderRadius:15,backgroundColor:"#fff",borderWidth:1,borderColor:"#e5ebe7",marginBottom:10},
+  historyDelete:{padding:8},
   historyDate:{fontSize:10,color:"#98a39c"},
 });
