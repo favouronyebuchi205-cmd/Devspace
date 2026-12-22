@@ -41,3 +41,8 @@ test("parses offline timers without network access", () => {
   assert.deepEqual(classifyOfflineCommand("timer 30 seconds"), { type: "timer", seconds: 30, label: "30 seconds" });
   assert.equal(classifyOfflineCommand("timer 999 hours"), null);
 });
+
+test("routes SMS to a saved contact and local note commands offline", () => {
+  assert.deepEqual(classifyOfflineCommand("text Mum saying I will be late"), { type: "compose_sms_contact", name: "Mum", message: "I will be late" });
+  assert.deepEqual(classifyOfflineCommand("remember buy groceries"), { type: "save_note", content: "buy groceries" });
+});
