@@ -130,7 +130,7 @@ export async function createConversation(id: string, title = "New conversation")
 export async function listConversations() {
   const db = await getDatabase();
   return db.getAllAsync<any>(
-    "SELECT c.id,c.title,c.created_at,c.updated_at,(SELECT content FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS preview FROM conversations c ORDER BY c.updated_at DESC",
+    "SELECT c.id,c.title,c.created_at,c.updated_at,(SELECT content FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS preview FROM conversations c ORDER BY c.updated_at DESC,c.id DESC",
   );
 }
 
@@ -140,10 +140,10 @@ export async function searchConversations(query: string) {
   if (!term) return listConversations();
   return db.getAllAsync<any>(
     "SELECT c.id,c.title,c.created_at,c.updated_at," +
-    "(SELECT content FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS preview " +
+    "(SELECT content FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS preview " +
     "FROM conversations c WHERE instr(lower(c.title),lower(?))>0 OR EXISTS (" +
     "SELECT 1 FROM messages match_message WHERE match_message.conversation_id=c.id AND instr(lower(match_message.content),lower(?))>0" +
-    ") ORDER BY c.updated_at DESC LIMIT 200",
+    ") ORDER BY c.updated_at DESC,c.id DESC LIMIT 200",
     term, term,
   );
 }
@@ -214,7 +214,7 @@ export async function saveMessage(message: ChatMessage) {
       message.conversationId,
     );
     if (firstUser?.content?.trim()) {
-      const title = firstUser.content.trim().replace(/\\s+/g, " ").slice(0, 48);
+      const title = firstUser.content.trim().replace(/\s+/g, " ").slice(0, 48);
       await db.runAsync("UPDATE conversations SET title=? WHERE id=?", title, message.conversationId);
     }
   });
@@ -223,7 +223,7 @@ export async function saveMessage(message: ChatMessage) {
 export async function loadMessages(conversationId: string): Promise<ChatMessage[]> {
   const db = await getDatabase();
   const rows = await db.getAllAsync<any>(
-    "SELECT id,conversation_id,role,content,mode,created_at,attachment_uri FROM messages WHERE conversation_id=? ORDER BY created_at ASC",
+    "SELECT id,conversation_id,role,content,mode,created_at,attachment_uri FROM messages WHERE conversation_id=? ORDER BY created_at ASC,id ASC",
     conversationId,
   );
   return rows.map((row) => ({
