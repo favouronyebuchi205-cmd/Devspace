@@ -15,7 +15,7 @@ import {
   clearLocalHistory, createConversation, deleteConversation, getOrCreateLatestConversation, listConversations, searchConversations,
   loadMessages, saveMessage, listLocalMemories, saveLocalMemory, deleteLocalMemory, getLocalMemoryContext, type LocalMemory, type ChatMessage,
 } from "./src/lib/localStore";
-import { downloadStarterModel, generateOfflineReply, getLocalModelUri, setLocalModelUri, unloadLocalModel } from "./src/lib/offlineAI";
+import { downloadStarterModel, generateOfflineReply, getLocalModelUri, setLocalModelUri, unloadLocalModel, verifyLocalModel, getOfflineDeviceSupport } from "./src/lib/offlineAI";
 import { generateCloudReply, pullCloudHistory, pushLocalHistory, syncMessageToCloud, type SabiAgent } from "./src/lib/cloudAI";
 import { startVoiceInput, stopVoiceInput, speakReply, stopSpeaking } from "./src/lib/voice";
 import { supabase, isCloudConfigured } from "./src/lib/supabase";
@@ -843,18 +843,32 @@ export default function App() {
       return;
     }
     const destination = `${FileSystem.documentDirectory}sabi-model.gguf`;
+    if (!fileInfo.size || fileInfo.size < 150_000_000) {
+      Alert.alert("Invalid model file", "This file is too small to be a supported GGUF language model.");
+      return;
+    }
+    const previousModel = await getLocalModelUri();
     await FileSystem.copyAsync({ from: asset.uri, to: destination });
-    await setLocalModelUri(destination);
-    setModelUri(destination);
-    Alert.alert("Offline model ready", "SABI can now answer locally without internet.");
+    try {
+      await setLocalModelUri(destination);
+      await verifyLocalModel();
+      setModelUri(destination);
+      Alert.alert("Offline model verified", "SABI successfully loaded this model with its on-device inference engine.");
+    } catch (error) {
+      if (previousModel) await setLocalModelUri(previousModel);
+      else await SecureStore.deleteItemAsync("sabi.local-model-uri").catch(() => {});
+      await FileSystem.deleteAsync(destination, { idempotent: true }).catch(() => {});
+      throw error;
+    }
   };
 
   const downloadModel = async () => {
     try {
       setModelProgress(0);
       const uri = await downloadStarterModel((progress) => setModelProgress(progress));
+      await verifyLocalModel();
       setModelUri(uri);
-      Alert.alert("Offline SABI is ready", "The compact Qwen 0.5B model is installed. You can now test SABI without internet.");
+      Alert.alert("Offline SABI is ready", "The compact Qwen 0.5B model downloaded and passed a native load check. You can now test SABI without internet.");
     } catch (error) {
       Alert.alert("Model download failed", error instanceof Error ? error.message : String(error));
     } finally { setModelProgress(null); }
