@@ -26,12 +26,22 @@ export function validateSandboxFile(file: SandboxFile, limits = DEFAULT_SANDBOX_
   if (!validateSandboxPath(file.path)) return "Invalid or unsafe file path.";
   const extension = file.path.includes(".") ? "." + file.path.split(".").pop()!.toLowerCase() : "";
   if (!limits.allowedExtensions.includes(extension)) return "File type is not allowed.";
-  if (new TextEncoder().encode(file.content).byteLength > limits.maxFileBytes) return "File exceeds the per-file size limit.";
+  if (utf8Bytes(file.content) > limits.maxFileBytes) return "File exceeds the per-file size limit.";
   return null;
 }
 
 export function canDeployProposal(status: "pending" | "approved" | "rejected" | "deployed"): boolean {
   return status === "approved";
+}
+
+/** Count UTF-8 bytes without relying on TextEncoder availability in older mobile runtimes. */
+function utf8Bytes(value: string): number {
+  let bytes = 0;
+  for (const character of value) {
+    const point = character.codePointAt(0)!;
+    bytes += point <= 0x7f ? 1 : point <= 0x7ff ? 2 : point <= 0xffff ? 3 : 4;
+  }
+  return bytes;
 }
 
 /** A deterministic local workspace manager. Persistence is supplied by the host app. */
@@ -77,6 +87,6 @@ export class LocalSandbox {
   }
 
   private bytes(value: string): number {
-    return new TextEncoder().encode(value).byteLength;
+    return utf8Bytes(value);
   }
 }
