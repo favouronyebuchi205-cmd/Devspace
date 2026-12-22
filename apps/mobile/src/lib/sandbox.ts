@@ -68,25 +68,29 @@ export async function deleteSandboxWorkspace(id: string) {
 }
 
 
-const SENSITIVE_PATH = /(^|\\/)(\\.env(?:\\..*)?|secrets?\\.(?:json|ya?ml)|credentials?\\.(?:json|ya?ml)|id_rsa|id_ed25519)(?:$|\\.)/i;
-const SENSITIVE_EXTENSION = /\\.(?:pem|key|p12|pfx|keystore)$/i;
+function isSensitiveSandboxPath(path: string) {
+  const parts = path.split("/");
+  const name = parts[parts.length - 1] ?? "";
+  return parts.some((part) =>
+    part === "node_modules" || part === ".git" || part === "dist" || part === "build"
+  ) || /^\.env(?:\.|$)/i.test(name)
+    || /^(?:secrets?|credentials?)\.(?:json|yaml|yml)$/i.test(name)
+    || /^id_(?:rsa|ed25519)$/i.test(name)
+    || /\.(?:pem|key|p12|pfx|keystore)$/i.test(name);
+}
 
 export async function getSandboxWorkspaceContext(workspaceId: string) {
   const files = await listSandboxFiles(workspaceId);
-  const allowed = files.filter((file) =>
-    !SENSITIVE_PATH.test(file.path) &&
-    !SENSITIVE_EXTENSION.test(file.path) &&
-    !file.path.split("/").some((part) => part === "node_modules" || part === ".git" || part === "dist" || part === "build")
-  );
+  const allowed = files.filter((file) => !isSensitiveSandboxPath(file.path));
   const blocks: string[] = [];
   let remaining = 12000;
   for (const file of allowed) {
     if (remaining <= 0) break;
     const body = file.content.slice(0, Math.min(3000, remaining));
     if (!body.trim()) continue;
-    const block = "FILE " + file.path + "\\n" + body;
+    const block = "FILE " + file.path + "\n" + body;
     blocks.push(block);
     remaining -= block.length;
   }
-  return blocks.join("\\n\\n").slice(0, 12000);
+  return blocks.join("\n\n").slice(0, 12000);
 }
