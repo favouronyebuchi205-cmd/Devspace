@@ -96,6 +96,7 @@ export default function App() {
   const [conversations, setConversations] = useState<any[]>([]);
   const [historySearch, setHistorySearch] = useState("");
   const historySearchRequest = useRef(0);
+  const conversationLoadRequest = useRef(0);
   const [draft, setDraft] = useState("");
   const [mode, setMode] = useState<"offline" | "online">("online");
   const [agent, setAgent] = useState<SabiAgent>("general");
@@ -539,8 +540,9 @@ export default function App() {
       id: newId(), conversationId: targetId, role, content,
       createdAt: new Date().toISOString(), mode: messageMode, attachmentUri: attachmentUri ?? null,
     };
-    setMessages((current) => [...current, item]);
+    // Persist locally before presenting the message as committed in the UI.
     await saveMessage(item);
+    setMessages((current) => [...current, item]);
     try {
       await syncMessageToCloud(targetId, item);
     } catch {
@@ -974,9 +976,17 @@ export default function App() {
   };
 
   const switchConversation = async (id: string) => {
+    const request = ++conversationLoadRequest.current;
     setConversationId(id);
-    setMessages(await loadMessages(id));
     setScreen("chat");
+    try {
+      const history = await loadMessages(id);
+      if (request === conversationLoadRequest.current) setMessages(history);
+    } catch (error) {
+      if (request === conversationLoadRequest.current) {
+        Alert.alert("Conversation history", error instanceof Error ? error.message : String(error));
+      }
+    }
   };
 
   const newConversation = async () => {
