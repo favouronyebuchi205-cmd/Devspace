@@ -157,8 +157,16 @@ export async function syncCapabilityRequests() {
 
   // Never push stale offline state over a newer worker/device update.
   for (const item of local) {
-    const remoteUpdatedAt = remoteById.get(item.id);
-    if (remoteUpdatedAt && new Date(remoteUpdatedAt).getTime() >= new Date(item.updated_at).getTime()) continue;
+    const remoteState = remoteById.get(item.id);
+    if (remoteState?.updatedAt && new Date(remoteState.updatedAt).getTime() >= new Date(item.updated_at).getTime()) {
+      if (item.status === "queued" && !remoteState.workerJobId) {
+        await callSandboxControl({ action: "enqueue", request: {
+          id: item.id, capability_key: item.capability_key, title: item.title,
+          description: item.description, example_request: item.example_request,
+        } }).catch(() => null);
+      }
+      continue;
+    }
     const { error } = await supabase.from("sabi_capability_requests").upsert({
       id: item.id,
       user_id: userId,
@@ -173,6 +181,12 @@ export async function syncCapabilityRequests() {
       updated_at: item.updated_at,
     }, { onConflict: "id" });
     if (!error) synced += 1;
+    if (item.status === "queued" && !remoteState?.workerJobId) {
+      await callSandboxControl({ action: "enqueue", request: {
+        id: item.id, capability_key: item.capability_key, title: item.title,
+        description: item.description, example_request: item.example_request,
+      } }).catch(() => null);
+    }
   }
 
   const { data: remote, error } = await supabase.from("sabi_capability_requests")
