@@ -1,5 +1,9 @@
 apply plugin: 'com.android.library'
 apply plugin: 'expo-module-gradle-plugin'
 
+android {
+    namespace 'com.devspace.sabiassistant'
+}
+
 group = 'com.devspace.sabiassistant'
 version = '1.0.0'
