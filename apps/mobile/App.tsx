@@ -1423,7 +1423,7 @@ export default function App() {
               <Text style={styles.sectionTitle}>Android assistant integration</Text>
               <View style={styles.card}>
                 <Text style={styles.cardTitle}>Use SABI as your default assistant</Text>
-                <Text style={styles.muted}>Optional. Android will ask you to choose the default assistant. If you select SABI, invoking the system assistant opens SABI voice mode. You can change this choice in Android settings at any time.</Text>
+                <Text style={styles.muted}>Optional. Android will ask you to choose the default assistant. If you select SABI, the system assistant button or gesture opens SABI voice mode. A hands-free “Hey SABI” wake phrase works only on devices whose Android system exposes supported hotword detection; this app does not secretly keep the microphone running in the background. You can change your assistant choice in Android settings at any time.</Text>
                 <Pressable onPress={() => {
                   try {
                     const opened = requestAndroidAssistantRole();
