@@ -223,7 +223,7 @@ export default function App() {
 
   useEffect(() => {
     if (!supabase || cloudStatus !== "Signed in") return;
-    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let channel: ReturnType<NonNullable<typeof supabase>["channel"]> | null = null;
     let cancelled = false;
     void supabase.auth.getSession().then(({ data }) => {
       const userId = data.session?.user.id;
@@ -470,6 +470,7 @@ export default function App() {
             ...missingCapability,
             exampleRequest: prompt,
           });
+          await syncCapabilityRequests().catch(() => {});
           const response = queued.created
             ? "I can't send WhatsApp messages yet. I've created a capability request in the SABI Sandbox so it can be developed and tested separately. I'll show it as a sandbox request; it is not available immediately, and no message has been sent. When a tested feature is ready, you'll be able to review it. Nothing will be added to the main app without your explicit request and approval."
             : "This capability is already in the SABI Sandbox queue. I've attached your request to the existing work item. WhatsApp messages are not being sent yet.";
@@ -496,6 +497,7 @@ export default function App() {
         : null;
       if (inferredGap) {
         await createCapabilityRequest({ ...inferredGap, exampleRequest: prompt });
+        await syncCapabilityRequests().catch(() => {});
         setCapabilityRequests(await listCapabilityRequests());
       }
       const assistantMessage = await addMessage("assistant", inferredGap
