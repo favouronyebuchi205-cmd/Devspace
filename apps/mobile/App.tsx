@@ -802,7 +802,12 @@ export default function App() {
                     <Text style={styles.muted}>{notification.body}</Text>
                     <Text style={styles.featureStatus}>{new Date(notification.created_at).toLocaleString()}</Text>
                   </View>
-                  {!notification.read_at && <Text style={styles.actionLink}>NEW</Text>}
+                  {!notification.read_at && <Pressable onPress={() => {
+                    if (!supabase) return;
+                    void supabase.functions.invoke("sabi-sandbox-control", {
+                      body: { action: "mark_notification_read", notificationId: notification.id },
+                    }).then(() => refreshSandbox()).catch(() => {});
+                  }}><Text style={styles.actionLink}>Mark read</Text></Pressable>}
                 </View>
               ))}
             </View>
