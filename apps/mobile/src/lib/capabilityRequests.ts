@@ -126,10 +126,21 @@ export async function syncCapabilityRequests() {
   const { data: sessionData } = await supabase.auth.getSession();
   const userId = sessionData.session?.user.id;
   if (!userId) return { synced: 0, imported: 0 };
+
   const db = await getDatabase();
   const local = await listCapabilityRequests();
+  const { data: firstRemote, error: firstError } = await supabase.from("sabi_capability_requests")
+    .select("id,updated_at")
+    .eq("user_id", userId)
+    .limit(100);
+  if (firstError) throw firstError;
+  const remoteById = new Map((firstRemote ?? []).map((item) => [item.id, item.updated_at]));
   let synced = 0;
+
+  // Never push stale offline state over a newer worker/device update.
   for (const item of local) {
+    const remoteUpdatedAt = remoteById.get(item.id);
+    if (remoteUpdatedAt && new Date(remoteUpdatedAt).getTime() >= new Date(item.updated_at).getTime()) continue;
     const { error } = await supabase.from("sabi_capability_requests").upsert({
       id: item.id,
       user_id: userId,
@@ -145,6 +156,7 @@ export async function syncCapabilityRequests() {
     }, { onConflict: "id" });
     if (!error) synced += 1;
   }
+
   const { data: remote, error } = await supabase.from("sabi_capability_requests")
     .select("id,capability_key,title,description,example_request,status,sandbox_feature_id,user_feedback,created_at,updated_at")
     .eq("user_id", userId)
@@ -154,12 +166,15 @@ export async function syncCapabilityRequests() {
   let imported = 0;
   for (const item of remote ?? []) {
     if (!["queued","building","ready","declined","disabled","promotion_requested","promoted"].includes(item.status)) continue;
+    const localRow = await db.getFirstAsync<{updated_at:string}>(
+      "SELECT updated_at FROM capability_requests WHERE id=?", item.id,
+    );
+    if (localRow && new Date(localRow.updated_at).getTime() >= new Date(item.updated_at).getTime()) continue;
     await db.runAsync(
       "INSERT INTO capability_requests (id,capability_key,title,description,example_request,status,sandbox_feature_id,user_feedback,created_at,updated_at) " +
       "VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET " +
       "title=excluded.title,description=excluded.description,example_request=excluded.example_request,status=excluded.status," +
-      "sandbox_feature_id=excluded.sandbox_feature_id,user_feedback=excluded.user_feedback,updated_at=excluded.updated_at " +
-      "WHERE excluded.updated_at > capability_requests.updated_at",
+      "sandbox_feature_id=excluded.sandbox_feature_id,user_feedback=excluded.user_feedback,updated_at=excluded.updated_at",
       item.id, item.capability_key, item.title, item.description, item.example_request,
       item.status, item.sandbox_feature_id, item.user_feedback ?? "", item.created_at, item.updated_at,
     );
