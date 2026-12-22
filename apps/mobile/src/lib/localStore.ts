@@ -69,7 +69,12 @@ export async function getDatabase() {
         "manifest_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','tested','available','active','disabled'))," +
         "created_at TEXT NOT NULL, updated_at TEXT NOT NULL," +
         "FOREIGN KEY(workspace_id) REFERENCES sandbox_workspaces(id) ON DELETE CASCADE);" +
-        "CREATE INDEX IF NOT EXISTS sandbox_features_workspace_status ON sandbox_features(workspace_id,status);"
+        "CREATE INDEX IF NOT EXISTS sandbox_features_workspace_status ON sandbox_features(workspace_id,status);" +
+        "CREATE TABLE IF NOT EXISTS capability_requests (" +
+        "id TEXT PRIMARY KEY NOT NULL, capability_key TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL," +
+        "example_request TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','building','ready','declined','disabled','promotion_requested','promoted'))," +
+        "sandbox_feature_id TEXT, user_feedback TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);" +
+        "CREATE INDEX IF NOT EXISTS capability_requests_status_updated ON capability_requests(status,updated_at DESC);"
       );
       const columns = await opened.getAllAsync<{name:string}>("PRAGMA table_info(messages)");
       if (!columns.some((column) => column.name === "attachment_uri")) {
