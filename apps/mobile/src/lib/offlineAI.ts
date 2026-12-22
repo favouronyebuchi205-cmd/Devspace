@@ -5,8 +5,8 @@ import { Platform } from "react-native";
 import * as Device from "expo-device";
 
 const MODEL_KEY = "sabi.local-model-uri";
-const STARTER_MODEL_URL = "https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/ba3979d6e9ad24cfa15136fef1f59c9b3bcab8b9/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf";
-const STARTER_MODEL_NAME = "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf";
+const STARTER_MODEL_URL = "https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/a5f758267d6599f03006d1e909676f2e2671fb0f/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf";
+const STARTER_MODEL_NAME = "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf";
 let context: Awaited<ReturnType<typeof initLlama>> | null = null;
 let loadedModelUri: string | null = null;
 
@@ -27,14 +27,17 @@ export async function isLocalModelReady() {
 export async function downloadStarterModel(onProgress?: (progress: number) => void) {
   const directory = FileSystem.documentDirectory;
   if (!directory) throw new Error("Private app storage is unavailable.");
+  const totalMemory = Device.totalMemory ?? 0;
+  if (totalMemory < 2 * 1024 * 1024 * 1024) {
+    throw new Error("This phone reports less than 2 GB RAM. Keep Cloud AI selected to protect app stability.");
+  }
   const freeBytes = await FileSystem.getFreeDiskStorageAsync();
-  const requiredBytes = 1_250_000_000;
-  if (freeBytes < requiredBytes) {
-    throw new Error("At least 1.25 GB of free storage is recommended before downloading the offline model.");
+  if (freeBytes < 600_000_000) {
+    throw new Error("At least 600 MB of free storage is recommended before downloading the compact offline model.");
   }
   const destination = directory + STARTER_MODEL_NAME;
   const existing = await FileSystem.getInfoAsync(destination);
-  if (existing.exists && existing.size && existing.size > 900_000_000) {
+  if (existing.exists && existing.size && existing.size > 350_000_000 && existing.size < 520_000_000) {
     await setLocalModelUri(destination);
     return destination;
   }
@@ -52,7 +55,7 @@ export async function downloadStarterModel(onProgress?: (progress: number) => vo
   const result = await task.downloadAsync();
   if (!result?.uri) throw new Error("Model download did not finish.");
   const downloaded = await FileSystem.getInfoAsync(result.uri);
-  if (!downloaded.exists || !downloaded.size || downloaded.size < 900_000_000) {
+  if (!downloaded.exists || !downloaded.size || downloaded.size < 350_000_000 || downloaded.size > 520_000_000) {
     await FileSystem.deleteAsync(result.uri, { idempotent: true });
     throw new Error("The downloaded model is incomplete. Please retry on a stable Wi-Fi connection.");
   }
@@ -74,26 +77,30 @@ async function getContext() {
     }
   }
 
-  // Keep low-memory phones on the cloud path. A 1.5B GGUF model is not a safe
-  // default workload on 2 GB devices even when the app itself can run there.
+  // The compact 0.5B model is the only supported profile below 4 GB RAM.
+  // Never attempt a larger imported model on a 2–3 GB phone.
   const totalMemory = Device.totalMemory ?? 0;
-  if (totalMemory < 4 * 1024 * 1024 * 1024) {
-    throw new Error(
-      totalMemory > 0
-        ? "Offline AI is disabled on this device because it has less than 4 GB RAM. SABI Cloud AI is designed to work on lower-memory phones."
-        : "SABI couldn't verify this device's RAM, so offline AI is disabled to protect stability. Cloud AI remains available."
-    );
+  if (totalMemory < 2 * 1024 * 1024 * 1024) {
+    throw new Error(totalMemory > 0
+      ? "Offline AI needs at least 2 GB RAM. Cloud AI remains available."
+      : "SABI could not verify this device's RAM, so offline AI is disabled to protect stability. Cloud AI remains available.");
   }
+  const lowMemoryDevice = totalMemory < 4 * 1024 * 1024 * 1024;
   const midTierDevice = totalMemory < 6 * 1024 * 1024 * 1024;
   const model = await getLocalModelUri();
   if (!model) throw new Error("Download or import a GGUF model in Settings before using offline SABI.");
+  const modelInfo = await FileSystem.getInfoAsync(model);
+  if (!modelInfo.exists || !modelInfo.size) throw new Error("The selected offline model file is missing or empty. Import or download it again.");
+  if (lowMemoryDevice && modelInfo.size > 520_000_000) {
+    throw new Error("This phone has 2–3 GB RAM. Use the compact 0.5B model (under 520 MB); larger models are blocked to protect stability.");
+  }
   if (context && loadedModelUri === model) return context;
   if (context) await context.release();
   context = await initLlama({
     model: model.startsWith("file://") ? model : `file://${model}`,
-    n_ctx: midTierDevice ? 1024 : 2048,
-    n_batch: midTierDevice ? 128 : 256,
-    n_threads: midTierDevice ? 2 : 4,
+    n_ctx: lowMemoryDevice ? 512 : midTierDevice ? 1024 : 2048,
+    n_batch: lowMemoryDevice ? 64 : midTierDevice ? 128 : 256,
+    n_threads: lowMemoryDevice ? 2 : midTierDevice ? 2 : 4,
     n_gpu_layers: Platform.OS === "ios" && Device.isDevice ? 99 : 0,
     use_mlock: false,
   });
