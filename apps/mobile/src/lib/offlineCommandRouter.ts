@@ -27,6 +27,9 @@ export function evaluateOfflineExpression(expression: string): number {
       if (tokens[index++] !== ")") throw new Error("Check your parentheses.");
       return value;
     }
+    if (!token || !/^\\d+(?:\\.\\d+)?$/.test(token)) {
+      throw new Error("Use only numbers, parentheses, +, -, ×, ÷, * or /.");
+    }
     const value = Number(token);
     if (!Number.isFinite(value)) throw new Error("Invalid number in calculation.");
     return value;
