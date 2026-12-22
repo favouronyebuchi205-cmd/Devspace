@@ -709,12 +709,12 @@ export default function App() {
         ? "Open phone dialer for " + offlineCommand.number + "?"
         : offlineCommand.type === "compose_sms"
           ? "Open SMS draft to " + offlineCommand.number + "?"
-          : "Open SABI app settings?";
+          : "Open device settings?";
       const actionDescription = offlineCommand.type === "call"
         ? "SABI will open the dialer with this number. You must review and place the call."
         : offlineCommand.type === "compose_sms"
           ? "SABI will open your messaging app with a draft. You must review and press Send."
-          : "SABI will open this app's settings page.";
+          : "SABI will open your device settings.";
       Alert.alert(actionTitle, actionDescription, [
         { text: "Cancel", style: "cancel", onPress: () => { void addMessage("assistant", "Cancelled. No device action was performed.", "offline", targetId); } },
         { text: "Continue", onPress: () => {
