@@ -21,7 +21,36 @@ export async function getLocalModelUri() {
 
 export async function isLocalModelReady() {
   const uri = await getLocalModelUri();
-  return Boolean(uri);
+  if (!uri) return false;
+  try {
+    const info = await FileSystem.getInfoAsync(uri);
+    return Boolean(info.exists && info.size && info.size >= 150_000_000);
+  } catch {
+    return false;
+  }
+}
+
+/** Loads the selected model once to verify that the file is usable by the native runtime. */
+export async function verifyLocalModel() {
+  const llama = await getContext();
+  await llama.release();
+  context = null;
+  loadedModelUri = null;
+  return true;
+}
+
+export async function getOfflineDeviceSupport() {
+  const totalMemory = Device.totalMemory ?? 0;
+  const architectures = Device.supportedCpuArchitectures ?? [];
+  const supportedArchitecture = Platform.OS !== "android" || architectures.some((item) =>
+    item === "arm64-v8a" || item === "x86_64"
+  );
+  return {
+    supported: totalMemory >= 2 * 1024 * 1024 * 1024 && supportedArchitecture,
+    totalMemory,
+    supportedArchitecture,
+    profile: totalMemory >= 6 * 1024 * 1024 * 1024 ? "standard" : "compact",
+  } as const;
 }
 
 export async function downloadStarterModel(onProgress?: (progress: number) => void) {
@@ -96,16 +125,23 @@ async function getContext() {
   }
   if (context && loadedModelUri === model) return context;
   if (context) await context.release();
-  context = await initLlama({
-    model: model.startsWith("file://") ? model : `file://${model}`,
-    n_ctx: lowMemoryDevice ? 512 : midTierDevice ? 1024 : 2048,
-    n_batch: lowMemoryDevice ? 64 : midTierDevice ? 128 : 256,
-    n_threads: lowMemoryDevice ? 2 : midTierDevice ? 2 : 4,
-    n_gpu_layers: Platform.OS === "ios" && Device.isDevice ? 99 : 0,
-    use_mlock: false,
-  });
-  loadedModelUri = model;
-  return context;
+  try {
+    context = await initLlama({
+      model: model.startsWith("file://") ? model : `file://${model}`,
+      n_ctx: lowMemoryDevice ? 512 : midTierDevice ? 1024 : 2048,
+      n_batch: lowMemoryDevice ? 64 : midTierDevice ? 128 : 256,
+      n_threads: lowMemoryDevice ? 2 : midTierDevice ? 2 : 4,
+      n_gpu_layers: 0,
+      use_mlock: false,
+    });
+    loadedModelUri = model;
+    return context;
+  } catch (error) {
+    context = null;
+    loadedModelUri = null;
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error("SABI couldn't load this GGUF model on this device. Check that the file is a valid GGUF model and that the phone has enough free memory. " + detail);
+  }
 }
 
 export async function generateOfflineReply(
