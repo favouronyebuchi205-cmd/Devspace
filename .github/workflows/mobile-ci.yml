@@ -43,27 +43,31 @@ jobs:
       - name: Generate Android native project
         run: npx expo prebuild --platform android --no-install
       - name: Build Android debug APK
-        run: cd android && ./gradlew assembleDebug
+        run: cd android && ./gradlew assembleRelease
       - name: Verify Android APK package and SDK metadata
         shell: bash
         run: |
           set -euo pipefail
-          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          APK="android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -n "$AAPT"
           BADGING="$("$AAPT" dump badging "$APK")"
           echo "$BADGING" | grep -F "package: name='com.devspace.sabi'"
           echo "$BADGING" | grep -F "versionName='0.1.0'"
-          echo "$BADGING" | grep -E "^sdkVersion:"
-          echo "$BADGING" | grep -E "^targetSdkVersion:"
-          echo "$BADGING" | grep -E "^native-code:.*(arm64-v8a|armeabi-v7a)"
-          echo "Android APK metadata verification passed."
+          echo "$BADGING" | grep -Fx "sdkVersion:'24'"
+          echo "$BADGING" | grep -Fx "targetSdkVersion:'36'"
+          echo "$BADGING" | grep -F "native-code: 'arm64-v8a' 'armeabi-v7a'"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK"
+          sha256sum "$APK"
+          echo "Android release APK metadata and signature verification passed."
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: sabi-android-debug
-          path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          name: sabi-android-preview
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
 
   ios-prebuild:
     timeout-minutes: 45
