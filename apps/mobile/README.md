@@ -5,7 +5,7 @@ Mobile-first SABI client built with Expo / React Native. This branch focuses on 
 ## Implemented in this branch
 
 - Expo native Android and iOS app configuration with a shared React Native interface.
-- Local-first conversation persistence in SQLCipher-encrypted SQLite, with the database key stored in iOS Keychain / Android Keystore through SecureStore. Includes history list, reload after restart, and local deletion.
+- Local-first conversation persistence in SQLCipher-encrypted SQLite, with the database key stored in iOS Keychain / Android Keystore through SecureStore. Includes history list, reload after restart, local deletion, and on-device search across conversation titles and message contents.
 - Optional cross-device conversation sync for signed-in Supabase users. It is off by default; local history works without an account.
 - Cloud-first assistant experience: chat does not require downloading a local language model. This is the primary path for lower-memory Android phones (including a 2 GB RAM target) and iPhones.
 - Optional on-device GGUF inference through `llama.rn` / llama.cpp, with iOS Metal acceleration and Android CPU fallback. Local inference is gated below 4 GB RAM; it is not required for normal SABI use.
@@ -76,7 +76,7 @@ Add `OPENAI_API_KEY` as a Supabase Edge Function secret only at the final creden
 - Voice conversation mode listens only while the app is in the foreground and the user has enabled it. There is no always-listening wake-word service.
 - Screen understanding is screenshot-based. Continuous live screen streaming and iOS ReplayKit broadcast are not implemented.
 - The researcher/coder/planner/writer choices are specialist prompt modes with run history; full multi-agent planning/execution is not implemented.
-- The mobile client does not yet connect to a hardened remote code-execution sandbox. Experimental short-lived JavaScript preview remains a constrained WebView feature, not a substitute for an isolated worker/container.
+- The mobile client does not yet connect to a hardened remote code-execution sandbox. JavaScript execution is disabled in the preview; source files can be edited and saved, but code execution must wait for a disposable isolated worker/container.
 - SMS actions open a message composer and calls open the dialer after approval; neither is automatically sent or placed. Contact-picker and reminders integrations remain future work.
 - Local inference performance depends on handset RAM, CPU/GPU, architecture, and model quantization.
 
@@ -84,7 +84,7 @@ Add `OPENAI_API_KEY` as a Supabase Edge Function secret only at the final creden
 
 1. Confirm the GitHub Android and iOS native build workflows pass.
 2. Validate the cloud-first app launch, chat UI, voice controls, and memory use on a 2 GB Android device; validate the same core experience on supported iPhones.
-2. Test local model download, load, generation, and memory release on real Android and iPhone devices.
+3. Test local model download, load, generation, and memory release on real Android and iPhone devices.
 3. Test Siri App Shortcuts and prompt handoff on a physical iPhone.
 4. Validate Android default-assistant role selection, speech handoff, and screenshot callback on physical devices.
 5. Validate Android App Actions with Assistant preview and a Play test release.
