@@ -3,6 +3,10 @@ name: Mobile CI
 permissions:
   contents: read
 
+concurrency:
+  group: mobile-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
