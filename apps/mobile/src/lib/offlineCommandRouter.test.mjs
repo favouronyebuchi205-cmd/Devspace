@@ -35,3 +35,9 @@ test("recognizes contact call commands without requiring a network", () => {
   assert.deepEqual(classifyOfflineCommand("call Mum"), { type: "call_contact", name: "Mum" });
   assert.deepEqual(classifyOfflineCommand("dial my Dad"), { type: "call_contact", name: "Dad" });
 });
+
+test("parses offline timers without network access", () => {
+  assert.deepEqual(classifyOfflineCommand("set a timer for 5 minutes"), { type: "timer", seconds: 300, label: "5 minutes" });
+  assert.deepEqual(classifyOfflineCommand("timer 30 seconds"), { type: "timer", seconds: 30, label: "30 seconds" });
+  assert.equal(classifyOfflineCommand("timer 999 hours"), null);
+});
