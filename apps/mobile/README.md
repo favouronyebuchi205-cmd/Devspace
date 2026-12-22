@@ -27,7 +27,8 @@ Mobile-first SABI client built with Expo / React Native. This branch focuses on 
 - Sandbox extension registry with draft → reviewed → approved → active/disabled lifecycle. Activating an extension does not merge or rewrite the mobile app code.
 - Sandbox extensions are not injected into normal SABI chat and do not modify the main app. Their instructions are only supplied when an explicit sandbox test selects that feature; they remain bounded and cannot override privacy, safety, or approval requirements.
 - Explicit opt-in to share the selected sandbox workspace with Cloud AI. Common secret files and build/dependency folders are filtered before the selected text context is sent.
-- Static HTML preview inside a restricted WebView with JavaScript, file access, storage, and external navigation disabled. This is a preview, not a general code execution engine.
+- Static HTML preview inside a restricted WebView with JavaScript, file access, storage, and external navigation disabled.
+- Experimental JavaScript preview runs a selected `.js` file in a separate WebView with no native bridge, network access, local file access, or storage, and auto-closes after eight seconds. This is a bounded mobile preview, not a hardened multi-language server-side execution service.
 - Capability-gap intake: supported missing actions (currently WhatsApp message sending) create a persistent local sandbox request instead of pretending the action succeeded.
 - Capability request lifecycle: queued → building → ready for user review → disabled or promotion requested. Users can tell the sandbox to stop/decline a queued or in-progress request, disable a ready capability, or request a separate main-app integration review.
 - The chat UI points users to the Sandbox inbox when a capability request is created. A duplicate request is attached to the existing open work item.
