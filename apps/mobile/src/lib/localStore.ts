@@ -70,6 +70,9 @@ export async function getDatabase() {
         "created_at TEXT NOT NULL, updated_at TEXT NOT NULL," +
         "FOREIGN KEY(workspace_id) REFERENCES sandbox_workspaces(id) ON DELETE CASCADE);" +
         "CREATE INDEX IF NOT EXISTS sandbox_features_workspace_status ON sandbox_features(workspace_id,status);" +
+        "CREATE TABLE IF NOT EXISTS local_memories (" +
+        "id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);" +
+        "CREATE INDEX IF NOT EXISTS local_memories_updated ON local_memories(updated_at DESC);" +
         "CREATE TABLE IF NOT EXISTS capability_requests (" +
         "id TEXT PRIMARY KEY NOT NULL, capability_key TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL," +
         "example_request TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','building','ready','declined','disabled','promotion_requested','promoted'))," +
@@ -138,6 +141,40 @@ export async function searchConversations(query: string) {
     ") ORDER BY c.updated_at DESC LIMIT 200",
     term, term,
   );
+}
+
+export type LocalMemory = { id: string; title: string; content: string; created_at: string; updated_at: string };
+
+export async function listLocalMemories(): Promise<LocalMemory[]> {
+  const db = await getDatabase();
+  return db.getAllAsync<LocalMemory>(
+    "SELECT id,title,content,created_at,updated_at FROM local_memories ORDER BY updated_at DESC LIMIT 100",
+  );
+}
+
+export async function saveLocalMemory(title: string, content: string) {
+  const safeTitle = title.trim().slice(0, 80);
+  const safeContent = content.trim().slice(0, 2000);
+  if (!safeTitle) throw new Error("Enter a title for this memory.");
+  if (!safeContent) throw new Error("Enter something for SABI to remember.");
+  const db = await getDatabase();
+  const id = Crypto.randomUUID();
+  const now = new Date().toISOString();
+  await db.runAsync(
+    "INSERT INTO local_memories (id,title,content,created_at,updated_at) VALUES (?,?,?,?,?)",
+    id, safeTitle, safeContent, now, now,
+  );
+  return id;
+}
+
+export async function deleteLocalMemory(id: string) {
+  const db = await getDatabase();
+  await db.runAsync("DELETE FROM local_memories WHERE id=?", id);
+}
+
+export async function getLocalMemoryContext() {
+  const memories = await listLocalMemories();
+  return memories.slice(0, 20).map((item) => item.title + ": " + item.content).join("\n").slice(0, 6000);
 }
 
 export async function saveMessage(message: ChatMessage) {
