@@ -2,10 +2,60 @@ export type OfflineCommand =
   | { type: "open_settings" }
   | { type: "call"; number: string }
   | { type: "compose_sms"; number: string; message: string }
+  | { type: "calculate"; expression: string }
   | { type: "tell_time" }
   | { type: "help" };
 
 const cleanNumber = (value: string) => value.replace(/[ ()-]/g, "");
+
+export function evaluateOfflineExpression(expression: string): number {
+  const source = expression.trim();
+  if (!source || source.length > 100) throw new Error("Enter a shorter arithmetic expression.");
+  const tokens = source.match(/\d+(?:\.\d+)?|[()+\-*/%]/g) ?? [];
+  if (tokens.join("") !== source.replace(/\s+/g, "") || tokens.length > 50) {
+    throw new Error("Use only numbers, parentheses, +, -, ×, ÷, * or /.");
+  }
+  let index = 0;
+  const factor = (): number => {
+    const token = tokens[index++];
+    if (token === "+" || token === "-") {
+      const value = factor();
+      return token === "-" ? -value : value;
+    }
+    if (token === "(") {
+      const value = expressionValue();
+      if (tokens[index++] !== ")") throw new Error("Check your parentheses.");
+      return value;
+    }
+    const value = Number(token);
+    if (!Number.isFinite(value)) throw new Error("Invalid number in calculation.");
+    return value;
+  };
+  const term = (): number => {
+    let value = factor();
+    while (["*", "/", "%"].includes(tokens[index] ?? "")) {
+      const operator = tokens[index++];
+      const right = factor();
+      if ((operator === "/" || operator === "%") && right === 0) throw new Error("You cannot divide by zero.");
+      value = operator === "*" ? value * right : operator === "/" ? value / right : value % right;
+    }
+    return value;
+  };
+  const expressionValue = (): number => {
+    let value = term();
+    while (tokens[index] === "+" || tokens[index] === "-") {
+      const operator = tokens[index++];
+      const right = term();
+      value = operator === "+" ? value + right : value - right;
+    }
+    return value;
+  };
+  const result = expressionValue();
+  if (index !== tokens.length || !Number.isFinite(result) || Math.abs(result) > 1e12) {
+    throw new Error("That calculation is invalid or too large.");
+  }
+  return result;
+}
 
 export function classifyOfflineCommand(input: string): OfflineCommand | null {
   const command = input.trim();
@@ -13,6 +63,12 @@ export function classifyOfflineCommand(input: string): OfflineCommand | null {
   if (/^(open|go to) (phone |device )?settings$/.test(normalized)) return { type: "open_settings" };
   if (/^(what time is it|tell me the time|current time)$/.test(normalized)) return { type: "tell_time" };
   if (/^(what can you do offline|offline help|help offline)$/.test(normalized)) return { type: "help" };
+  const calculation = command.match(/^(?:calculate|calc|what is)\s+([0-9.()+\-*/%\s×÷]+)\??$/i);
+  if (calculation) {
+    const expression = calculation[1].replace(/×/g, "*").replace(/÷/g, "/").trim();
+    try { evaluateOfflineExpression(expression); return { type: "calculate", expression }; }
+    catch { return null; }
+  }
   const callMatch = command.match(/^(call|dial)\s+([+0-9][+0-9 ()-]{5,})$/i);
   if (callMatch) {
     const number = cleanNumber(callMatch[2]);
