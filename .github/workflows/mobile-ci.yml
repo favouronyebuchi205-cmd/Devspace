@@ -1,10 +1,10 @@
 name: Mobile CI
 
-concurrency:
-  group: mobile-ci-${{ github.ref }}
-  cancel-in-progress: false
+permissions:
+  contents: read
 
 on:
+  workflow_dispatch:
   push:
     branches: [mobile-first-sabi]
     paths:
@@ -18,6 +18,7 @@ on:
 
 jobs:
   android:
+    timeout-minutes: 45
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -46,6 +47,7 @@ jobs:
           path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 
   ios-prebuild:
+    timeout-minutes: 45
     runs-on: macos-latest
     defaults:
       run:
