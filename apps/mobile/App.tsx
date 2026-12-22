@@ -461,6 +461,16 @@ export default function App() {
               mode, activeId);
             return;
           }
+          if (asksToStop) {
+            await addMessage("user", prompt, mode, activeId);
+            await addMessage("assistant", "There is no active WhatsApp capability request to stop or disable. I have not created a new request.", mode, activeId);
+            return;
+          }
+          if (asksForMainApp) {
+            await addMessage("user", prompt, mode, activeId);
+            await addMessage("assistant", "There is no reviewed WhatsApp capability ready for app integration yet. I have not changed the main SABI app.", mode, activeId);
+            return;
+          }
         }
         const missingCapability = detectMissingCapability(prompt);
         if (missingCapability) {
