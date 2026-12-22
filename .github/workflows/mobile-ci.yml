@@ -2,7 +2,7 @@ name: Mobile CI
 
 on:
   push:
-    branches: [mobile-first-sabi]
+    branches: [main, mobile-first-sabi]
     paths:
       - "apps/mobile/**"
       - ".github/workflows/mobile-ci.yml"
