@@ -26,6 +26,7 @@ import {
 import { decideDeviceAction, requestDeviceAction } from "./src/lib/deviceActions";
 import { classifyOfflineCommand, executeApprovedOfflineCommand } from "./src/lib/offlineCommands";
 import { evaluateOfflineExpression } from "./src/lib/offlineCommandRouter";
+import { findContactPhone } from "./src/lib/contacts";
 import { requestAndroidAssistantRole } from "./src/lib/androidAssistant";
 import {
   createSandboxWorkspace, deleteSandboxFile, listSandboxCheckpoints, listSandboxFiles, listSandboxWorkspaces, renameSandboxFile, restoreSandboxCheckpoint, saveSandboxFile,
@@ -634,6 +635,31 @@ export default function App() {
       }
       if (offlineCommand.type === "help") {
         await addMessage("assistant", "Offline tasks: call or dial a phone number, prepare an SMS draft, open SABI app settings, check the time, repeat or stop voice, and manage local conversations. Advanced research, coding, and complex questions need Cloud AI.", mode, targetId);
+        return true;
+      }
+      if (offlineCommand.type === "call_contact") {
+        try {
+          const matches = await findContactPhone(offlineCommand.name);
+          if (matches.length === 0) {
+            await addMessage("assistant", "I couldn't find a phone number for " + offlineCommand.name + ". Check the contact name or give me the number. No call was made.", mode, targetId);
+          } else if (matches.length > 1) {
+            await addMessage("assistant", "I found more than one matching contact: " + matches.slice(0, 5).map((item) => item.name).join(", ") + ". Say the person's full name so I don't call the wrong person.", mode, targetId);
+          } else {
+            const contact = matches[0];
+            Alert.alert("Call " + contact.name + "?", "SABI will open your phone dialer with " + contact.number + ". Review it and place the call yourself.", [
+              { text: "Cancel", style: "cancel", onPress: () => { void addMessage("assistant", "Cancelled. No call was made.", mode, targetId); } },
+              { text: "Continue", onPress: () => {
+                void executeApprovedOfflineCommand({ type: "call", number: contact.number }).then(async (result) => {
+                  await addMessage("assistant", result, mode, targetId);
+                }).catch(async (error) => {
+                  await addMessage("assistant", error instanceof Error ? error.message : "The call action failed.", mode, targetId);
+                });
+              } },
+            ]);
+          }
+        } catch (error) {
+          await addMessage("assistant", error instanceof Error ? error.message : "Contact lookup failed.", mode, targetId);
+        }
         return true;
       }
       const actionTitle = offlineCommand.type === "call"
