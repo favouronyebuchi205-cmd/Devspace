@@ -138,6 +138,9 @@ export default function App() {
   const [screenImageUri, setScreenImageUri] = useState<string | null>(null);
   const [assistantLaunchPending, setAssistantLaunchPending] = useState(false);
   const [pendingPromptToSend, setPendingPromptToSend] = useState<string | null>(null);
+  const [bootStatus, setBootStatus] = useState<"loading" | "ready">("loading");
+  const [bootError, setBootError] = useState<string | null>(null);
+  const [bootAttempt, setBootAttempt] = useState(0);
 
   const refreshLocalMemories = async () => {
     setLocalMemories(await listLocalMemories());
@@ -489,23 +492,47 @@ export default function App() {
   };
 
   useEffect(() => {
-    (async () => {
-      const session = await supabase?.auth.getSession();
-      if (session?.data.session) {
-        setCloudStatus("Signed in");
-        await pushLocalHistory();
-        await pullCloudHistory();
+    let cancelled = false;
+    const initialize = async () => {
+      try {
+        // Local storage and the current conversation are the boot-critical path.
+        // Cloud sync must never prevent SABI from opening in offline conditions.
+        const id = await getOrCreateLatestConversation(newId);
+        const history = await loadMessages(id);
+        if (cancelled) return;
+        setConversationId(id);
+        setMessages(history);
+        try {
+          setModelUri(await getLocalModelUri());
+        } catch {
+          setModelUri(null);
+        }
+
+        if (supabase) {
+          const session = await supabase.auth.getSession().catch(() => null);
+          if (session?.data.session) {
+            if (!cancelled) setCloudStatus("Signed in");
+            // Sync in the background after the local app is usable.
+            void Promise.allSettled([pushLocalHistory(), pullCloudHistory()]);
+          }
+        }
+        const initialUrl = await Linking.getInitialURL().catch(() => null);
+        if (!cancelled && initialUrl) await openDeepLink(initialUrl);
+      } catch (error) {
+        if (!cancelled) {
+          setBootError(error instanceof Error ? error.message : String(error));
+        }
+      } finally {
+        if (!cancelled) setBootStatus("ready");
       }
-      const id = await getOrCreateLatestConversation(newId);
-      setConversationId(id);
-      setMessages(await loadMessages(id));
-      setModelUri(await getLocalModelUri());
-      const initialUrl = await Linking.getInitialURL();
-      if (initialUrl) await openDeepLink(initialUrl);
-    })().catch((error) => Alert.alert("SABI", String(error)));
+    };
+    void initialize();
     const subscription = Linking.addEventListener("url", ({url}) => { void openDeepLink(url); });
-    return () => subscription.remove();
-  }, []);
+    return () => {
+      cancelled = true;
+      subscription.remove();
+    };
+  }, [bootAttempt]);
 
   const addMessage = async (role: "user" | "assistant", content: string, messageMode: "offline" | "online", targetId: string, attachmentUri?: string | null) => {
     const item: ChatMessage = {
@@ -981,6 +1008,33 @@ export default function App() {
   };
   const offlineRamSupported = (Device.totalMemory ?? 0) >= 4 * 1024 * 1024 * 1024;
 
+  if (bootStatus !== "ready") {
+    return (
+      <SafeAreaView style={styles.bootScreen}>
+        <ExpoStatusBar style="dark" />
+        <StatusBar barStyle="dark-content" />
+        {bootError ? (
+          <>
+            <Text style={styles.bootTitle}>SABI couldn't open local storage</Text>
+            <Text style={styles.bootCopy}>{bootError}</Text>
+            <Pressable
+              style={styles.primaryButton}
+              onPress={() => { setBootError(null); setBootStatus("loading"); setBootAttempt((value) => value + 1); }}
+            >
+              <Text style={styles.primaryButtonText}>Retry</Text>
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <ActivityIndicator size="large" color="#1b6048" />
+            <Text style={styles.bootTitle}>Starting SABI</Text>
+            <Text style={styles.bootCopy}>Opening your encrypted local workspace…</Text>
+          </>
+        )}
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safe}>
       <ExpoStatusBar style="dark" />
@@ -1412,6 +1466,9 @@ export default function App() {
 
 const styles = StyleSheet.create({
   safe:{flex:1,backgroundColor:"#f5f7f5"},
+  bootScreen:{flex:1,backgroundColor:"#f5f7f5",alignItems:"center",justifyContent:"center",padding:28,gap:14},
+  bootTitle:{fontSize:20,fontWeight:"800",color:"#153c30",textAlign:"center"},
+  bootCopy:{fontSize:13,lineHeight:20,color:"#73827a",textAlign:"center"},
   header:{paddingHorizontal:20,paddingVertical:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between",backgroundColor:"#fff",borderBottomWidth:1,borderBottomColor:"#e5ebe7"},
   headerActions:{flexDirection:"row",gap:8},
   brand:{fontSize:25,fontWeight:"800",letterSpacing:1,color:"#153c30"},
