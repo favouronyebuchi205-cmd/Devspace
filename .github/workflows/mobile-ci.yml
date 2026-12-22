@@ -42,7 +42,7 @@ jobs:
         run: npx tsc --noEmit
       - name: Generate Android native project
         run: npx expo prebuild --platform android --no-install
-      - name: Build Android debug APK
+      - name: Build standalone Android release APK
         run: cd android && ./gradlew assembleRelease
       - name: Verify Android APK package and SDK metadata
         shell: bash
@@ -63,7 +63,7 @@ jobs:
           "$APKSIGNER" verify --verbose "$APK"
           sha256sum "$APK"
           echo "Android release APK metadata and signature verification passed."
-      - name: Upload Android debug APK
+      - name: Upload Android release preview APK
         uses: actions/upload-artifact@v4
         with:
           name: sabi-android-preview
