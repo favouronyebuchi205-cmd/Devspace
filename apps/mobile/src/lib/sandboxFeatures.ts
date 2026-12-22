@@ -92,10 +92,10 @@ export async function getActiveSandboxFeatureInstructions(): Promise<string> {
     try {
       const manifest = JSON.parse(row.manifest_json) as SandboxFeatureManifest;
       const safe = validateManifest(manifest);
-      blocks.push("Extension: " + safe.name + "\\n" + safe.instructions);
+      blocks.push("Extension: " + safe.name + "\n" + safe.instructions);
     } catch {
       // Ignore invalid or tampered extension manifests.
     }
   }
-  return blocks.join("\\n\\n").slice(0, 10000);
+  return blocks.join("\n\n").slice(0, 10000);
 }
