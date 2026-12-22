@@ -227,6 +227,45 @@ export default function App() {
     } catch (error) { Alert.alert("Save failed", error instanceof Error ? error.message : String(error)); }
   };
 
+  const importSandboxTextFile = async () => {
+    if (!sandboxWorkspaceId) return;
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: ["text/*", "application/json", "application/javascript", "application/xml", "*/*"],
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (picked.canceled || !picked.assets?.[0]) return;
+      const asset = picked.assets[0];
+      const fileName = asset.name.trim();
+      const allowedExtension = /\.(html?|css|[cm]?js|tsx?|jsx?|json|md|txt|xml|svg|ya?ml|csv|sql|py)$/i;
+      if (!allowedExtension.test(fileName)) {
+        Alert.alert("Unsupported file", "Import a text-based project file such as HTML, CSS, JavaScript, TypeScript, JSON, Markdown, Python, or SQL.");
+        return;
+      }
+      if (typeof asset.size === "number" && asset.size > 500_000) {
+        Alert.alert("File too large", "Sandbox text files are limited to 500 KB.");
+        return;
+      }
+      const content = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.UTF8 });
+      if (content.length > 500_000) {
+        Alert.alert("File too large", "Sandbox text files are limited to 500 KB.");
+        return;
+      }
+      await saveSandboxFile(sandboxWorkspaceId, fileName, content);
+      const files = await listSandboxFiles(sandboxWorkspaceId);
+      setSandboxFiles(files);
+      const imported = files.find((file) => file.path === fileName);
+      setSandboxFileId(imported?.id ?? null);
+      setSandboxFilePath(fileName);
+      setSandboxContent(content);
+      setSandboxPreviewOpen(false);
+      Alert.alert("File imported", fileName + " is now stored in this encrypted local workspace.");
+    } catch (error) {
+      Alert.alert("Import failed", error instanceof Error ? error.message : String(error));
+    }
+  };
+
   const confirmDeleteSandboxFile = (file: SandboxFile) => {
     if (!sandboxWorkspaceId || file.path === "README.md") return;
     Alert.alert(
@@ -1013,6 +1052,7 @@ export default function App() {
                   </Pressable>
                 ))}
               </View>
+              <Pressable onPress={() => void importSandboxTextFile()} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Import text file</Text></Pressable>
               <TextInput value={sandboxNewFilePath} onChangeText={setSandboxNewFilePath} placeholder="New file path, e.g. src/App.tsx" placeholderTextColor="#82908a" style={styles.input} autoCapitalize="none"/>
               <Pressable onPress={() => { const path = sandboxNewFilePath.trim(); if (!path) return; setSandboxFileId(null); setSandboxFilePath(path); setSandboxContent(""); setSandboxNewFilePath(""); }} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>New file</Text></Pressable>
               <Text style={styles.muted}>Editing: {sandboxFilePath}</Text>
