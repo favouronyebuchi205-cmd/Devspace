@@ -9,8 +9,8 @@ Mobile-first SABI client built with Expo / React Native. This branch focuses on 
 - User-managed local memory notes stored in the encrypted on-device database. Offline AI receives up to 20 notes (maximum 6,000 characters) as contextual memory; notes remain local and are never uploaded by this feature.
 - Optional cross-device conversation sync for signed-in Supabase users. It is off by default; local history works without an account.
 - Cloud-first assistant experience: chat does not require downloading a local language model. This is the primary path for lower-memory Android phones (including a 2 GB RAM target) and iPhones.
-- Optional on-device GGUF inference through `llama.rn` / llama.cpp, with iOS Metal acceleration and Android CPU fallback. Local inference is gated below 4 GB RAM; it is not required for normal SABI use.
-- Optional one-tap download of the starter Qwen2.5 1.5B Q4_K_M model (about 986 MB), or import another GGUF model.
+- Optional on-device GGUF inference through `llama.rn` / llama.cpp, with iOS Metal acceleration and Android CPU fallback. Local inference is gated below 2 GB RAM. On 2–3 GB phones, SABI permits only GGUF models no larger than 520 MB and uses a 512-token context with a small batch and two CPU threads; this low-memory profile remains subject to physical-device stability testing. Phones with 4 GB or more can use larger imported GGUF models. It is not required for normal SABI use.
+- Optional one-tap download of the compact Qwen2.5 0.5B Q4_K_M model (about 398 MB), or import another GGUF model.
 - Push-to-talk and foreground continuous voice conversation mode with spoken assistant replies.
 - Offline voice recognition requires an installed on-device English speech pack (Android 13+ or a compatible iPhone) and never silently falls back to network speech. Cloud mode may use the system's online speech recognizer.
 - Siri App Intents / App Shortcuts for opening SABI and auto-submitting a user-provided prompt.
@@ -64,9 +64,9 @@ Copy `.env.example` to `.env` and fill in the Supabase URL and publishable key w
 
 ## Offline model
 
-The starter model download is approximately 986 MB. Use Wi-Fi and keep at least 1.25 GB free before downloading. The model is stored in the app's private documents directory. Inference runs locally after installation and does not need an API key or internet.
+The compact starter model download is approximately 398 MB. Use Wi-Fi and keep at least 600 MB free before downloading. The model is stored in the app's private documents directory. Inference runs locally after installation and does not need an API key or internet.
 
-The starter model is a small general-purpose model, not a replacement for cloud reasoning quality. SABI blocks local model loading when RAM is below 4 GB or the device cannot report its RAM reliably. Devices with 4–6 GB use a reduced 1024-token context, 128-token batch size, and two threads. The local model is released when SABI moves to the background or switches back to Cloud AI. Actual speed and memory use depend on the phone. Cloud AI is the intended experience on 2 GB devices.
+The starter model is a small general-purpose model, not a replacement for cloud reasoning quality. SABI blocks local model loading below 2 GB RAM or when the device cannot report its RAM reliably. Devices with 2–3 GB are restricted to models no larger than 520 MB and use a reduced 512-token context, 64-token batch size, and two threads. Devices with 4–6 GB use a 1024-token context, 128-token batch size, and two threads. The local model is released when SABI moves to the background or switches back to Cloud AI. Actual speed and memory use depend on the phone; the 2 GB profile must pass physical-device testing before it is considered supported. Cloud AI remains the recommended path on low-memory devices when connected.es.
 
 ## Cloud AI
 
