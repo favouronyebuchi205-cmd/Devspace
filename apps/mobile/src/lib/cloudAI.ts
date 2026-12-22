@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 import { ensureConversation, listConversations, loadMessages, saveMessage, type ChatMessage } from "./localStore";
-import { getActiveSandboxFeatureInstructions } from "./sandboxFeatures";
+import { getSandboxFeatureInstructions } from "./sandboxFeatures";
 import { getSandboxWorkspaceContext } from "./sandbox";
 
 export type SabiAgent = "general" | "researcher" | "coder" | "planner" | "writer";
@@ -25,7 +25,7 @@ async function getPrivacySettings(userId: string) {
 
 export async function generateCloudReply(
   messages: { role: "user" | "assistant"; content: string }[],
-  options: { agent?: SabiAgent; research?: boolean; screenImageBase64?: string; screenImageMime?: string; sandboxWorkspaceId?: string; includeSandboxContext?: boolean } = {},
+  options: { agent?: SabiAgent; research?: boolean; screenImageBase64?: string; screenImageMime?: string; sandboxWorkspaceId?: string; includeSandboxContext?: boolean; sandboxFeatureId?: string } = {},
 ) {
   if (!supabase) throw new Error("Cloud AI is not configured. Offline SABI remains available.");
   const { data: sessionData } = await supabase.auth.getSession();
@@ -44,7 +44,9 @@ export async function generateCloudReply(
   const memoryContext = (memories ?? []).map((memory) =>
     memory.title + ": " + (shouldRedact ? redactPersonalData(memory.content) : memory.content)
   ).join("\n").slice(0, 12000);
-  const extensionInstructions = await getActiveSandboxFeatureInstructions();
+  const extensionInstructions = options.sandboxFeatureId
+    ? await getSandboxFeatureInstructions(options.sandboxFeatureId)
+    : "";
   const sandboxContext = options.includeSandboxContext && options.sandboxWorkspaceId
     ? await getSandboxWorkspaceContext(options.sandboxWorkspaceId)
     : "";
