@@ -33,3 +33,50 @@ export function validateSandboxFile(file: SandboxFile, limits = DEFAULT_SANDBOX_
 export function canDeployProposal(status: "pending" | "approved" | "rejected" | "deployed"): boolean {
   return status === "approved";
 }
+
+/** A deterministic local workspace manager. Persistence is supplied by the host app. */
+export class LocalSandbox {
+  private files = new Map<string, SandboxFile>();
+
+  constructor(initialFiles: readonly SandboxFile[] = [], private readonly limits = DEFAULT_SANDBOX_LIMITS) {
+    for (const file of initialFiles) {
+      const error = validateSandboxFile(file, limits);
+      if (error) throw new Error(error);
+      if (this.files.has(file.path)) throw new Error("Duplicate sandbox path.");
+      this.files.set(file.path, { ...file });
+    }
+    if (this.projectBytes() > limits.maxProjectBytes) throw new Error("Project exceeds the total size limit.");
+  }
+
+  list(): SandboxFile[] {
+    return [...this.files.values()].map((file) => ({ ...file })).sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  read(path: string): SandboxFile | null {
+    const file = this.files.get(path);
+    return file ? { ...file } : null;
+  }
+
+  write(path: string, content: string, now = Date.now()): SandboxFile {
+    const next = { path, content, updatedAt: now };
+    const error = validateSandboxFile(next, this.limits);
+    if (error) throw new Error(error);
+    const previous = this.files.get(path);
+    const nextBytes = this.projectBytes() - (previous ? this.bytes(previous.content) : 0) + this.bytes(content);
+    if (nextBytes > this.limits.maxProjectBytes) throw new Error("Project exceeds the total size limit.");
+    this.files.set(path, next);
+    return { ...next };
+  }
+
+  remove(path: string): boolean {
+    return this.files.delete(path);
+  }
+
+  private projectBytes(): number {
+    return [...this.files.values()].reduce((total, file) => total + this.bytes(file.content), 0);
+  }
+
+  private bytes(value: string): number {
+    return new TextEncoder().encode(value).byteLength;
+  }
+}
