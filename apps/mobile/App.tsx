@@ -24,6 +24,7 @@ import {
   setMemoryPinned, startAgentRun, updatePrivacyPreference,
 } from "./src/lib/account";
 import { decideDeviceAction, requestDeviceAction } from "./src/lib/deviceActions";
+import { classifyOfflineCommand, executeApprovedOfflineCommand } from "./src/lib/offlineCommands";
 import { requestAndroidAssistantRole } from "./src/lib/androidAssistant";
 import {
   createSandboxWorkspace, deleteSandboxFile, listSandboxCheckpoints, listSandboxFiles, listSandboxWorkspaces, renameSandboxFile, restoreSandboxCheckpoint, saveSandboxFile,
@@ -625,44 +626,37 @@ export default function App() {
       await addMessage("assistant", "Cloud AI mode is selected. It requires an internet connection and a configured provider.", "online", targetId);
       return true;
     }
-    if (normalized === "open settings" || normalized === "open device settings") {
+    const offlineCommand = classifyOfflineCommand(command);
+    if (offlineCommand) {
       await addMessage("user", command, mode, targetId);
-      try {
-        await requestDeviceAction("open_settings", "Open SABI app settings", {}, "low");
-        await addMessage("assistant", "I've created a device-action request. Open Settings and approve it before I open SABI app settings.", mode, targetId);
-        setScreen("settings");
-        await refreshAccountData();
-      } catch (error) {
-        await addMessage("assistant", error instanceof Error ? error.message : "Sign in to request device actions.", mode, targetId);
+      if (offlineCommand.type === "tell_time") {
+        await addMessage("assistant", "The local time is " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ".", mode, targetId);
+        return true;
       }
-      return true;
-    }
-    const callMatch = command.match(/^call\s+([+0-9][+0-9 ()-]{5,})$/i);
-    if (callMatch) {
-      await addMessage("user", command, mode, targetId);
-      try {
-        const number = callMatch[1].replace(/[ ()-]/g, "");
-        await requestDeviceAction("dial_number", "Call " + number, { number }, "high");
-        await addMessage("assistant", "Call request created. Review and approve it in Settings before the phone dialer opens.", mode, targetId);
-        setScreen("settings");
-        await refreshAccountData();
-      } catch (error) {
-        await addMessage("assistant", error instanceof Error ? error.message : "I couldn't create that call request.", mode, targetId);
+      if (offlineCommand.type === "help") {
+        await addMessage("assistant", "Offline tasks: call or dial a phone number, prepare an SMS draft, open SABI app settings, check the time, repeat or stop voice, and manage local conversations. Advanced research, coding, and complex questions need Cloud AI.", mode, targetId);
+        return true;
       }
-      return true;
-    }
-    const textMatch = command.match(/^text\s+([+0-9][+0-9 ()-]{5,})\s+saying\s+(.+)$/i);
-    if (textMatch) {
-      await addMessage("user", command, mode, targetId);
-      try {
-        const number = textMatch[1].replace(/[ ()-]/g, "");
-        await requestDeviceAction("compose_message", "Compose text to " + number, { number, message: textMatch[2] }, "medium");
-        await addMessage("assistant", "Message draft request created. Approve it in Settings to open your SMS app with the message ready. SABI will not send it automatically.", mode, targetId);
-        setScreen("settings");
-        await refreshAccountData();
-      } catch (error) {
-        await addMessage("assistant", error instanceof Error ? error.message : "I couldn't create that message request.", mode, targetId);
-      }
+      const actionTitle = offlineCommand.type === "call"
+        ? "Open phone dialer for " + offlineCommand.number + "?"
+        : offlineCommand.type === "compose_sms"
+          ? "Open SMS draft to " + offlineCommand.number + "?"
+          : "Open SABI app settings?";
+      const actionDescription = offlineCommand.type === "call"
+        ? "SABI will open the dialer with this number. You must review and place the call."
+        : offlineCommand.type === "compose_sms"
+          ? "SABI will open your messaging app with a draft. You must review and press Send."
+          : "SABI will open this app's settings page.";
+      Alert.alert(actionTitle, actionDescription, [
+        { text: "Cancel", style: "cancel", onPress: () => { void addMessage("assistant", "Cancelled. No device action was performed.", mode, targetId); } },
+        { text: "Continue", onPress: () => {
+          void executeApprovedOfflineCommand(offlineCommand).then(async (result) => {
+            await addMessage("assistant", result, mode, targetId);
+          }).catch(async (error) => {
+            await addMessage("assistant", error instanceof Error ? error.message : "The device action failed.", mode, targetId);
+          });
+        } },
+      ]);
       return true;
     }
     return false;
