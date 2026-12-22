@@ -28,6 +28,10 @@ import {
   createSandboxWorkspace, listSandboxFiles, listSandboxWorkspaces, saveSandboxFile,
   type SandboxFile, type SandboxWorkspace,
 } from "./src/lib/sandbox";
+import {
+  createSandboxFeature, listSandboxFeatures, setSandboxFeatureStatus,
+  type SandboxFeature,
+} from "./src/lib/sandboxFeatures";
 
 const newId = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
   const r = Math.random() * 16 | 0;
@@ -73,6 +77,10 @@ export default function App() {
   const [sandboxContent, setSandboxContent] = useState("");
   const [sandboxProjectName, setSandboxProjectName] = useState("");
   const [sandboxNewFilePath, setSandboxNewFilePath] = useState("");
+  const [sandboxFeatures, setSandboxFeatures] = useState<SandboxFeature[]>([]);
+  const [featureName, setFeatureName] = useState("");
+  const [featureDescription, setFeatureDescription] = useState("");
+  const [featureInstructions, setFeatureInstructions] = useState("");
   const [email, setEmail] = useState("");
   const [cloudStatus, setCloudStatus] = useState("Not signed in");
   const [modelProgress, setModelProgress] = useState<number | null>(null);
@@ -95,6 +103,7 @@ export default function App() {
     if (sandboxWorkspaceId && workspaces.some((item) => item.id === sandboxWorkspaceId)) {
       const files = await listSandboxFiles(sandboxWorkspaceId);
       setSandboxFiles(files);
+      setSandboxFeatures(await listSandboxFeatures(sandboxWorkspaceId));
       if (sandboxFileId) {
         const selected = files.find((item) => item.id === sandboxFileId);
         if (selected) { setSandboxFilePath(selected.path); setSandboxContent(selected.content); }
@@ -104,6 +113,8 @@ export default function App() {
 
   const openSandboxWorkspace = async (workspace: SandboxWorkspace) => {
     const files = await listSandboxFiles(workspace.id);
+    const features = await listSandboxFeatures(workspace.id);
+    setSandboxFeatures(features);
     setSandboxWorkspaceId(workspace.id);
     setSandboxFiles(files);
     const first = files[0];
@@ -133,6 +144,27 @@ export default function App() {
       setSandboxFileId(selected?.id ?? null);
       Alert.alert("Sandbox", "File saved to encrypted local storage on this device.");
     } catch (error) { Alert.alert("Save failed", error instanceof Error ? error.message : String(error)); }
+  };
+
+  const createSandboxExtension = async () => {
+    if (!sandboxWorkspaceId) return;
+    try {
+      await createSandboxFeature(sandboxWorkspaceId, {
+        version: 1, kind: "assistant_instruction", name: featureName,
+        description: featureDescription, instructions: featureInstructions,
+      });
+      setFeatureName(""); setFeatureDescription(""); setFeatureInstructions("");
+      setSandboxFeatures(await listSandboxFeatures(sandboxWorkspaceId));
+      Alert.alert("Extension created", "It is stored in the sandbox as a draft. Review and approve it before activation.");
+    } catch (error) { Alert.alert("Extension", error instanceof Error ? error.message : String(error)); }
+  };
+
+  const changeSandboxExtensionStatus = async (feature: SandboxFeature, status: "tested" | "available" | "active" | "disabled") => {
+    if (!sandboxWorkspaceId) return;
+    try {
+      await setSandboxFeatureStatus(feature.id, sandboxWorkspaceId, status);
+      setSandboxFeatures(await listSandboxFeatures(sandboxWorkspaceId));
+    } catch (error) { Alert.alert("Extension", error instanceof Error ? error.message : String(error)); }
   };
 
   useEffect(() => {
@@ -640,6 +672,33 @@ export default function App() {
           </View>
           {sandboxWorkspaceId && (
             <View style={styles.card}>
+              <Text style={styles.cardTitle}>Sandbox extensions</Text>
+              <Text style={styles.muted}>Extensions are stored separately from the app source. This first runtime supports bounded assistant-instruction extensions, not arbitrary JavaScript or native code.</Text>
+              <TextInput value={featureName} onChangeText={setFeatureName} placeholder="Feature name" placeholderTextColor="#82908a" style={styles.input}/>
+              <TextInput value={featureDescription} onChangeText={setFeatureDescription} placeholder="What does this feature do?" placeholderTextColor="#82908a" style={styles.input}/>
+              <TextInput value={featureInstructions} onChangeText={setFeatureInstructions} placeholder="Describe how SABI should behave when this feature is active…" placeholderTextColor="#82908a" multiline style={[styles.input,styles.memoryInput]}/>
+              <Pressable onPress={() => void createSandboxExtension()} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Create sandbox extension</Text></Pressable>
+              {sandboxFeatures.map((feature) => (
+                <View key={feature.id} style={styles.featureItem}>
+                  <View style={{flex:1,gap:4}}>
+                    <Text style={styles.cardTitle}>{feature.name}</Text>
+                    <Text style={styles.muted}>{feature.description}</Text>
+                    <Text style={styles.featureStatus}>Status: {feature.status.toUpperCase()}</Text>
+                  </View>
+                  <View style={{gap:7}}>
+                    {feature.status === "draft" && <Pressable onPress={() => void changeSandboxExtensionStatus(feature,"tested")}><Text style={styles.actionLink}>Mark reviewed</Text></Pressable>}
+                    {feature.status === "tested" && <Pressable onPress={() => void changeSandboxExtensionStatus(feature,"available")}><Text style={styles.actionLink}>Approve</Text></Pressable>}
+                    {feature.status === "available" && <Pressable onPress={() => void changeSandboxExtensionStatus(feature,"active")}><Text style={styles.actionLink}>Activate</Text></Pressable>}
+                    {feature.status === "active" && <Pressable onPress={() => void changeSandboxExtensionStatus(feature,"disabled")}><Text style={styles.dangerLink}>Deactivate</Text></Pressable>}
+                    {feature.status === "disabled" && <Pressable onPress={() => void changeSandboxExtensionStatus(feature,"active")}><Text style={styles.actionLink}>Reactivate</Text></Pressable>}
+                  </View>
+                </View>
+              ))}
+              {sandboxFeatures.length === 0 && <Text style={styles.muted}>No extensions yet. Create one above.</Text>}
+            </View>
+          )}
+          {sandboxWorkspaceId && (
+            <View style={styles.card}>
               <Text style={styles.cardTitle}>Project files</Text>
               <View style={styles.fileList}>
                 {sandboxFiles.map((file) => (
@@ -894,6 +953,8 @@ const styles = StyleSheet.create({
   link:{color:"#1b6048",fontWeight:"700"},
   settings:{padding:18,gap:12},
   fileList:{flexDirection:"row",flexWrap:"wrap",gap:7},
+  featureItem:{flexDirection:"row",alignItems:"center",gap:10,borderTopWidth:1,borderTopColor:"#edf1ee",paddingTop:12},
+  featureStatus:{fontSize:10,fontWeight:"800",color:"#527565",letterSpacing:.5},
   fileChip:{paddingHorizontal:10,paddingVertical:8,borderRadius:10,backgroundColor:"#f0f3f1"},
   fileChipText:{fontSize:12,color:"#526158",fontWeight:"700"},
   codeEditor:{minHeight:260,maxHeight:520,borderWidth:1,borderColor:"#dce5de",borderRadius:12,padding:12,color:"#20372b",fontFamily:Platform.OS==="ios"?"Menlo":"monospace",fontSize:12,lineHeight:18,backgroundColor:"#fbfcfb"},
