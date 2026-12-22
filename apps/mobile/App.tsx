@@ -567,10 +567,12 @@ export default function App() {
     // Persist locally before presenting the message as committed in the UI.
     await saveMessage(item);
     setMessages((current) => [...current, item]);
-    try {
-      await syncMessageToCloud(targetId, item);
-    } catch {
-      // Local-first guarantee: a temporary sync failure never loses the local message.
+    if (messageMode === "online") {
+      try {
+        await syncMessageToCloud(targetId, item);
+      } catch {
+        // Local-first guarantee: a temporary sync failure never loses the local message.
+      }
     }
     return item;
   };
@@ -584,25 +586,25 @@ export default function App() {
       stopVoiceInput();
       setListening(false);
       stopSpeaking();
-      await addMessage("user", command, mode, targetId);
-      await addMessage("assistant", "Okay, I've stopped speaking.", mode, targetId);
+      await addMessage("user", command, "offline", targetId);
+      await addMessage("assistant", "Okay, I've stopped speaking.", "offline", targetId);
       return true;
     }
     if (normalized === "repeat that" || normalized === "repeat your last answer") {
       const last = [...messages].reverse().find((item) => item.role === "assistant");
       if (last) speakReply(last.content, () => { if (voiceModeRef.current) void startMic(); });
-      await addMessage("user", command, mode, targetId);
-      await addMessage("assistant", last?.content ?? "There isn't an earlier answer to repeat.", mode, targetId);
+      await addMessage("user", command, "offline", targetId);
+      await addMessage("assistant", last?.content ?? "There isn't an earlier answer to repeat.", "offline", targetId);
       return true;
     }
     if (normalized === "show history" || normalized === "open conversation history") {
-      await addMessage("user", command, mode, targetId);
+      await addMessage("user", command, "offline", targetId);
       setConversations(await listConversations());
       setScreen("history");
       return true;
     }
     if (normalized === "new chat" || normalized === "start a new chat") {
-      await addMessage("user", command, mode, targetId);
+      await addMessage("user", command, "offline", targetId);
       const id = newId();
       await createConversation(id);
       setConversationId(id);
@@ -610,7 +612,7 @@ export default function App() {
       return true;
     }
     if (normalized === "switch to offline" || normalized === "offline mode") {
-      await addMessage("user", command, mode, targetId);
+      await addMessage("user", command, "offline", targetId);
       setMode("offline");
       setResearch(false);
       await addMessage("assistant", "Offline quick-task mode is selected. Supported phone actions run locally with your approval. Advanced AI conversations require Cloud AI.", "offline", targetId);
@@ -618,59 +620,59 @@ export default function App() {
     }
     if (normalized === "switch to cloud" || normalized === "cloud mode") {
       setMode("online");
-      await addMessage("user", command, mode, targetId);
+      await addMessage("user", command, "offline", targetId);
       await addMessage("assistant", "Cloud AI mode is selected. It requires an internet connection and a configured provider.", "online", targetId);
       return true;
     }
     const offlineCommand = classifyOfflineCommand(command);
     if (offlineCommand) {
-      await addMessage("user", command, mode, targetId);
+      await addMessage("user", command, "offline", targetId);
       if (offlineCommand.type === "timer") {
         const timerId = await scheduleOfflineTimer(offlineCommand.seconds, offlineCommand.label);
-        await addMessage("assistant", "Your " + offlineCommand.label + " timer is set. SABI will notify you when it finishes, even if you leave the app. (Timer reference: " + timerId.slice(0, 8) + ")", mode, targetId);
+        await addMessage("assistant", "Your " + offlineCommand.label + " timer is set. SABI will notify you when it finishes, even if you leave the app. (Timer reference: " + timerId.slice(0, 8) + ")", "offline", targetId);
         return true;
       }
       if (offlineCommand.type === "calculate") {
         const result = evaluateOfflineExpression(offlineCommand.expression);
-        await addMessage("assistant", String(result), mode, targetId);
+        await addMessage("assistant", String(result), "offline", targetId);
         return true;
       }
       if (offlineCommand.type === "tell_time") {
-        await addMessage("assistant", "The local time is " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ".", mode, targetId);
+        await addMessage("assistant", "The local time is " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ".", "offline", targetId);
         return true;
       }
       if (offlineCommand.type === "help") {
-        await addMessage("assistant", "Offline tasks: call a saved contact or number, prepare an SMS draft, set a timer, calculate, save a local note, open device settings, check the time, repeat or stop voice, and manage local conversations. Research, coding, and complex questions need Cloud AI.", mode, targetId);
+        await addMessage("assistant", "Offline tasks: call a saved contact or number, prepare an SMS draft, set a timer, calculate, save a local note, open device settings, check the time, repeat or stop voice, and manage local conversations. Research, coding, and complex questions need Cloud AI.", "offline", targetId);
         return true;
       }
       if (offlineCommand.type === "save_note") {
         await saveLocalMemory("Quick note", offlineCommand.content);
         await refreshLocalMemories();
-        await addMessage("assistant", "Saved that note securely on this device. It is available without internet.", mode, targetId);
+        await addMessage("assistant", "Saved that note securely on this device. It is available without internet.", "offline", targetId);
         return true;
       }
       if (offlineCommand.type === "compose_sms_contact") {
         try {
           const matches = await findContactPhone(offlineCommand.name);
           if (matches.length === 0) {
-            await addMessage("assistant", "I couldn't find a phone number for " + offlineCommand.name + ". No message was opened or sent.", mode, targetId);
+            await addMessage("assistant", "I couldn't find a phone number for " + offlineCommand.name + ". No message was opened or sent.", "offline", targetId);
           } else if (matches.length > 1) {
-            await addMessage("assistant", "I found multiple contacts named " + offlineCommand.name + ". Say the person's full name so I don't message the wrong person.", mode, targetId);
+            await addMessage("assistant", "I found multiple contacts named " + offlineCommand.name + ". Say the person's full name so I don't message the wrong person.", "offline", targetId);
           } else {
             const contact = matches[0];
             Alert.alert("Prepare SMS to " + contact.name + "?", "SABI will open your SMS app with your draft. You must review it and press Send.", [
-              { text: "Cancel", style: "cancel", onPress: () => { void addMessage("assistant", "Cancelled. No message was sent.", mode, targetId); } },
+              { text: "Cancel", style: "cancel", onPress: () => { void addMessage("assistant", "Cancelled. No message was sent.", "offline", targetId); } },
               { text: "Continue", onPress: () => {
                 void executeApprovedOfflineCommand({ type: "compose_sms", number: contact.number, message: offlineCommand.message }).then(async (result) => {
-                  await addMessage("assistant", result, mode, targetId);
+                  await addMessage("assistant", result, "offline", targetId);
                 }).catch(async (error) => {
-                  await addMessage("assistant", error instanceof Error ? error.message : "The SMS draft could not be opened.", mode, targetId);
+                  await addMessage("assistant", error instanceof Error ? error.message : "The SMS draft could not be opened.", "offline", targetId);
                 });
               } },
             ]);
           }
         } catch (error) {
-          await addMessage("assistant", error instanceof Error ? error.message : "Contact lookup failed.", mode, targetId);
+          await addMessage("assistant", error instanceof Error ? error.message : "Contact lookup failed.", "offline", targetId);
         }
         return true;
       }
@@ -678,24 +680,24 @@ export default function App() {
         try {
           const matches = await findContactPhone(offlineCommand.name);
           if (matches.length === 0) {
-            await addMessage("assistant", "I couldn't find a phone number for " + offlineCommand.name + ". Check the contact name or give me the number. No call was made.", mode, targetId);
+            await addMessage("assistant", "I couldn't find a phone number for " + offlineCommand.name + ". Check the contact name or give me the number. No call was made.", "offline", targetId);
           } else if (matches.length > 1) {
-            await addMessage("assistant", "I found more than one matching contact: " + matches.slice(0, 5).map((item) => item.name).join(", ") + ". Say the person's full name so I don't call the wrong person.", mode, targetId);
+            await addMessage("assistant", "I found more than one matching contact: " + matches.slice(0, 5).map((item) => item.name).join(", ") + ". Say the person's full name so I don't call the wrong person.", "offline", targetId);
           } else {
             const contact = matches[0];
             Alert.alert("Call " + contact.name + "?", "SABI will open your phone dialer with " + contact.number + ". Review it and place the call yourself.", [
-              { text: "Cancel", style: "cancel", onPress: () => { void addMessage("assistant", "Cancelled. No call was made.", mode, targetId); } },
+              { text: "Cancel", style: "cancel", onPress: () => { void addMessage("assistant", "Cancelled. No call was made.", "offline", targetId); } },
               { text: "Continue", onPress: () => {
                 void executeApprovedOfflineCommand({ type: "call", number: contact.number }).then(async (result) => {
-                  await addMessage("assistant", result, mode, targetId);
+                  await addMessage("assistant", result, "offline", targetId);
                 }).catch(async (error) => {
-                  await addMessage("assistant", error instanceof Error ? error.message : "The call action failed.", mode, targetId);
+                  await addMessage("assistant", error instanceof Error ? error.message : "The call action failed.", "offline", targetId);
                 });
               } },
             ]);
           }
         } catch (error) {
-          await addMessage("assistant", error instanceof Error ? error.message : "Contact lookup failed.", mode, targetId);
+          await addMessage("assistant", error instanceof Error ? error.message : "Contact lookup failed.", "offline", targetId);
         }
         return true;
       }
@@ -710,12 +712,12 @@ export default function App() {
           ? "SABI will open your messaging app with a draft. You must review and press Send."
           : "SABI will open this app's settings page.";
       Alert.alert(actionTitle, actionDescription, [
-        { text: "Cancel", style: "cancel", onPress: () => { void addMessage("assistant", "Cancelled. No device action was performed.", mode, targetId); } },
+        { text: "Cancel", style: "cancel", onPress: () => { void addMessage("assistant", "Cancelled. No device action was performed.", "offline", targetId); } },
         { text: "Continue", onPress: () => {
           void executeApprovedOfflineCommand(offlineCommand).then(async (result) => {
-            await addMessage("assistant", result, mode, targetId);
+            await addMessage("assistant", result, "offline", targetId);
           }).catch(async (error) => {
-            await addMessage("assistant", error instanceof Error ? error.message : "The device action failed.", mode, targetId);
+            await addMessage("assistant", error instanceof Error ? error.message : "The device action failed.", "offline", targetId);
           });
         } },
       ]);
