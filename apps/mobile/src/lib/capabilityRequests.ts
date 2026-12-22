@@ -88,9 +88,9 @@ export function detectCapabilityGapFromReply(prompt: string, reply: string) {
     "i'm unable to perform", "i am unable to perform",
   ];
   const hasGapSignal = signals.some((signal) => normalizedReply.includes(signal));
-  const hasActionIntent = /\\b(send|message|call|book|schedule|create|edit|upload|download|open|control|connect|integrate|transcribe|translate|scan|generate|export|share)\\b/i.test(prompt);
+  const hasActionIntent = /\b(send|message|call|book|schedule|create|edit|upload|download|open|control|connect|integrate|transcribe|translate|scan|generate|export|share)\b/i.test(prompt);
   if (!hasGapSignal || !hasActionIntent) return null;
-  const clean = prompt.replace(/\\s+/g, " ").trim();
+  const clean = prompt.replace(/\s+/g, " ").trim();
   const title = ("Requested capability: " + clean).slice(0, 100);
   const key = "request_" + clean.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 70);
   return {
