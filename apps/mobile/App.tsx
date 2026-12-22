@@ -1,19 +1,64 @@
-import React from "react";
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useMemo, useState } from "react";
+import { SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import { LocalSandbox, SandboxFile } from "../../packages/sandbox/src";
 
-const features = [
-  { title: "Offline assistant", detail: "Local AI connection · coming next" },
-  { title: "Voice", detail: "Speech input and spoken replies · planned" },
-  { title: "DevSpace sandbox", detail: "A local workspace for safe development · planned" },
-  { title: "Privacy & permissions", detail: "Review access before sensitive actions · planned" }
+const starterFiles: SandboxFile[] = [
+  { path: "README.md", content: "# My DevSpace\\n\\nThis is your private local workspace. Start by editing this file.", updatedAt: Date.now() },
+  { path: "index.html", content: "<!doctype html>\\n<html>\\n  <head><title>My project</title></head>\\n  <body><h1>Hello DevSpace</h1></body>\\n</html>", updatedAt: Date.now() }
 ];
 
 export default function App() {
+  const workspace = useMemo(() => new LocalSandbox(starterFiles), []);
+  const [files, setFiles] = useState<SandboxFile[]>(() => workspace.list());
+  const [selectedPath, setSelectedPath] = useState("README.md");
+  const [draft, setDraft] = useState(starterFiles[0].content);
+  const [notice, setNotice] = useState("Changes stay in this app session for now.");
+
+  const selectFile = (file: SandboxFile) => {
+    setSelectedPath(file.path);
+    setDraft(file.content);
+    setNotice("Editing " + file.path);
+  };
+
+  const saveFile = () => {
+    try {
+      workspace.write(selectedPath, draft);
+      setFiles(workspace.list());
+      setNotice("Saved locally for this session.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not save file.");
+    }
+  };
+
+  const createFile = () => {
+    const path = "notes-" + (files.length + 1) + ".md";
+    try {
+      const file = workspace.write(path, "# New note\\n\\nWrite your ideas here.");
+      setFiles(workspace.list());
+      selectFile(file);
+      setNotice("Created " + path);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not create file.");
+    }
+  };
+
+  const deleteFile = () => {
+    if (files.length <= 1) {
+      setNotice("Keep at least one file in your workspace.");
+      return;
+    }
+    workspace.remove(selectedPath);
+    const remaining = workspace.list();
+    setFiles(remaining);
+    selectFile(remaining[0]);
+    setNotice("Deleted " + selectedPath);
+  };
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar style="dark" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <View style={styles.mark}><Text style={styles.markText}>S</Text></View>
           <View>
@@ -22,51 +67,105 @@ export default function App() {
           </View>
           <View style={styles.localBadge}><Text style={styles.localText}>LOCAL-FIRST</Text></View>
         </View>
+
         <View style={styles.hero}>
-          <Text style={styles.eyebrow}>WELCOME TO SABI</Text>
-          <Text style={styles.heading}>What can I help you with?</Text>
-          <Text style={styles.body}>Your private assistant workspace is being prepared. Offline capabilities will be connected before any online API providers.</Text>
-          <View style={styles.input}><Text style={styles.placeholder}>Offline assistant is not connected yet</Text></View>
-          <Text style={styles.note}>No message is sent or stored by this preview.</Text>
+          <Text style={styles.eyebrow}>DEVSPACE WORKSPACE</Text>
+          <Text style={styles.heading}>Build something useful.</Text>
+          <Text style={styles.body}>Your local project area is ready for basic file work. Files are held in app memory in this preview; persistent device storage and code execution are not connected yet.</Text>
+          <View style={styles.stats}>
+            <View><Text style={styles.statValue}>{files.length}</Text><Text style={styles.statLabel}>FILES</Text></View>
+            <View><Text style={styles.statValue}>5 MB</Text><Text style={styles.statLabel}>PROJECT LIMIT</Text></View>
+            <View><Text style={styles.statValue}>LOCAL</Text><Text style={styles.statLabel}>WORKSPACE</Text></View>
+          </View>
         </View>
-        <Text style={styles.section}>WORKSPACE</Text>
-        {features.map((item) => (
-          <View key={item.title} style={styles.card}>
-            <View style={styles.dot} />
-            <View style={styles.cardText}>
-              <Text style={styles.cardTitle}>{item.title}</Text>
-              <Text style={styles.cardDetail}>{item.detail}</Text>
+
+        <View style={styles.sectionRow}>
+          <Text style={styles.section}>PROJECT FILES</Text>
+          <TouchableOpacity style={styles.smallButton} onPress={createFile}><Text style={styles.smallButtonText}>+ New file</Text></TouchableOpacity>
+        </View>
+        <View style={styles.fileList}>
+          {files.map((file) => (
+            <TouchableOpacity key={file.path} onPress={() => selectFile(file)} style={[styles.fileRow, selectedPath === file.path && styles.fileSelected]}>
+              <Text style={styles.fileIcon}>{file.path.endsWith(".html") ? "◇" : "▤"}</Text>
+              <Text style={[styles.fileName, selectedPath === file.path && styles.fileNameSelected]}>{file.path}</Text>
+              <Text style={styles.fileArrow}>›</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <View style={styles.editor}>
+          <View style={styles.editorHeader}>
+            <View><Text style={styles.editorTitle}>{selectedPath}</Text><Text style={styles.editorSub}>LOCAL EDITOR</Text></View>
+            <View style={styles.actions}>
+              <TouchableOpacity onPress={deleteFile} style={styles.deleteButton}><Text style={styles.deleteText}>Delete</Text></TouchableOpacity>
+              <TouchableOpacity onPress={saveFile} style={styles.saveButton}><Text style={styles.saveText}>Save</Text></TouchableOpacity>
             </View>
           </View>
-        ))}
-        <Text style={styles.footer}>DEVSPACE · EARLY DEVELOPMENT BUILD</Text>
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            multiline
+            textAlignVertical="top"
+            autoCapitalize="none"
+            autoCorrect={false}
+            spellCheck={false}
+            style={styles.codeInput}
+          />
+          <Text style={styles.notice}>{notice}</Text>
+        </View>
+
+        <View style={styles.nextCard}>
+          <Text style={styles.section}>SABI AI STATUS</Text>
+          <Text style={styles.cardTitle}>Offline model · Voice · Device actions</Text>
+          <Text style={styles.cardDetail}>These are not connected yet. We are building the local workspace foundation first, then persistence, offline AI and voice services. No API keys are required for this stage.</Text>
+        </View>
+        <Text style={styles.footer}>DEVSPACE · LOCAL WORKSPACE PREVIEW</Text>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F6F8FB" },
-  content: { padding: 22, paddingTop: 28, paddingBottom: 40 },
-  header: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 32 },
-  mark: { width: 44, height: 44, borderRadius: 14, backgroundColor: "#172B4D", alignItems: "center", justifyContent: "center" },
+  safe: { flex: 1, backgroundColor: "#F5F7FA" },
+  content: { padding: 18, paddingTop: 24, paddingBottom: 40 },
+  header: { flexDirection: "row", alignItems: "center", gap: 11, marginBottom: 22 },
+  mark: { width: 42, height: 42, borderRadius: 13, backgroundColor: "#172B4D", alignItems: "center", justifyContent: "center" },
   markText: { color: "#FFFFFF", fontSize: 23, fontWeight: "800" },
-  brand: { color: "#172B4D", fontSize: 18, fontWeight: "800", letterSpacing: 1 },
-  subtitle: { color: "#738096", fontSize: 12, marginTop: 2 },
-  localBadge: { marginLeft: "auto", borderRadius: 20, backgroundColor: "#E7F3EC", paddingHorizontal: 10, paddingVertical: 6 },
-  localText: { color: "#28734B", fontSize: 9, fontWeight: "800", letterSpacing: 0.7 },
-  hero: { backgroundColor: "#FFFFFF", borderRadius: 22, padding: 22, borderWidth: 1, borderColor: "#E7ECF2", marginBottom: 28 },
-  eyebrow: { color: "#5375A4", fontSize: 10, fontWeight: "800", letterSpacing: 1.4, marginBottom: 12 },
-  heading: { color: "#172B4D", fontSize: 27, lineHeight: 34, fontWeight: "800", marginBottom: 10 },
-  body: { color: "#65738A", fontSize: 14, lineHeight: 22 },
-  input: { borderWidth: 1, borderColor: "#E1E7EF", backgroundColor: "#F8FAFC", borderRadius: 12, padding: 15, marginTop: 22 },
-  placeholder: { color: "#9AA6B6", fontSize: 12 },
-  note: { color: "#9AA6B6", fontSize: 10, marginTop: 9 },
-  section: { color: "#8793A5", fontSize: 10, fontWeight: "800", letterSpacing: 1.3, marginBottom: 12 },
-  card: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E7ECF2", borderRadius: 15, padding: 16, marginBottom: 10, flexDirection: "row", alignItems: "center", gap: 12 },
-  dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: "#7695C1" },
-  cardText: { flex: 1 },
-  cardTitle: { color: "#243852", fontSize: 14, fontWeight: "700" },
-  cardDetail: { color: "#8793A5", fontSize: 11, marginTop: 4 },
-  footer: { color: "#A0AABA", fontSize: 9, letterSpacing: 1, textAlign: "center", marginTop: 24 }
+  brand: { color: "#172B4D", fontSize: 17, fontWeight: "800", letterSpacing: 1 },
+  subtitle: { color: "#738096", fontSize: 11, marginTop: 2 },
+  localBadge: { marginLeft: "auto", borderRadius: 20, backgroundColor: "#E7F3EC", paddingHorizontal: 9, paddingVertical: 6 },
+  localText: { color: "#28734B", fontSize: 9, fontWeight: "800", letterSpacing: 0.5 },
+  hero: { backgroundColor: "#FFFFFF", borderRadius: 20, padding: 19, borderWidth: 1, borderColor: "#E5EAF0", marginBottom: 23 },
+  eyebrow: { color: "#5375A4", fontSize: 9, fontWeight: "800", letterSpacing: 1.3, marginBottom: 9 },
+  heading: { color: "#172B4D", fontSize: 25, fontWeight: "800", marginBottom: 8 },
+  body: { color: "#65738A", fontSize: 12, lineHeight: 19 },
+  stats: { flexDirection: "row", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: "#EEF1F5", marginTop: 18, paddingTop: 14 },
+  statValue: { color: "#203653", fontSize: 15, fontWeight: "800" },
+  statLabel: { color: "#94A0B0", fontSize: 8, fontWeight: "700", marginTop: 4, letterSpacing: 0.6 },
+  sectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
+  section: { color: "#8793A5", fontSize: 9, fontWeight: "800", letterSpacing: 1.2 },
+  smallButton: { backgroundColor: "#E9EFF8", borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 },
+  smallButtonText: { color: "#2F5687", fontSize: 11, fontWeight: "700" },
+  fileList: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 14, padding: 6, marginBottom: 15 },
+  fileRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 11, paddingVertical: 12, borderRadius: 9 },
+  fileSelected: { backgroundColor: "#EEF3FA" },
+  fileIcon: { color: "#6381A9", fontSize: 16, width: 25 },
+  fileName: { color: "#526176", fontSize: 12, flex: 1 },
+  fileNameSelected: { color: "#203B60", fontWeight: "700" },
+  fileArrow: { color: "#9AA6B6", fontSize: 20 },
+  editor: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 15, padding: 13, marginBottom: 15 },
+  editorHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
+  editorTitle: { color: "#243852", fontSize: 12, fontWeight: "800" },
+  editorSub: { color: "#A0AABA", fontSize: 8, letterSpacing: 1, marginTop: 3 },
+  actions: { flexDirection: "row", gap: 7 },
+  deleteButton: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: "#F8EEEE" },
+  deleteText: { color: "#A04B4B", fontSize: 10, fontWeight: "700" },
+  saveButton: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 8, backgroundColor: "#203B60" },
+  saveText: { color: "#FFFFFF", fontSize: 10, fontWeight: "700" },
+  codeInput: { minHeight: 180, backgroundColor: "#F7F9FC", borderRadius: 10, padding: 12, color: "#30425A", fontSize: 12, lineHeight: 19, fontFamily: "monospace" },
+  notice: { color: "#8793A5", fontSize: 9, marginTop: 9 },
+  nextCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 15, padding: 15, marginTop: 4 },
+  cardTitle: { color: "#263A55", fontSize: 13, fontWeight: "700", marginTop: 9 },
+  cardDetail: { color: "#7C899B", fontSize: 11, lineHeight: 17, marginTop: 6 },
+  footer: { color: "#A0AABA", fontSize: 8, letterSpacing: 1, textAlign: "center", marginTop: 22 }
 });
