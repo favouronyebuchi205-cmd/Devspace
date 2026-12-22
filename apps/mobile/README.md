@@ -6,6 +6,7 @@ Mobile-first SABI client built with Expo / React Native. This branch focuses on 
 
 - Expo native Android and iOS app configuration with a shared React Native interface.
 - Local-first conversation persistence in SQLCipher-encrypted SQLite, with the database key stored in iOS Keychain / Android Keystore through SecureStore. Includes history list, reload after restart, local deletion, and on-device search across conversation titles and message contents.
+- User-managed local memory notes stored in the encrypted on-device database. Offline AI receives up to 20 notes (maximum 6,000 characters) as contextual memory; notes remain local and are never uploaded by this feature.
 - Optional cross-device conversation sync for signed-in Supabase users. It is off by default; local history works without an account.
 - Cloud-first assistant experience: chat does not require downloading a local language model. This is the primary path for lower-memory Android phones (including a 2 GB RAM target) and iPhones.
 - Optional on-device GGUF inference through `llama.rn` / llama.cpp, with iOS Metal acceleration and Android CPU fallback. Local inference is gated below 4 GB RAM; it is not required for normal SABI use.
@@ -18,7 +19,7 @@ Mobile-first SABI client built with Expo / React Native. This branch focuses on 
 - User-selected screenshot picker and JPEG normalization on both platforms. Screenshot previews stay in a purgeable app cache, are not persisted into chat history or cloud storage, and are sent to cloud vision only after the user taps Send.
 - Cloud AI Edge Function using the OpenAI Responses API, with model routing, optional web research, screenshot vision, saved-memory context, and per-user rate limiting.
 - Specialist prompt modes: general, researcher, coder, planner, and writer. These are focused modes, not autonomous multi-agent orchestration.
-- User-managed cloud memories with pin/delete controls.
+- User-managed cloud memories with pin/delete controls. Cloud memories are separate from local offline memories.
 - Privacy dashboard: personal-data redaction before cloud AI and cloud history sync, opt-in cloud history, consent preference, and local/cloud history deletion.
 - User-approved device-action requests for opening SABI app settings, opening the phone dialer, and preparing an SMS draft. SABI does not automatically place calls or send SMS.
 - Agent-run and device-action activity history.
