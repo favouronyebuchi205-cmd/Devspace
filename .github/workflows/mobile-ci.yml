@@ -5,6 +5,9 @@ on:
     branches: [main, mobile-first-sabi]
     paths:
       - "apps/mobile/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
       - ".github/workflows/mobile-ci.yml"
   pull_request:
     branches: [main]
@@ -15,9 +18,6 @@ on:
 jobs:
   android:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/mobile
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -30,11 +30,11 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: TypeScript check
-        run: npx tsc --noEmit
+        run: npm run typecheck
       - name: Generate Android native project
-        run: npx expo prebuild --platform android --no-install
+        run: npm exec --workspace @sabi/mobile -- expo prebuild --platform android --no-install
       - name: Build Android debug APK
-        run: cd android && ./gradlew assembleDebug
+        run: cd apps/mobile/android && ./gradlew assembleDebug
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -56,12 +56,12 @@ jobs:
       - name: TypeScript check
         run: npx tsc --noEmit
       - name: Generate iOS native project
-        run: npx expo prebuild --platform ios --no-install
+        run: npm exec --workspace @sabi/mobile -- expo prebuild --platform ios --no-install
       - name: Install CocoaPods
-        run: cd ios && pod install
+        run: cd apps/mobile/ios && pod install
       - name: Compile iOS simulator app
         run: |
-          cd ios
+          cd apps/mobile/ios
           WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" | head -n 1)
           SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" 2>/dev/null | awk '/Schemes:/{getline; gsub(/^[ \t]+/, ""); print; exit}')
           xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -sdk iphonesimulator -configuration Debug -derivedDataPath build CODE_SIGNING_ALLOWED=NO
