@@ -534,8 +534,10 @@ export default function App() {
             void Promise.allSettled([pushLocalHistory(), pullCloudHistory()]);
           }
         }
-        const initialUrl = await Linking.getInitialURL().catch(() => null);
-        if (!cancelled && initialUrl) await openDeepLink(initialUrl);
+        // Deep-link auth exchange may require the network; never hold local startup for it.
+        void Linking.getInitialURL().then((initialUrl) => {
+          if (!cancelled && initialUrl) void openDeepLink(initialUrl);
+        }).catch(() => {});
       } catch (error) {
         if (!cancelled) {
           setBootError(error instanceof Error ? error.message : String(error));
