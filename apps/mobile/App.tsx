@@ -15,7 +15,7 @@ import {
   clearLocalHistory, createConversation, deleteConversation, getOrCreateLatestConversation, listConversations, searchConversations,
   loadMessages, saveMessage, listLocalMemories, saveLocalMemory, deleteLocalMemory, getLocalMemoryContext, type LocalMemory, type ChatMessage,
 } from "./src/lib/localStore";
-import { downloadStarterModel, generateOfflineReply, getLocalModelUri, setLocalModelUri, unloadLocalModel, verifyLocalModel, clearLocalModelUri } from "./src/lib/offlineAI";
+import { downloadStarterModel, generateOfflineReply, getLocalModelUri, isLocalModelReady, setLocalModelUri, unloadLocalModel, verifyLocalModel, clearLocalModelUri } from "./src/lib/offlineAI";
 import { generateCloudReply, pullCloudHistory, pushLocalHistory, syncMessageToCloud, type SabiAgent } from "./src/lib/cloudAI";
 import { startVoiceInput, stopVoiceInput, speakReply, stopSpeaking } from "./src/lib/voice";
 import { supabase, isCloudConfigured } from "./src/lib/supabase";
@@ -521,7 +521,8 @@ export default function App() {
         setConversationId(id);
         setMessages(history);
         try {
-          setModelUri(await getLocalModelUri());
+          const savedModelUri = await getLocalModelUri();
+          setModelUri(savedModelUri && await isLocalModelReady() ? savedModelUri : null);
         } catch {
           setModelUri(null);
         }
@@ -1474,7 +1475,20 @@ export default function App() {
                 ]);
                 return;
               }
-              setMode("offline");
+              void (async () => {
+                try {
+                  if (!(await isLocalModelReady())) {
+                    setModelUri(null);
+                    Alert.alert("Offline model unavailable", "The saved model file is missing or incomplete. Download or import the compact GGUF model again in Settings.");
+                    setScreen("settings");
+                    return;
+                  }
+                  setMode("offline");
+                  setResearch(false);
+                } catch (error) {
+                  Alert.alert("Offline model check failed", error instanceof Error ? error.message : String(error));
+                }
+              })();
             }} disabled={!offlineRamSupported} style={[styles.modeChip, mode === "offline" && styles.modeActive, !offlineRamSupported && styles.disabled]}><Text style={[styles.modeText, mode === "offline" && styles.modeTextActive]}>Offline AI</Text></Pressable>
             <Pressable onPress={() => setMode("online")} style={[styles.modeChip, mode === "online" && styles.modeActive]}><Text style={[styles.modeText, mode === "online" && styles.modeTextActive]}>Cloud AI</Text></Pressable>
             <Text style={styles.modeHint}>{!offlineRamSupported ? "2 GB+ compact model" : mode === "offline" ? (modelUri ? "On-device" : "Model needed") : "Internet required"}</Text>
