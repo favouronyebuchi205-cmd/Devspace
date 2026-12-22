@@ -23,6 +23,15 @@ Mobile-first SABI client built with Expo / React Native. This branch focuses on 
 - User-approved device-action requests for opening SABI app settings, opening the phone dialer, and preparing an SMS draft. SABI does not automatically place calls or send SMS.
 - Agent-run and device-action activity history.
 - GitHub Actions workflow for Android APK and iOS simulator validation.
+- Local SABI Sandbox workspace and file manager, stored in the encrypted on-device database and separate from the stable app source.
+- Sandbox extension registry with draft → reviewed → approved → active/disabled lifecycle. Activating an extension does not merge or rewrite the mobile app code.
+- Active assistant-instruction extensions are passed to Cloud AI as bounded, scoped configuration; they cannot override privacy, safety, or approval requirements.
+- Explicit opt-in to share the selected sandbox workspace with Cloud AI. Common secret files and build/dependency folders are filtered before the selected text context is sent.
+- Static HTML preview inside a restricted WebView with JavaScript, file access, storage, and external navigation disabled. This is a preview, not a general code execution engine.
+
+## Sandbox boundaries and next milestones
+
+The current sandbox stores and previews project files and manages separately activated assistant extensions. It does not yet execute arbitrary JavaScript, Python, native code, or install arbitrary app plugins. A real execution engine must run in a disposable, network-restricted worker/container with CPU, memory, time, and filesystem limits; preview output must be isolated from the app. Deployment remains a separate, explicit approval step. No provider API key is required for the local workspace and extension registry.
 
 ## Install and run
 
