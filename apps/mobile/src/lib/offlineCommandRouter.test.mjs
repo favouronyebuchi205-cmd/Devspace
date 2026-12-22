@@ -46,3 +46,22 @@ test("routes SMS to a saved contact and local note commands offline", () => {
   assert.deepEqual(classifyOfflineCommand("text Mum saying I will be late"), { type: "compose_sms_contact", name: "Mum", message: "I will be late" });
   assert.deepEqual(classifyOfflineCommand("remember buy groceries"), { type: "save_note", content: "buy groceries" });
 });
+
+test("accepts common timer phrasing and rejects unsafe durations", () => {
+  assert.deepEqual(classifyOfflineCommand("set timer for 2 hours"), { type: "timer", seconds: 7200, label: "2 hours" });
+  assert.equal(classifyOfflineCommand("set timer for 0 seconds"), null);
+  assert.equal(classifyOfflineCommand("set timer for 25 hours"), null);
+});
+
+test("supports device settings, local notes, and contact SMS intents", () => {
+  assert.deepEqual(classifyOfflineCommand("go to device settings"), { type: "open_settings" });
+  assert.deepEqual(classifyOfflineCommand("save note call the bank tomorrow"), { type: "save_note", content: "call the bank tomorrow" });
+  assert.deepEqual(classifyOfflineCommand("message Dad saying I am outside"), { type: "compose_sms_contact", name: "Dad", message: "I am outside" });
+});
+
+test("calculator rejects unsupported syntax and oversized results", async () => {
+  const { evaluateOfflineExpression } = await import("./offlineCommandRouter.ts");
+  assert.throws(() => evaluateOfflineExpression("2 ** 8"));
+  assert.throws(() => evaluateOfflineExpression("1 / (3 - 3)"), /zero/);
+  assert.throws(() => evaluateOfflineExpression("99999999999999 * 99999999999999"), /invalid or too large/);
+});
