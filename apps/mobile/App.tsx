@@ -643,6 +643,37 @@ export default function App() {
         await addMessage("assistant", "Offline tasks: call or dial a phone number, prepare an SMS draft, open SABI app settings, check the time, repeat or stop voice, and manage local conversations. Advanced research, coding, and complex questions need Cloud AI.", mode, targetId);
         return true;
       }
+      if (offlineCommand.type === "save_note") {
+        await saveLocalMemory("Quick note", offlineCommand.content);
+        await refreshLocalMemories();
+        await addMessage("assistant", "Saved that note securely on this device. It is available without internet.", mode, targetId);
+        return true;
+      }
+      if (offlineCommand.type === "compose_sms_contact") {
+        try {
+          const matches = await findContactPhone(offlineCommand.name);
+          if (matches.length === 0) {
+            await addMessage("assistant", "I couldn't find a phone number for " + offlineCommand.name + ". No message was opened or sent.", mode, targetId);
+          } else if (matches.length > 1) {
+            await addMessage("assistant", "I found multiple contacts named " + offlineCommand.name + ". Say the person's full name so I don't message the wrong person.", mode, targetId);
+          } else {
+            const contact = matches[0];
+            Alert.alert("Prepare SMS to " + contact.name + "?", "SABI will open your SMS app with your draft. You must review it and press Send.", [
+              { text: "Cancel", style: "cancel", onPress: () => { void addMessage("assistant", "Cancelled. No message was sent.", mode, targetId); } },
+              { text: "Continue", onPress: () => {
+                void executeApprovedOfflineCommand({ type: "compose_sms", number: contact.number, message: offlineCommand.message }).then(async (result) => {
+                  await addMessage("assistant", result, mode, targetId);
+                }).catch(async (error) => {
+                  await addMessage("assistant", error instanceof Error ? error.message : "The SMS draft could not be opened.", mode, targetId);
+                });
+              } },
+            ]);
+          }
+        } catch (error) {
+          await addMessage("assistant", error instanceof Error ? error.message : "Contact lookup failed.", mode, targetId);
+        }
+        return true;
+      }
       if (offlineCommand.type === "call_contact") {
         try {
           const matches = await findContactPhone(offlineCommand.name);
