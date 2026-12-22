@@ -82,20 +82,15 @@ export async function setSandboxFeatureStatus(
   if (changes !== 1) throw new Error("The extension changed while you were editing it. Refresh and try again.");
 }
 
-export async function getActiveSandboxFeatureInstructions(): Promise<string> {
+export async function getSandboxFeatureInstructions(featureId: string): Promise<string> {
   const db = await getDatabase();
-  const rows = await db.getAllAsync<{manifest_json:string}>(
-    "SELECT manifest_json FROM sandbox_features WHERE status='active' ORDER BY created_at ASC LIMIT 8",
+  const row = await db.getFirstAsync<{manifest_json:string;status:string}>(
+    "SELECT manifest_json,status FROM sandbox_features WHERE id=?",
+    featureId,
   );
-  const blocks: string[] = [];
-  for (const row of rows) {
-    try {
-      const manifest = JSON.parse(row.manifest_json) as SandboxFeatureManifest;
-      const safe = validateManifest(manifest);
-      blocks.push("Extension: " + safe.name + "\n" + safe.instructions);
-    } catch {
-      // Ignore invalid or tampered extension manifests.
-    }
+  if (!row || !["tested","available","active"].includes(row.status)) {
+    throw new Error("This sandbox feature must be reviewed before it can be tested.");
   }
-  return blocks.join("\n\n").slice(0, 10000);
+  const manifest = validateManifest(JSON.parse(row.manifest_json) as SandboxFeatureManifest);
+  return ("Sandbox-only feature under test: " + manifest.name + "\\n" + manifest.instructions).slice(0, 5000);
 }
