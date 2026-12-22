@@ -77,6 +77,7 @@ export default function App() {
   const [sandboxContent, setSandboxContent] = useState("");
   const [sandboxProjectName, setSandboxProjectName] = useState("");
   const [sandboxNewFilePath, setSandboxNewFilePath] = useState("");
+  const [includeSandboxContext, setIncludeSandboxContext] = useState(false);
   const [sandboxFeatures, setSandboxFeatures] = useState<SandboxFeature[]>([]);
   const [featureName, setFeatureName] = useState("");
   const [featureDescription, setFeatureDescription] = useState("");
@@ -388,6 +389,7 @@ export default function App() {
         ? await generateOfflineReply(history.map(({role,content})=>({role,content})), undefined, agent)
         : await generateCloudReply(history.map(({role,content})=>({role,content})), {
             agent, research, screenImageBase64: imageBase64ToSend ?? undefined, screenImageMime: "image/jpeg",
+            sandboxWorkspaceId: sandboxWorkspaceId ?? undefined, includeSandboxContext,
           });
       const assistantMessage = await addMessage("assistant", reply, mode, activeId);
       await finishAgentRun(runId, "completed", { agent, research, completed: true });
@@ -670,6 +672,17 @@ export default function App() {
             ))}
             {sandboxWorkspaces.length === 0 && <Text style={styles.muted}>No local projects yet. Create one to get started.</Text>}
           </View>
+          {sandboxWorkspaceId && (
+            <View style={styles.card}>
+              <View style={styles.switchRow}>
+                <View style={styles.switchCopy}>
+                  <Text style={styles.cardTitle}>Share project context with SABI</Text>
+                  <Text style={styles.muted}>When enabled, selected text files from this project are sent with Cloud AI requests. Secrets and common build folders are filtered. Off by default.</Text>
+                </View>
+                <Switch value={includeSandboxContext} onValueChange={setIncludeSandboxContext}/>
+              </View>
+            </View>
+          )}
           {sandboxWorkspaceId && (
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Sandbox extensions</Text>
