@@ -2,7 +2,7 @@ import { Linking, Platform } from "react-native";
 import type { OfflineCommand } from "./offlineCommandRouter";
 export { classifyOfflineCommand } from "./offlineCommandRouter";
 
-export async function executeApprovedOfflineCommand(command: Exclude<OfflineCommand, { type: "tell_time" | "help" | "calculate" }>) {
+export async function executeApprovedOfflineCommand(command: Exclude<OfflineCommand, { type: "tell_time" | "help" | "calculate" | "timer" | "call_contact" | "compose_sms_contact" | "save_note" }>) {
   if (command.type === "open_settings") {
     if (Platform.OS === "android") await Linking.sendIntent("android.settings.SETTINGS");
     else await Linking.openSettings();
