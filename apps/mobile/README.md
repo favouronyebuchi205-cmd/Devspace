@@ -30,13 +30,14 @@ Mobile-first SABI client built with Expo / React Native. This branch focuses on 
 - Static HTML preview inside a restricted WebView with JavaScript, file access, storage, and external navigation disabled.
 - Experimental JavaScript preview runs a selected `.js` file in a separate WebView with no native bridge, network access, local file access, or storage, and auto-closes after eight seconds. This is a bounded mobile preview, not a hardened multi-language server-side execution service.
 - Capability-gap intake: supported missing actions (currently WhatsApp message sending) create a persistent local sandbox request instead of pretending the action succeeded.
+- Signed-in capability inbox sync: requests are mirrored to a per-user Supabase table with RLS, active-request deduplication, and Realtime updates across the user's devices. Local encrypted requests remain available offline and sync when the account reconnects.
 - Capability request lifecycle: queued → building → ready for user review → disabled or promotion requested. Users can tell the sandbox to stop/decline a queued or in-progress request, disable a ready capability, or request a separate main-app integration review.
 - The chat UI points users to the Sandbox inbox when a capability request is created. A duplicate request is attached to the existing open work item.
 - No WhatsApp message is sent by this gap detector. It records the request only; it does not yet implement WhatsApp integration or automatically generate working code.
 
 ## Sandbox boundaries and next milestones
 
-The current sandbox stores and previews project files, manages separately activated assistant extensions, and records capability gaps in a local request queue. The autonomous build worker and notification delivery pipeline are not yet connected, so queued requests are not yet automatically converted into working code. It does not yet execute arbitrary JavaScript, Python, native code, or install arbitrary app plugins. A real execution engine must run in a disposable, network-restricted worker/container with CPU, memory, time, and filesystem limits; preview output must be isolated from the app. Deployment remains a separate, explicit approval step. No provider API key is required for the local workspace and extension registry.
+The current sandbox stores and previews project files, manages separately activated assistant extensions, and records capability gaps in a local request queue. The remote queue and live inbox are connected, but the autonomous code-generation/build worker and operating-system push notification delivery pipeline are not yet connected. Requests are not automatically converted into working code; ready-state changes currently appear in the in-app inbox while SABI is running. It does not yet execute arbitrary JavaScript, Python, native code, or install arbitrary app plugins. A real execution engine must run in a disposable, network-restricted worker/container with CPU, memory, time, and filesystem limits; preview output must be isolated from the app. Deployment remains a separate, explicit approval step. No provider API key is required for the local workspace and extension registry.
 
 ## Install and run
 
@@ -75,7 +76,7 @@ Add `OPENAI_API_KEY` as a Supabase Edge Function secret only at the final creden
 - Voice conversation mode listens only while the app is in the foreground and the user has enabled it. There is no always-listening wake-word service.
 - Screen understanding is screenshot-based. Continuous live screen streaming and iOS ReplayKit broadcast are not implemented.
 - The researcher/coder/planner/writer choices are specialist prompt modes with run history; full multi-agent planning/execution is not implemented.
-- The mobile client does not yet connect to the project's secure code-execution sandbox.
+- The mobile client does not yet connect to a hardened remote code-execution sandbox. Experimental short-lived JavaScript preview remains a constrained WebView feature, not a substitute for an isolated worker/container.
 - SMS actions open a message composer and calls open the dialer after approval; neither is automatically sent or placed. Contact-picker and reminders integrations remain future work.
 - Local inference performance depends on handset RAM, CPU/GPU, architecture, and model quantization.
 
