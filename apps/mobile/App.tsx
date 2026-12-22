@@ -26,8 +26,8 @@ import {
 import { decideDeviceAction, requestDeviceAction } from "./src/lib/deviceActions";
 import { requestAndroidAssistantRole } from "./src/lib/androidAssistant";
 import {
-  createSandboxWorkspace, deleteSandboxFile, listSandboxFiles, listSandboxWorkspaces, renameSandboxFile, saveSandboxFile,
-  type SandboxFile, type SandboxWorkspace,
+  createSandboxWorkspace, deleteSandboxFile, listSandboxCheckpoints, listSandboxFiles, listSandboxWorkspaces, renameSandboxFile, restoreSandboxCheckpoint, saveSandboxFile,
+  type SandboxCheckpoint, type SandboxFile, type SandboxWorkspace,
 } from "./src/lib/sandbox";
 import {
   createSandboxFeature, listSandboxFeatures, setSandboxFeatureStatus,
@@ -108,6 +108,7 @@ export default function App() {
   const [screen, setScreen] = useState<"chat" | "settings" | "history" | "sandbox">("chat");
   const [sandboxWorkspaces, setSandboxWorkspaces] = useState<SandboxWorkspace[]>([]);
   const [sandboxFiles, setSandboxFiles] = useState<SandboxFile[]>([]);
+  const [sandboxCheckpoints, setSandboxCheckpoints] = useState<SandboxCheckpoint[]>([]);
   const [sandboxWorkspaceId, setSandboxWorkspaceId] = useState<string | null>(null);
   const [sandboxFileId, setSandboxFileId] = useState<string | null>(null);
   const [sandboxFilePath, setSandboxFilePath] = useState("README.md");
@@ -201,6 +202,7 @@ export default function App() {
     setSandboxFiles(files);
     const first = files[0];
     setSandboxFileId(first?.id ?? null);
+    setSandboxCheckpoints(first ? await listSandboxCheckpoints(first.id, workspace.id) : []);
     setSandboxFilePath(first?.path ?? "README.md");
     setSandboxContent(first?.content ?? "");
   };
@@ -223,9 +225,31 @@ export default function App() {
       const files = await listSandboxFiles(sandboxWorkspaceId);
       setSandboxFiles(files);
       const selected = files.find((item) => item.path === sandboxFilePath);
+      setSandboxCheckpoints(selected ? await listSandboxCheckpoints(selected.id, sandboxWorkspaceId) : []);
       setSandboxFileId(selected?.id ?? null);
       Alert.alert("Sandbox", "File saved to encrypted local storage on this device.");
     } catch (error) { Alert.alert("Save failed", error instanceof Error ? error.message : String(error)); }
+  };
+
+
+  const restoreSelectedSandboxCheckpoint = (checkpoint: SandboxCheckpoint) => {
+    if (!sandboxWorkspaceId || !sandboxFileId) return;
+    Alert.alert("Restore this checkpoint?", "SABI will save the current version as a new checkpoint before restoring the selected version.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Restore version", style: "destructive", onPress: () => {
+        void (async () => {
+          try {
+            await restoreSandboxCheckpoint(checkpoint.id, sandboxFileId, sandboxWorkspaceId);
+            const files = await listSandboxFiles(sandboxWorkspaceId);
+            const selected = files.find((item) => item.id === sandboxFileId);
+            setSandboxFiles(files);
+            if (selected) setSandboxContent(selected.content);
+            setSandboxCheckpoints(await listSandboxCheckpoints(sandboxFileId, sandboxWorkspaceId));
+            Alert.alert("Checkpoint restored", "The selected version is now the current file. The version you replaced was also preserved.");
+          } catch (error) { Alert.alert("Restore failed", error instanceof Error ? error.message : String(error)); }
+        })();
+      }},
+    ]);
   };
 
   const importSandboxTextFile = async () => {
@@ -258,6 +282,7 @@ export default function App() {
       setSandboxFiles(files);
       const imported = files.find((file) => file.path === fileName);
       setSandboxFileId(imported?.id ?? null);
+      setSandboxCheckpoints(imported ? await listSandboxCheckpoints(imported.id, sandboxWorkspaceId) : []);
       setSandboxFilePath(fileName);
       setSandboxContent(content);
       setSandboxPreviewOpen(false);
@@ -276,6 +301,7 @@ export default function App() {
       setSandboxFiles(files);
       if (renamed) {
         setSandboxFileId(renamed.id);
+        setSandboxCheckpoints(await listSandboxCheckpoints(renamed.id, sandboxWorkspaceId));
         setSandboxFilePath(renamed.path);
         setSandboxContent(renamed.content);
       }
@@ -304,6 +330,7 @@ export default function App() {
                 setSandboxFiles(files);
                 const next = files[0] ?? null;
                 setSandboxFileId(next?.id ?? null);
+                setSandboxCheckpoints(next ? await listSandboxCheckpoints(next.id, sandboxWorkspaceId) : []);
                 setSandboxFilePath(next?.path ?? "README.md");
                 setSandboxContent(next?.content ?? "");
                 setSandboxPreviewOpen(false);
@@ -1107,6 +1134,21 @@ export default function App() {
                     onShouldStartLoadWithRequest={(request) => request.url === "about:blank"}
                     style={styles.previewWebView}
                   />
+                </View>
+              )}
+
+              {sandboxFileId && (
+                <View style={{gap:8,marginTop:8}}>
+                  <Text style={styles.sectionTitle}>Version history</Text>
+                  <Text style={styles.muted}>Previous saved versions are kept locally (up to 20 per file). Restoring first preserves your current version.</Text>
+                  {sandboxCheckpoints.length === 0 ? (
+                    <Text style={styles.muted}>No previous versions yet. Save a changed file to create the first checkpoint.</Text>
+                  ) : sandboxCheckpoints.map((checkpoint) => (
+                    <View key={checkpoint.id} style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}>
+                      <Text style={[styles.muted,{flex:1}]}>{new Date(checkpoint.created_at).toLocaleString()} · {checkpoint.content.length.toLocaleString()} characters</Text>
+                      <Pressable onPress={() => restoreSelectedSandboxCheckpoint(checkpoint)} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Restore</Text></Pressable>
+                    </View>
+                  ))}
                 </View>
               )}
               <TextInput value={sandboxContent} onChangeText={setSandboxContent} multiline textAlignVertical="top" autoCapitalize="none" autoCorrect={false} spellCheck={false} style={styles.codeEditor}/>
