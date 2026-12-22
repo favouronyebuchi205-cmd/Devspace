@@ -459,7 +459,7 @@ export default function App() {
         setCapabilityRequests(await listCapabilityRequests());
       }
       const assistantMessage = await addMessage("assistant", inferredGap
-        ? reply + "\n\\nI've also recorded this missing capability in the SABI Sandbox for separate development and review. It is not available yet, and nothing will be added to the main app without your approval."
+        ? reply + "\n\nI've also recorded this missing capability in the SABI Sandbox for separate development and review. It is not available yet, and nothing will be added to the main app without your approval."
         : reply, mode, activeId);
       await finishAgentRun(runId, "completed", { agent, research, completed: true });
       if (imageBase64ToSend) { setScreenImageBase64(null); setScreenImageUri(null); }
