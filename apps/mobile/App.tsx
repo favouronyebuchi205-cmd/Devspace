@@ -38,6 +38,36 @@ import {
   detectMissingCapability, detectCapabilityGapFromReply, type CapabilityRequest, type CapabilityStatus,
 } from "./src/lib/capabilityRequests";
 
+function escapeHtmlAttribute(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+/**
+ * Render user-authored HTML in a script-enabled, opaque-origin iframe.
+ * The iframe receives no same-origin, forms, popups, top-navigation, or
+ * native bridge privileges. Its CSP blocks network, storage-backed workers,
+ * external assets, forms, frames, plugins, and base-URL changes.
+ */
+function buildSandboxPreviewDocument(source: string) {
+  const isolatedDocument =
+    "<!doctype html><html><head>" +
+    "<meta charset='utf-8'>" +
+    "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'\">" +
+    "<meta name='viewport' content='width=device-width, initial-scale=1'>" +
+    "</head><body>" + source + "</body></html>";
+  return (
+    "<!doctype html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'>" +
+    "<style>html,body{margin:0;min-height:100%;background:#fff}iframe{display:block;width:100%;height:100vh;border:0}</style>" +
+    "</head><body><iframe title='SABI sandbox preview' sandbox='allow-scripts' referrerpolicy='no-referrer' srcdoc=\"" +
+    escapeHtmlAttribute(isolatedDocument) +
+    "\"></iframe></body></html>"
+  );
+}
+
 const newId = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
   const r = Math.random() * 16 | 0;
   return (c === "x" ? r : (r & 0x3 | 0x8)).toString(16);
@@ -957,18 +987,20 @@ export default function App() {
               <Text style={styles.muted}>Editing: {sandboxFilePath}</Text>
               {sandboxFilePath.toLowerCase().endsWith(".html") && (
                 <Pressable onPress={() => setSandboxPreviewOpen(!sandboxPreviewOpen)} style={styles.secondaryButton}>
-                  <Text style={styles.secondaryButtonText}>{sandboxPreviewOpen ? "Close HTML preview" : "Preview HTML (scripts off)"}</Text>
+                  <Text style={styles.secondaryButtonText}>{sandboxPreviewOpen ? "Close HTML preview" : "Run HTML preview (offline)"}</Text>
                 </Pressable>
               )}
               {sandboxPreviewOpen && sandboxFilePath.toLowerCase().endsWith(".html") && (
                 <View style={styles.previewFrame}>
-                  <Text style={styles.muted}>Static HTML preview · JavaScript, network, storage, file access and external navigation are disabled. JavaScript projects will run only in a future isolated worker.</Text>
+                  <Text style={styles.muted}>Offline interactive preview. Your HTML and inline JavaScript run inside a sandboxed iframe without same-origin access, network requests, forms, popups, external assets, file access, or app-native bridge access. Use only code you trust; this is a preview, not a hardened server-side execution container.</Text>
                   <WebView
                     key={sandboxFileId + ":" + sandboxContent.length}
                     originWhitelist={["about:blank"]}
-                    source={{ html: "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'\"><meta name='viewport' content='width=device-width, initial-scale=1'>" + sandboxContent }}
-                    javaScriptEnabled={false}
+                    source={{ html: buildSandboxPreviewDocument(sandboxContent) }}
+                    javaScriptEnabled
                     domStorageEnabled={false}
+                    cacheEnabled={false}
+                    incognito
                     allowFileAccess={false}
                     allowFileAccessFromFileURLs={false}
                     allowUniversalAccessFromFileURLs={false}
