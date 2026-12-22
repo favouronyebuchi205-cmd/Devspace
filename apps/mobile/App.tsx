@@ -832,6 +832,16 @@ export default function App() {
       Alert.alert("Unsupported model", "Choose a GGUF model file.");
       return;
     }
+    const fileInfo = await FileSystem.getInfoAsync(asset.uri);
+    const totalMemory = Device.totalMemory ?? 0;
+    if (totalMemory < 2 * 1024 * 1024 * 1024) {
+      Alert.alert("Offline AI unavailable", "This phone reports less than 2 GB RAM. Cloud AI remains available.");
+      return;
+    }
+    if (totalMemory < 4 * 1024 * 1024 * 1024 && (!fileInfo.size || fileInfo.size > 520_000_000)) {
+      Alert.alert("Model too large for this phone", "On a 2–3 GB phone, import a compact GGUF model no larger than 520 MB. The starter model is about 398 MB.");
+      return;
+    }
     const destination = `${FileSystem.documentDirectory}sabi-model.gguf`;
     await FileSystem.copyAsync({ from: asset.uri, to: destination });
     await setLocalModelUri(destination);
@@ -844,7 +854,7 @@ export default function App() {
       setModelProgress(0);
       const uri = await downloadStarterModel((progress) => setModelProgress(progress));
       setModelUri(uri);
-      Alert.alert("Offline SABI is ready", "The 986 MB model is installed. You can now use SABI without internet.");
+      Alert.alert("Offline SABI is ready", "The compact Qwen 0.5B model is installed. You can now test SABI without internet.");
     } catch (error) {
       Alert.alert("Model download failed", error instanceof Error ? error.message : String(error));
     } finally { setModelProgress(null); }
@@ -1040,7 +1050,7 @@ export default function App() {
     allow_model_improvement: false,
     consents: {},
   };
-  const offlineRamSupported = (Device.totalMemory ?? 0) >= 4 * 1024 * 1024 * 1024;
+  const offlineRamSupported = (Device.totalMemory ?? 0) >= 2 * 1024 * 1024 * 1024;
 
   if (bootStatus !== "ready") {
     return (
@@ -1275,8 +1285,8 @@ export default function App() {
           <Text style={styles.sectionTitle}>AI engine</Text>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Offline model</Text>
-            <Text style={styles.muted}>{modelUri ? "A local GGUF model is installed on this device. Offline voice also requires the English on-device speech pack in your phone settings; SABI will not silently send offline-mode audio to an online speech service." : "SABI uses Cloud AI by default so it can run on lower-memory phones. Offline AI needs at least 4 GB of detected RAM and a large model download. Devices with 4–6 GB use reduced inference settings; if RAM cannot be detected, local inference stays disabled."}</Text>
-            <Pressable onPress={downloadModel} disabled={modelProgress !== null} style={styles.primaryButton}><Text style={styles.primaryButtonText}>{modelProgress === null ? "Optional offline model · 986 MB" : `Downloading ${Math.round(modelProgress * 100)}%`}</Text></Pressable>
+            <Text style={styles.muted}>{modelUri ? "A local GGUF model is installed on this device. Offline voice also requires the English on-device speech pack in your phone settings; SABI will not silently send offline-mode audio to an online speech service." : "SABI can use a compact 0.5B offline model on phones reporting at least 2 GB RAM. On 2–3 GB phones, larger models are blocked and context is reduced to protect stability. Phones with 4 GB or more can import larger GGUF models. If RAM cannot be detected, local inference stays disabled."}</Text>
+            <Pressable onPress={downloadModel} disabled={modelProgress !== null} style={styles.primaryButton}><Text style={styles.primaryButtonText}>{modelProgress === null ? "Download compact model · 398 MB" : `Downloading ${Math.round(modelProgress * 100)}%`}</Text></Pressable>
             <Pressable onPress={importModel} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Import a different GGUF model</Text></Pressable>
           </View>
 
@@ -1440,7 +1450,7 @@ export default function App() {
           <View style={styles.modeBar}>
             <Pressable onPress={() => {
               if (!offlineRamSupported) {
-                Alert.alert("Offline AI unavailable", "This device needs at least 4 GB RAM and reliable memory reporting for the current local model. Cloud AI remains available.");
+                Alert.alert("Offline AI unavailable", "This device needs at least 2 GB of detected RAM for the compact local model. Cloud AI remains available.");
                 return;
               }
               if (!modelUri) {
@@ -1453,7 +1463,7 @@ export default function App() {
               setMode("offline");
             }} disabled={!offlineRamSupported} style={[styles.modeChip, mode === "offline" && styles.modeActive, !offlineRamSupported && styles.disabled]}><Text style={[styles.modeText, mode === "offline" && styles.modeTextActive]}>Offline AI</Text></Pressable>
             <Pressable onPress={() => setMode("online")} style={[styles.modeChip, mode === "online" && styles.modeActive]}><Text style={[styles.modeText, mode === "online" && styles.modeTextActive]}>Cloud AI</Text></Pressable>
-            <Text style={styles.modeHint}>{!offlineRamSupported ? "4 GB RAM required" : mode === "offline" ? (modelUri ? "On-device" : "Model needed") : "Internet required"}</Text>
+            <Text style={styles.modeHint}>{!offlineRamSupported ? "2 GB+ compact model" : mode === "offline" ? (modelUri ? "On-device" : "Model needed") : "Internet required"}</Text>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.agentBar}>
             {(["general","researcher","coder","planner","writer"] as SabiAgent[]).map((item) => (
