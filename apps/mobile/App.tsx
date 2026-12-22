@@ -640,7 +640,7 @@ export default function App() {
         return true;
       }
       if (offlineCommand.type === "help") {
-        await addMessage("assistant", "Offline tasks: call or dial a phone number, prepare an SMS draft, open SABI app settings, check the time, repeat or stop voice, and manage local conversations. Advanced research, coding, and complex questions need Cloud AI.", mode, targetId);
+        await addMessage("assistant", "Offline tasks: call a saved contact or number, prepare an SMS draft, set a timer, calculate, save a local note, open device settings, check the time, repeat or stop voice, and manage local conversations. Research, coding, and complex questions need Cloud AI.", mode, targetId);
         return true;
       }
       if (offlineCommand.type === "save_note") {
@@ -1369,7 +1369,7 @@ export default function App() {
           <Text style={styles.sectionTitle}>Cloud account</Text>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{cloudStatus}</Text>
-            <Text style={styles.muted}>{isCloudConfigured ? "Cloud AI and optional account sync require sign-in and a configured server-side AI provider." : "Cloud AI needs an internet connection and account configuration. Offline AI is optional and can be enabled separately."}</Text>
+            <Text style={styles.muted}>{isCloudConfigured ? "Cloud AI and optional account sync require sign-in and a configured server-side AI provider." : "Cloud AI needs an internet connection, account sign-in and a server-side AI provider key. Offline quick commands work without sign-in or an AI model."}</Text>
             <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Email address" style={styles.input}/>
             <Pressable onPress={signIn} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Email me a sign-in link</Text></Pressable>
             {cloudStatus === "Signed in" && <Pressable onPress={signOut} style={styles.dangerButton}><Text style={styles.dangerButtonText}>Sign out</Text></Pressable>}
@@ -1438,9 +1438,9 @@ export default function App() {
 
           <Text style={styles.sectionTitle}>Local SABI memory · works offline</Text>
           <View style={styles.card}>
-            <Text style={styles.muted}>These notes are saved in encrypted storage on this phone. Offline AI can use them as context. They are not uploaded or synchronized.</Text>
+            <Text style={styles.muted}>These notes are saved in encrypted storage on this phone. Offline commands can save and retrieve these notes locally. An optional on-device language model can use them as context. They are not uploaded or synchronized.</Text>
             <TextInput value={localMemoryTitle} onChangeText={setLocalMemoryTitle} placeholder="Memory title" style={styles.input}/>
-            <TextInput value={localMemoryContent} onChangeText={setLocalMemoryContent} placeholder="What should Offline SABI remember?" multiline style={[styles.input,styles.memoryInput]}/>
+            <TextInput value={localMemoryContent} onChangeText={setLocalMemoryContent} placeholder="What should SABI remember locally?" multiline style={[styles.input,styles.memoryInput]}/>
             <Pressable onPress={() => void addLocalMemory()} style={styles.primaryButton}><Text style={styles.primaryButtonText}>Save local memory</Text></Pressable>
             {localMemories.map((memory) => (
               <View key={memory.id} style={styles.memoryItem}>
