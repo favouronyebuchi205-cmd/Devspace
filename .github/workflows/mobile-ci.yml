@@ -4,7 +4,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mobile-ci-${{ github.ref }}
+  group: mobile-ci-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 on:
@@ -129,7 +129,10 @@ jobs:
             adb shell pidof com.devspace.sabi
             adb shell dumpsys meminfo com.devspace.sabi | grep -E 'TOTAL PSS|TOTAL RSS' || true
 
+  # Keep Android APK delivery independent of the slower macOS simulator check.
+  # iOS prebuild remains enabled for pull requests and manual validation.
   ios-prebuild:
+    if: github.event_name != 'push'
     timeout-minutes: 45
     runs-on: macos-latest
     defaults:
