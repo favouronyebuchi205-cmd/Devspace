@@ -10,7 +10,7 @@ const cleanNumber = (value: string) => value.replace(/[ ()-]/g, "");
 export function classifyOfflineCommand(input: string): OfflineCommand | null {
   const command = input.trim();
   const normalized = command.toLowerCase();
-  if (/^(open|go to) (phone )?settings$/.test(normalized)) return { type: "open_settings" };
+  if (/^(open|go to) (phone |device )?settings$/.test(normalized)) return { type: "open_settings" };
   if (/^(what time is it|tell me the time|current time)$/.test(normalized)) return { type: "tell_time" };
   if (/^(what can you do offline|offline help|help offline)$/.test(normalized)) return { type: "help" };
   const callMatch = command.match(/^(call|dial)\\s+([+0-9][+0-9 ()-]{5,})$/i);
