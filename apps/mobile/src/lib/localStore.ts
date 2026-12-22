@@ -56,7 +56,14 @@ export async function getDatabase() {
         "id TEXT PRIMARY KEY NOT NULL, conversation_id TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('user','assistant'))," +
         "content TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'offline', created_at TEXT NOT NULL, attachment_uri TEXT," +
         "FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE);" +
-        "CREATE INDEX IF NOT EXISTS messages_conversation_created ON messages(conversation_id, created_at);"
+        "CREATE INDEX IF NOT EXISTS messages_conversation_created ON messages(conversation_id, created_at);" +
+        "CREATE TABLE IF NOT EXISTS sandbox_workspaces (" +
+        "id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);" +
+        "CREATE TABLE IF NOT EXISTS sandbox_files (" +
+        "id TEXT PRIMARY KEY NOT NULL, workspace_id TEXT NOT NULL, path TEXT NOT NULL, content TEXT NOT NULL DEFAULT ''," +
+        "created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(workspace_id,path)," +
+        "FOREIGN KEY(workspace_id) REFERENCES sandbox_workspaces(id) ON DELETE CASCADE);" +
+        "CREATE INDEX IF NOT EXISTS sandbox_files_workspace_updated ON sandbox_files(workspace_id,updated_at);"
       );
       const columns = await opened.getAllAsync<{name:string}>("PRAGMA table_info(messages)");
       if (!columns.some((column) => column.name === "attachment_uri")) {
