@@ -992,9 +992,19 @@ export default function App() {
   };
 
   const startMic = async () => {
+    if (busy || listening) return;
     setListening(true);
-    await startVoiceInput((transcript) => { setListening(false); void send(transcript, true); },
-      (message) => { setListening(false); Alert.alert("Voice input", message); }, mode === "offline", () => setListening(false));
+    try {
+      await startVoiceInput(
+        (transcript) => { setListening(false); void send(transcript, true); },
+        (message) => { setListening(false); Alert.alert("Voice input", message); },
+        mode === "offline",
+        () => setListening(false),
+      );
+    } catch (error) {
+      setListening(false);
+      Alert.alert("Voice input", error instanceof Error ? error.message : "SABI couldn't start voice input.");
+    }
   };
 
   useEffect(() => {
