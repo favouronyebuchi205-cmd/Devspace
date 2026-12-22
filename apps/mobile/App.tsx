@@ -733,19 +733,17 @@ export default function App() {
         setDraft(prompt);
         return;
       }
-      runId = mode === "online" ? await startAgentRun(prompt, agent, research).catch(() => null) : null;
-      await addMessage("user", prompt, mode, activeId, imageUriToSave);
+      runId = await startAgentRun(prompt, agent, research).catch(() => null);
+      await addMessage("user", prompt, "online", activeId, imageUriToSave);
       userMessageSaved = true;
       const history = [...messages, {
         id: "pending", conversationId: activeId, role: "user" as const, content: prompt,
-        createdAt: new Date().toISOString(), mode,
+        createdAt: new Date().toISOString(), mode: "online" as const,
       }];
-      const reply = mode === "offline"
-        ? await generateOfflineReply(history.map(({role,content})=>({role,content})), undefined, agent, await getLocalMemoryContext())
-        : await generateCloudReply(history.map(({role,content})=>({role,content})), {
-            agent, research, screenImageBase64: imageBase64ToSend ?? undefined, screenImageMime: "image/jpeg",
-            sandboxWorkspaceId: sandboxWorkspaceId ?? undefined, includeSandboxContext,
-          });
+      const reply = await generateCloudReply(history.map(({role,content})=>({role,content})), {
+        agent, research, screenImageBase64: imageBase64ToSend ?? undefined, screenImageMime: "image/jpeg",
+        sandboxWorkspaceId: sandboxWorkspaceId ?? undefined, includeSandboxContext,
+      });
       const inferredGap = !imageBase64ToSend && mode === "online"
         ? detectCapabilityGapFromReply(prompt, reply)
         : null;
@@ -833,12 +831,12 @@ export default function App() {
       Alert.alert("Offline AI unavailable", "This phone reports less than 2 GB RAM. Cloud AI remains available.");
       return;
     }
-    if (totalMemory < 4 * 1024 * 1024 * 1024 && (!fileInfo.size || fileInfo.size > 520_000_000)) {
+    if (totalMemory < 4 * 1024 * 1024 * 1024 && (!asset.size || asset.size > 520_000_000)) {
       Alert.alert("Model too large for this phone", "On a 2–3 GB phone, import a compact GGUF model no larger than 520 MB. The starter model is about 398 MB.");
       return;
     }
     const destination = `${FileSystem.documentDirectory}sabi-model.gguf`;
-    if (!fileInfo.size || fileInfo.size < 150_000_000) {
+    if (!fileInfo.exists || !asset.size || asset.size < 150_000_000) {
       Alert.alert("Invalid model file", "This file is too small to be a supported GGUF language model.");
       return;
     }
