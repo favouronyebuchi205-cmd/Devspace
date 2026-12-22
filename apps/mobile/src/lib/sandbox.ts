@@ -56,6 +56,26 @@ export async function saveSandboxFile(workspaceId: string, path: string, content
   });
 }
 
+export async function renameSandboxFile(id: string, workspaceId: string, nextPath: string) {
+  const filePath = safePath(nextPath);
+  const db = await getDatabase();
+  await db.withTransactionAsync(async () => {
+    const current = await db.getFirstAsync<{ path: string }>(
+      "SELECT path FROM sandbox_files WHERE id=? AND workspace_id=?", id, workspaceId,
+    );
+    if (!current) throw new Error("This file no longer exists in the selected workspace.");
+    if (current.path === "README.md") throw new Error("The workspace README cannot be renamed.");
+    if (filePath === "README.md") throw new Error("README.md is reserved for the workspace guide.");
+    if (filePath === current.path) return;
+    const collision = await db.getFirstAsync<{ id: string }>(
+      "SELECT id FROM sandbox_files WHERE workspace_id=? AND path=?", workspaceId, filePath,
+    );
+    if (collision) throw new Error("A file with that path already exists.");
+    await db.runAsync("UPDATE sandbox_files SET path=?,updated_at=? WHERE id=? AND workspace_id=?", filePath, new Date().toISOString(), id, workspaceId);
+    await db.runAsync("UPDATE sandbox_workspaces SET updated_at=? WHERE id=?", new Date().toISOString(), workspaceId);
+  });
+}
+
 export async function deleteSandboxFile(id: string, workspaceId: string) {
   const db = await getDatabase();
   await db.runAsync("DELETE FROM sandbox_files WHERE id=? AND workspace_id=? AND path<>'README.md'", id, workspaceId);
