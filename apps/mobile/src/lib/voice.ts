@@ -16,20 +16,24 @@ export async function startVoiceInput(
     return;
   }
 
+  let subscriptionsClosed = false;
+  let cleanupSubscriptions = () => {};
   const resultSub = ExpoSpeechRecognitionModule.addListener("result", (event) => {
     const transcript = event.results?.[0]?.transcript;
     if (transcript && event.isFinal) onText(transcript.trim());
   });
   const errorSub = ExpoSpeechRecognitionModule.addListener("error", (event) => {
+    cleanupSubscriptions();
     onError(event.message || event.error || "Speech recognition failed.");
-  });
-  const endSub = ExpoSpeechRecognitionModule.addListener("end", () => {
-    resultSub.remove();
-    errorSub.remove();
-    endSub.remove();
     onEnd?.();
   });
-  const cleanup = () => {
+  const endSub = ExpoSpeechRecognitionModule.addListener("end", () => {
+    cleanupSubscriptions();
+    onEnd?.();
+  });
+  cleanupSubscriptions = () => {
+    if (subscriptionsClosed) return;
+    subscriptionsClosed = true;
     resultSub.remove();
     errorSub.remove();
     endSub.remove();
@@ -37,7 +41,7 @@ export async function startVoiceInput(
 
   if (preferOffline) {
     if (!ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()) {
-      cleanup();
+      cleanupSubscriptions();
       onError("On-device speech recognition is not supported on this device. Type your message or switch to Cloud AI voice input.");
       return;
     }
@@ -48,12 +52,12 @@ export async function startVoiceInput(
         });
         const installed = locales.installedLocales?.includes("en-US") ?? false;
         if (!installed) {
-          cleanup();
+          cleanupSubscriptions();
           onError("The offline English speech pack is not installed. Download it in Android speech settings, or switch to Cloud AI for online voice input.");
           return;
         }
       } catch {
-        cleanup();
+        cleanupSubscriptions();
         onError("SABI couldn't verify an offline speech pack. Switch to Cloud AI voice input or type your message.");
         return;
       }
@@ -70,7 +74,7 @@ export async function startVoiceInput(
       addsPunctuation: true,
     });
   } catch (error) {
-    cleanup();
+    cleanupSubscriptions();
     onError(error instanceof Error ? error.message : "Could not start speech recognition.");
   }
 }
