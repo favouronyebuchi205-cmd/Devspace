@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { classifyOfflineCommand } from "./offlineCommandRouter.ts";
+
+test("routes a call command locally and normalizes the phone number", () => {
+  assert.deepEqual(classifyOfflineCommand("Call +234 801-234-5678"), { type: "call", number: "+2348012345678" });
+});
+test("routes SMS drafting locally without sending it", () => {
+  assert.deepEqual(classifyOfflineCommand("text 08012345678 saying I am on my way"), { type: "compose_sms", number: "08012345678", message: "I am on my way" });
+});
+test("recognizes local settings and time commands", () => {
+  assert.deepEqual(classifyOfflineCommand("open settings"), { type: "open_settings" });
+  assert.equal(classifyOfflineCommand("what time is it")?.type, "tell_time");
+});
+test("does not misroute advanced prompts to the local command engine", () => {
+  assert.equal(classifyOfflineCommand("research the best phones under 200000 naira"), null);
+  assert.equal(classifyOfflineCommand("write a business plan"), null);
+});
+test("rejects malformed phone numbers", () => {
+  assert.equal(classifyOfflineCommand("call 123"), null);
+});
