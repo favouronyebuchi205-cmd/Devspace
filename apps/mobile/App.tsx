@@ -88,7 +88,7 @@ export default function App() {
   const [featureName, setFeatureName] = useState("");
   const [featureDescription, setFeatureDescription] = useState("");
   const [featureInstructions, setFeatureInstructions] = useState("");
-  const [capabilityRequests, setCapabilityRequests] = useState<CapabilityRequest[]>([]);
+  const [capabilityRequests, setCapabilityRequests] = useState<CapabilityRequest[]>([]);\n  const [sandboxNotifications, setSandboxNotifications] = useState<any[]>([]);\n  const [sandboxJobs, setSandboxJobs] = useState<any[]>([]);
   const [email, setEmail] = useState("");
   const [cloudStatus, setCloudStatus] = useState("Not signed in");
   const [modelProgress, setModelProgress] = useState<number | null>(null);
@@ -785,7 +785,7 @@ export default function App() {
             <Text style={styles.muted}>Previews: restricted HTML and short-lived JavaScript preview only. No arbitrary native/Python execution.</Text>
             <Text style={styles.muted}>Main app: sandbox changes cannot deploy. Integration requires a separate review and your approval.</Text>
           </View>
-          {capabilityRequests.map((request) => (
+          {sandboxNotifications.length > 0 && (\n            <View style={styles.card}>\n              <Text style={styles.cardTitle}>Sandbox notifications</Text>\n              {sandboxNotifications.slice(0,8).map((notification) => (\n                <View key={notification.id} style={styles.featureItem}>\n                  <View style={{flex:1,gap:3}}>\n                    <Text style={styles.cardTitle}>{notification.title}</Text>\n                    <Text style={styles.muted}>{notification.body}</Text>\n                    <Text style={styles.featureStatus}>{new Date(notification.created_at).toLocaleString()}</Text>\n                  </View>\n                  {!notification.read_at && <Text style={styles.actionLink}>NEW</Text>}\n                </View>\n              ))}\n            </View>\n          )}\n          {sandboxJobs.length > 0 && (\n            <View style={styles.card}>\n              <Text style={styles.cardTitle}>Sandbox job queue</Text>\n              {sandboxJobs.slice(0,8).map((job) => (\n                <View key={job.id} style={styles.featureItem}>\n                  <View style={{flex:1,gap:3}}>\n                    <Text style={styles.cardTitle}>{String(job.job_type).replace(/_/g," ")}</Text>\n                    <Text style={styles.featureStatus}>QUEUE STATUS: {String(job.status).toUpperCase()}</Text>\n                  </View>\n                  <Text style={styles.muted}>{new Date(job.created_at).toLocaleDateString()}</Text>\n                </View>\n              ))}\n            </View>\n          )}\n          {capabilityRequests.map((request) => (
             <View key={request.id} style={styles.card}>
               <View style={styles.switchRow}>
                 <View style={styles.switchCopy}>
