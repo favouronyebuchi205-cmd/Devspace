@@ -15,7 +15,7 @@ import {
   clearLocalHistory, createConversation, deleteConversation, getOrCreateLatestConversation, listConversations, searchConversations,
   loadMessages, saveMessage, listLocalMemories, saveLocalMemory, deleteLocalMemory, getLocalMemoryContext, type LocalMemory, type ChatMessage,
 } from "./src/lib/localStore";
-import { downloadStarterModel, generateOfflineReply, getLocalModelUri, setLocalModelUri, unloadLocalModel, verifyLocalModel, getOfflineDeviceSupport } from "./src/lib/offlineAI";
+import { downloadStarterModel, generateOfflineReply, getLocalModelUri, setLocalModelUri, unloadLocalModel, verifyLocalModel, clearLocalModelUri } from "./src/lib/offlineAI";
 import { generateCloudReply, pullCloudHistory, pushLocalHistory, syncMessageToCloud, type SabiAgent } from "./src/lib/cloudAI";
 import { startVoiceInput, stopVoiceInput, speakReply, stopSpeaking } from "./src/lib/voice";
 import { supabase, isCloudConfigured } from "./src/lib/supabase";
@@ -856,7 +856,7 @@ export default function App() {
       Alert.alert("Offline model verified", "SABI successfully loaded this model with its on-device inference engine.");
     } catch (error) {
       if (previousModel) await setLocalModelUri(previousModel);
-      else await SecureStore.deleteItemAsync("sabi.local-model-uri").catch(() => {});
+      else await clearLocalModelUri().catch(() => {});
       await FileSystem.deleteAsync(destination, { idempotent: true }).catch(() => {});
       throw error;
     }
