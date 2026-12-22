@@ -35,7 +35,7 @@ import {
 } from "./src/lib/sandboxFeatures";
 import {
   createCapabilityRequest, listCapabilityRequests, updateCapabilityRequest,
-  detectMissingCapability, type CapabilityRequest, type CapabilityStatus,
+  detectMissingCapability, detectCapabilityGapFromReply, type CapabilityRequest, type CapabilityStatus,
 } from "./src/lib/capabilityRequests";
 
 const newId = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
@@ -451,7 +451,16 @@ export default function App() {
             agent, research, screenImageBase64: imageBase64ToSend ?? undefined, screenImageMime: "image/jpeg",
             sandboxWorkspaceId: sandboxWorkspaceId ?? undefined, includeSandboxContext,
           });
-      const assistantMessage = await addMessage("assistant", reply, mode, activeId);
+      const inferredGap = !imageBase64ToSend && mode === "online"
+        ? detectCapabilityGapFromReply(prompt, reply)
+        : null;
+      if (inferredGap) {
+        await createCapabilityRequest({ ...inferredGap, exampleRequest: prompt });
+        setCapabilityRequests(await listCapabilityRequests());
+      }
+      const assistantMessage = await addMessage("assistant", inferredGap
+        ? reply + "\\n\\nI've also recorded this missing capability in the SABI Sandbox for separate development and review. It is not available yet, and nothing will be added to the main app without your approval."
+        : reply, mode, activeId);
       await finishAgentRun(runId, "completed", { agent, research, completed: true });
       if (imageBase64ToSend) { setScreenImageBase64(null); setScreenImageUri(null); }
       if (assistantMessage.content) speakReply(assistantMessage.content, () => { if (voiceModeRef.current) void startMic(); });
