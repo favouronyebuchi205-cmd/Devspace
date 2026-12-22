@@ -5,7 +5,7 @@ export type SandboxWorkspace = { id: string; name: string; created_at: string; u
 export type SandboxFile = { id: string; workspace_id: string; path: string; content: string; created_at: string; updated_at: string };
 
 function safePath(path: string) {
-  const value = path.trim().replace(/\\\\/g, "/");
+  const value = path.trim().replace(/\\/g, "/");
   if (!value || value.length > 180 || value.startsWith("/") || value.split("/").some((part) => !part || part === "." || part === "..")) {
     throw new Error("Use a relative file path without empty, '.' or '..' segments.");
   }
@@ -27,7 +27,7 @@ export async function createSandboxWorkspace(name: string) {
     await db.runAsync("INSERT INTO sandbox_workspaces (id,name,created_at,updated_at) VALUES (?,?,?,?)", id, label, now, now);
     await db.runAsync(
       "INSERT INTO sandbox_files (id,workspace_id,path,content,created_at,updated_at) VALUES (?,?,?,?,?,?)",
-      Crypto.randomUUID(), id, "README.md", "# " + label + "\\n\\nYour SABI local workspace. Files are stored in encrypted on-device storage.\\n", now, now,
+      Crypto.randomUUID(), id, "README.md", "# " + label + "\n\nYour SABI local workspace. Files are stored in encrypted on-device storage.\n", now, now,
     );
   });
   return id;
