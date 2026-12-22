@@ -19,6 +19,15 @@ export async function getLocalModelUri() {
   return SecureStore.getItemAsync(MODEL_KEY);
 }
 
+export async function clearLocalModelUri() {
+  if (context) {
+    await context.release();
+    context = null;
+    loadedModelUri = null;
+  }
+  await SecureStore.deleteItemAsync(MODEL_KEY);
+}
+
 export async function isLocalModelReady() {
   const uri = await getLocalModelUri();
   if (!uri) return false;
