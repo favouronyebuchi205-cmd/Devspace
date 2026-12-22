@@ -1,11 +1,12 @@
-import { Linking } from "react-native";
+import { Linking, Platform } from "react-native";
 import type { OfflineCommand } from "./offlineCommandRouter";
 export { classifyOfflineCommand } from "./offlineCommandRouter";
 
-export async function executeApprovedOfflineCommand(command: Exclude<OfflineCommand, { type: "tell_time" | "help" }>) {
+export async function executeApprovedOfflineCommand(command: Exclude<OfflineCommand, { type: "tell_time" | "help" | "calculate" }>) {
   if (command.type === "open_settings") {
-    await Linking.openSettings();
-    return "Opened SABI's app settings.";
+    if (Platform.OS === "android") await Linking.sendIntent("android.settings.SETTINGS");
+    else await Linking.openSettings();
+    return "Opened your device settings.";
   }
   if (command.type === "call") {
     await Linking.openURL(`tel:${command.number}`);
