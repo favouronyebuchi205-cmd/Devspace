@@ -76,8 +76,16 @@ export async function downloadStarterModel(onProgress?: (progress: number) => vo
   const destination = directory + STARTER_MODEL_NAME;
   const existing = await FileSystem.getInfoAsync(destination);
   if (existing.exists && existing.size && existing.size > 350_000_000 && existing.size < 520_000_000) {
-    await setLocalModelUri(destination);
-    return destination;
+    const previous = await getLocalModelUri();
+    try {
+      await setLocalModelUri(destination);
+      await verifyLocalModel();
+      return destination;
+    } catch (error) {
+      if (previous) await setLocalModelUri(previous);
+      else await clearLocalModelUri();
+      throw error;
+    }
   }
   if (existing.exists) await FileSystem.deleteAsync(destination, { idempotent: true });
   const task = FileSystem.createDownloadResumable(
@@ -97,8 +105,17 @@ export async function downloadStarterModel(onProgress?: (progress: number) => vo
     await FileSystem.deleteAsync(result.uri, { idempotent: true });
     throw new Error("The downloaded model is incomplete. Please retry on a stable Wi-Fi connection.");
   }
-  await setLocalModelUri(result.uri);
-  return result.uri;
+  const previous = await getLocalModelUri();
+  try {
+    await setLocalModelUri(result.uri);
+    await verifyLocalModel();
+    return result.uri;
+  } catch (error) {
+    if (previous) await setLocalModelUri(previous);
+    else await clearLocalModelUri();
+    await FileSystem.deleteAsync(result.uri, { idempotent: true }).catch(() => {});
+    throw error;
+  }
 }
 
 async function getContext() {
