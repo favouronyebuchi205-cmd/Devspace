@@ -401,6 +401,28 @@ export default function App() {
     let runId: string | null = null;
     try {
       if (!imageBase64ToSend) {
+        const normalizedPrompt = prompt.toLowerCase();
+        const mentionsWhatsApp = /whats\\s*app|whatsapp/.test(normalizedPrompt);
+        const asksToStop = mentionsWhatsApp && /(don't|do not|dont|stop|cancel|remove|disable|no longer|not want)/.test(normalizedPrompt);
+        const asksForMainApp = mentionsWhatsApp && /(main app|sabi app|add it|integrate|include|make it part)/.test(normalizedPrompt);
+        if (asksToStop || asksForMainApp) {
+          const requests = await listCapabilityRequests();
+          const existing = requests.find((item) => item.capability_key === "whatsapp_send_message" &&
+            (asksToStop ? ["queued","building","ready","promotion_requested"].includes(item.status) : ["ready","disabled"].includes(item.status)));
+          if (existing) {
+            const next: CapabilityStatus = asksToStop
+              ? (existing.status === "queued" || existing.status === "building" ? "declined" : "disabled")
+              : "promotion_requested";
+            await updateCapabilityRequest(existing.id, next, prompt);
+            setCapabilityRequests(await listCapabilityRequests());
+            await addMessage("user", prompt, mode, activeId);
+            await addMessage("assistant", asksToStop
+              ? "I've sent your instruction to the sandbox: stop or disable the WhatsApp capability. It will remain separate from the main SABI app."
+              : "I've recorded your request to integrate the WhatsApp capability into the main SABI app. This creates an integration request only; it does not change the app or deploy anything. The implementation must be reviewed and you must approve deployment.",
+              mode, activeId);
+            return;
+          }
+        }
         const missingCapability = detectMissingCapability(prompt);
         if (missingCapability) {
           await addMessage("user", prompt, mode, activeId);
