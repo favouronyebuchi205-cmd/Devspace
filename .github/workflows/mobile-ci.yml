@@ -13,6 +13,9 @@ on:
     branches: [main]
     paths:
       - "apps/mobile/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
       - ".github/workflows/mobile-ci.yml"
 
 jobs:
@@ -43,9 +46,6 @@ jobs:
 
   ios-prebuild:
     runs-on: macos-latest
-    defaults:
-      run:
-        working-directory: apps/mobile
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -54,7 +54,7 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: TypeScript check
-        run: npx tsc --noEmit
+        run: npm run typecheck
       - name: Generate iOS native project
         run: npm exec --workspace @sabi/mobile -- expo prebuild --platform ios --no-install
       - name: Install CocoaPods
