@@ -44,6 +44,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: TypeScript check
         run: npx tsc --noEmit
+      - name: Expo dependency and configuration diagnostics
+        run: npx expo-doctor
       - name: Generate Android native project
         run: npx expo prebuild --platform android --no-install
       - name: Report Android build environment
@@ -95,6 +97,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: TypeScript check
         run: npx tsc --noEmit
+      - name: Expo dependency and configuration diagnostics
+        run: npx expo-doctor
       - name: Generate iOS native project
         run: npx expo prebuild --platform ios --no-install
       - name: Install CocoaPods
