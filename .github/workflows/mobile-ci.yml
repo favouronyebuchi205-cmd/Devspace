@@ -94,6 +94,15 @@ jobs:
             sleep 20
             adb shell pidof com.devspace.sabi
             adb shell dumpsys meminfo com.devspace.sabi | grep -E 'TOTAL PSS|TOTAL RSS' || true
+            # Verify SABI still starts with Wi-Fi and mobile data disabled.
+            adb shell svc wifi disable
+            adb shell svc data disable || true
+            adb shell settings put global airplane_mode_on 1
+            adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true || true
+            adb shell am force-stop com.devspace.sabi
+            adb shell am start -n com.devspace.sabi/.MainActivity
+            sleep 20
+            adb shell pidof com.devspace.sabi
       - name: 4 GB Android emulator install and launch smoke test
         uses: reactivecircus/android-emulator-runner@v2
         with:
