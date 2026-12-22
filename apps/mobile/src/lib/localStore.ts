@@ -126,6 +126,20 @@ export async function listConversations() {
   );
 }
 
+export async function searchConversations(query: string) {
+  const db = await getDatabase();
+  const term = query.trim().slice(0, 120);
+  if (!term) return listConversations();
+  return db.getAllAsync<any>(
+    "SELECT c.id,c.title,c.created_at,c.updated_at," +
+    "(SELECT content FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS preview " +
+    "FROM conversations c WHERE instr(lower(c.title),lower(?))>0 OR EXISTS (" +
+    "SELECT 1 FROM messages match_message WHERE match_message.conversation_id=c.id AND instr(lower(match_message.content),lower(?))>0" +
+    ") ORDER BY c.updated_at DESC LIMIT 200",
+    term, term,
+  );
+}
+
 export async function saveMessage(message: ChatMessage) {
   const db = await getDatabase();
   await db.runAsync(
