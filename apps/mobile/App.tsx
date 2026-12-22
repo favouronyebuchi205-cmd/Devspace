@@ -404,11 +404,13 @@ export default function App() {
       if (!imageBase64ToSend) {
         const normalizedPrompt = prompt.toLowerCase();
         const mentionsWhatsApp = /whats\s*app|whatsapp/.test(normalizedPrompt);
-        const asksToStop = mentionsWhatsApp && /(don't|do not|dont|stop|cancel|remove|disable|no longer|not want)/.test(normalizedPrompt);
-        const asksForMainApp = mentionsWhatsApp && /(main app|sabi app|add it|integrate|include|make it part)/.test(normalizedPrompt);
+        const refersToRecentFeature = /(that feature|this feature|the feature|it)/.test(normalizedPrompt);
+        const asksToStop = (mentionsWhatsApp || refersToRecentFeature) && /(don't|do not|dont|stop|cancel|remove|disable|no longer|not want)/.test(normalizedPrompt);
+        const asksForMainApp = (mentionsWhatsApp || refersToRecentFeature) && /(main app|sabi app|add it|integrate|include|make it part)/.test(normalizedPrompt);
         if (asksToStop || asksForMainApp) {
           const requests = await listCapabilityRequests();
-          const existing = requests.find((item) => item.capability_key === "whatsapp_send_message" &&
+          const existing = requests.find((item) =>
+            (mentionsWhatsApp ? item.capability_key === "whatsapp_send_message" : true) &&
             (asksToStop ? ["queued","building","ready","promotion_requested"].includes(item.status) : ["ready","disabled"].includes(item.status)));
           if (existing) {
             const next: CapabilityStatus = asksToStop
