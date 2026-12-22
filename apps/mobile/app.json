@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "SABI AI",
+    "slug": "sabi-ai",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "android": { "package": "ai.sabi.assistant" },
+    "ios": { "bundleIdentifier": "ai.sabi.assistant" }
+  }
+}
