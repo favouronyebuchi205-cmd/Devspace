@@ -61,6 +61,19 @@ export async function downloadStarterModel(onProgress?: (progress: number) => vo
 }
 
 async function getContext() {
+  // llama.rn ships Android inference binaries for 64-bit ARM and x86_64.
+  // Keep 32-bit-only Android phones on the cloud path rather than attempting
+  // to load an unsupported native library.
+  if (Platform.OS === "android") {
+    const architectures = Device.supportedCpuArchitectures ?? [];
+    const supportsLlama = architectures.some((architecture) =>
+      architecture === "arm64-v8a" || architecture === "x86_64"
+    );
+    if (!supportsLlama) {
+      throw new Error("Offline AI isn't supported by this phone's processor architecture. SABI Cloud AI remains available.");
+    }
+  }
+
   // Keep low-memory phones on the cloud path. A 1.5B GGUF model is not a safe
   // default workload on 2 GB devices even when the app itself can run there.
   const totalMemory = Device.totalMemory ?? 0;
