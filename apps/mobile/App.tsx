@@ -608,16 +608,9 @@ export default function App() {
     }
     if (normalized === "switch to offline" || normalized === "offline mode") {
       await addMessage("user", command, mode, targetId);
-      if (!offlineRamSupported || !modelUri) {
-        await addMessage("assistant", !offlineRamSupported
-          ? "Offline AI is not supported on this device with the current model profile. Cloud AI remains available."
-          : "Offline AI needs a downloaded or imported GGUF model. Open Settings to prepare the model before switching.", mode, targetId);
-        if (offlineRamSupported && !modelUri) setScreen("settings");
-        return true;
-      }
       setMode("offline");
       setResearch(false);
-      await addMessage("assistant", "Offline AI mode is now selected. Replies will run on this device; live web research is unavailable while offline.", "offline", targetId);
+      await addMessage("assistant", "Offline quick-task mode is selected. Supported phone actions run locally with your approval. Advanced AI conversations require Cloud AI.", "offline", targetId);
       return true;
     }
     if (normalized === "switch to cloud" || normalized === "cloud mode") {
@@ -733,9 +726,12 @@ export default function App() {
         }
       }
       if (!imageBase64ToSend && await handleLocalCommand(prompt, activeId)) return;
-      if (mode === "offline" && !(await isLocalModelReady())) {
-        setModelUri(null);
-        throw new Error("Your offline model is missing or incomplete. Re-download or import the compact GGUF model in Settings. Your message has been kept in the composer.");
+      if (mode === "offline") {
+        await addMessage("user", prompt, "offline", activeId, imageUriToSave);
+        userMessageSaved = true;
+        await addMessage("assistant", "This request needs advanced AI and an internet connection. Switch to Cloud AI and try again. No network request was made.", "offline", activeId);
+        setDraft(prompt);
+        return;
       }
       runId = mode === "online" ? await startAgentRun(prompt, agent, research).catch(() => null) : null;
       await addMessage("user", prompt, mode, activeId, imageUriToSave);
@@ -1461,35 +1457,9 @@ export default function App() {
       ) : (
         <>
           <View style={styles.modeBar}>
-            <Pressable onPress={() => {
-              if (!offlineRamSupported) {
-                Alert.alert("Offline AI unavailable", "This device needs at least 2 GB of detected RAM for the compact local model. Cloud AI remains available.");
-                return;
-              }
-              if (!modelUri) {
-                Alert.alert("Offline model needed", "Download or import a GGUF model in Settings before switching to Offline AI.", [
-                  { text: "Cancel", style: "cancel" },
-                  { text: "Open Settings", onPress: () => setScreen("settings") },
-                ]);
-                return;
-              }
-              void (async () => {
-                try {
-                  if (!(await isLocalModelReady())) {
-                    setModelUri(null);
-                    Alert.alert("Offline model unavailable", "The saved model file is missing or incomplete. Download or import the compact GGUF model again in Settings.");
-                    setScreen("settings");
-                    return;
-                  }
-                  setMode("offline");
-                  setResearch(false);
-                } catch (error) {
-                  Alert.alert("Offline model check failed", error instanceof Error ? error.message : String(error));
-                }
-              })();
-            }} disabled={!offlineRamSupported} style={[styles.modeChip, mode === "offline" && styles.modeActive, !offlineRamSupported && styles.disabled]}><Text style={[styles.modeText, mode === "offline" && styles.modeTextActive]}>Offline AI</Text></Pressable>
+            <Pressable onPress={() => { setMode("offline"); setResearch(false); }} style={[styles.modeChip, mode === "offline" && styles.modeActive]}><Text style={[styles.modeText, mode === "offline" && styles.modeTextActive]}>Offline tasks</Text></Pressable>
             <Pressable onPress={() => setMode("online")} style={[styles.modeChip, mode === "online" && styles.modeActive]}><Text style={[styles.modeText, mode === "online" && styles.modeTextActive]}>Cloud AI</Text></Pressable>
-            <Text style={styles.modeHint}>{!offlineRamSupported ? "2 GB+ compact model" : mode === "offline" ? (modelUri ? "On-device" : "Model needed") : "Internet required"}</Text>
+            <Text style={styles.modeHint}>{mode === "offline" ? "No internet · quick tasks" : "Internet · advanced AI"}</Text>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.agentBar}>
             {(["general","researcher","coder","planner","writer"] as SabiAgent[]).map((item) => (
@@ -1502,7 +1472,7 @@ export default function App() {
             data={messages}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.messages}
-            ListEmptyComponent={<View style={styles.empty}><Text style={styles.emptyTitle}>What can I help you with?</Text><Text style={styles.muted}>Ask SABI anything. Use voice, choose a specialist, or enable offline AI on a capable device.</Text></View>}
+            ListEmptyComponent={<View style={styles.empty}><Text style={styles.emptyTitle}>What can I help you with?</Text><Text style={styles.muted}>Ask SABI anything. Offline quick tasks work without mobile data; advanced answers use Cloud AI.</Text></View>}
             renderItem={({item}) => (
               <View style={[styles.bubble, item.role === "user" ? styles.userBubble : styles.assistantBubble]}>
                 <Text style={[styles.bubbleRole, item.role === "user" && styles.userText]}>{item.role === "user" ? "YOU" : "SABI · " + item.mode.toUpperCase()}</Text>
