@@ -23,7 +23,10 @@
       ],
       "adaptiveIcon": {
         "backgroundColor": "#10251f"
-      }
+      },
+      "blockedPermissions": [
+        "android.permission.WRITE_CONTACTS"
+      ]
     },
     "plugins": [
       [
@@ -82,8 +85,7 @@
       [
         "expo-contacts",
         {
-          "contactsPermission": "SABI accesses your contacts only when you ask it to find someone to call or message.",
-          "writeContactsAndroid": false
+          "contactsPermission": "SABI accesses your contacts only when you ask it to find someone to call or message."
         }
       ],
       [
