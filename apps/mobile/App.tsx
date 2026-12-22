@@ -408,12 +408,24 @@ export default function App() {
     void supabase.auth.getSession().then(({ data }) => {
       const userId = data.session?.user.id;
       if (!userId || cancelled || !supabase) return;
-      channel = supabase.channel("sabi-capability-inbox-" + userId)
+      channel = supabase.channel("sabi-account-activity-" + userId)
         .on("postgres_changes", {
           event: "*", schema: "public", table: "sabi_capability_requests",
           filter: "user_id=eq." + userId,
         }, () => {
           void syncCapabilityRequests().then(() => refreshSandbox()).catch(() => {});
+        })
+        .on("postgres_changes", {
+          event: "*", schema: "public", table: "sabi_sandbox_jobs",
+          filter: "user_id=eq." + userId,
+        }, () => {
+          void refreshSandbox().catch(() => {});
+        })
+        .on("postgres_changes", {
+          event: "INSERT", schema: "public", table: "sabi_notifications",
+          filter: "user_id=eq." + userId,
+        }, () => {
+          void refreshSandbox().catch(() => {});
         })
         .subscribe();
     });
@@ -545,10 +557,17 @@ export default function App() {
       return true;
     }
     if (normalized === "switch to offline" || normalized === "offline mode") {
+      await addMessage("user", command, mode, targetId);
+      if (!offlineRamSupported || !modelUri) {
+        await addMessage("assistant", !offlineRamSupported
+          ? "Offline AI is not supported on this device with the current model profile. Cloud AI remains available."
+          : "Offline AI needs a downloaded or imported GGUF model. Open Settings to prepare the model before switching.", mode, targetId);
+        if (offlineRamSupported && !modelUri) setScreen("settings");
+        return true;
+      }
       setMode("offline");
       setResearch(false);
-      await addMessage("user", command, mode, targetId);
-      await addMessage("assistant", "Offline AI mode is now selected.", "offline", targetId);
+      await addMessage("assistant", "Offline AI mode is now selected. Replies will run on this device; live web research is unavailable while offline.", "offline", targetId);
       return true;
     }
     if (normalized === "switch to cloud" || normalized === "cloud mode") {
@@ -1331,7 +1350,20 @@ export default function App() {
       ) : (
         <>
           <View style={styles.modeBar}>
-            <Pressable onPress={() => setMode("offline")} disabled={!offlineRamSupported} style={[styles.modeChip, mode === "offline" && styles.modeActive, !offlineRamSupported && styles.disabled]}><Text style={[styles.modeText, mode === "offline" && styles.modeTextActive]}>Offline AI</Text></Pressable>
+            <Pressable onPress={() => {
+              if (!offlineRamSupported) {
+                Alert.alert("Offline AI unavailable", "This device needs at least 4 GB RAM and reliable memory reporting for the current local model. Cloud AI remains available.");
+                return;
+              }
+              if (!modelUri) {
+                Alert.alert("Offline model needed", "Download or import a GGUF model in Settings before switching to Offline AI.", [
+                  { text: "Cancel", style: "cancel" },
+                  { text: "Open Settings", onPress: () => setScreen("settings") },
+                ]);
+                return;
+              }
+              setMode("offline");
+            }} disabled={!offlineRamSupported} style={[styles.modeChip, mode === "offline" && styles.modeActive, !offlineRamSupported && styles.disabled]}><Text style={[styles.modeText, mode === "offline" && styles.modeTextActive]}>Offline AI</Text></Pressable>
             <Pressable onPress={() => setMode("online")} style={[styles.modeChip, mode === "online" && styles.modeActive]}><Text style={[styles.modeText, mode === "online" && styles.modeTextActive]}>Cloud AI</Text></Pressable>
             <Text style={styles.modeHint}>{!offlineRamSupported ? "4 GB RAM required" : mode === "offline" ? (modelUri ? "On-device" : "Model needed") : "Internet required"}</Text>
           </View>
