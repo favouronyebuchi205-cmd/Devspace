@@ -115,11 +115,24 @@ export async function ensureConversation(id: string, title = "New conversation")
 
 export async function getOrCreateLatestConversation(createId: () => string) {
   const db = await getDatabase();
-  const latest = await db.getFirstAsync<any>("SELECT id FROM conversations ORDER BY updated_at DESC LIMIT 1");
-  if (latest?.id) return String(latest.id);
-  const id = createId();
-  await ensureConversation(id);
-  return id;
+  let selectedId = "";
+  await db.withTransactionAsync(async () => {
+    const latest = await db.getFirstAsync<{ id: string }>(
+      "SELECT id FROM conversations ORDER BY updated_at DESC,id DESC LIMIT 1",
+    );
+    if (latest?.id) {
+      selectedId = latest.id;
+      return;
+    }
+    selectedId = createId();
+    const now = new Date().toISOString();
+    await db.runAsync(
+      "INSERT INTO conversations (id,title,created_at,updated_at) VALUES (?,?,?,?)",
+      selectedId, "New conversation", now, now,
+    );
+  });
+  if (!selectedId) throw new Error("SABI couldn't create a local conversation.");
+  return selectedId;
 }
 
 export async function createConversation(id: string, title = "New conversation") {
