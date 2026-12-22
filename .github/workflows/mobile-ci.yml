@@ -22,7 +22,7 @@ on:
 
 jobs:
   android:
-    timeout-minutes: 45
+    timeout-minutes: 90
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -36,14 +36,23 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Cache Gradle dependencies and native build outputs
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: TypeScript check
         run: npx tsc --noEmit
       - name: Generate Android native project
         run: npx expo prebuild --platform android --no-install
+      - name: Report Android build environment
+        run: |
+          df -h
+          free -h
+          java -version
       - name: Build standalone Android release APK
-        run: cd android && ./gradlew assembleRelease
+        run: cd android && ./gradlew assembleRelease --no-daemon --stacktrace --console=plain --max-workers=2
       - name: Verify Android APK package and SDK metadata
         shell: bash
         run: |
@@ -68,6 +77,8 @@ jobs:
         with:
           name: sabi-android-preview
           path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
 
   ios-prebuild:
     timeout-minutes: 45
@@ -92,5 +103,5 @@ jobs:
         run: |
           cd ios
           WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" | head -n 1)
-          SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" 2>/dev/null | awk '/Schemes:/{getline; gsub(/^[ \t]+/, ""); print; exit}')
+          SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" 2>/dev/null | awk '/Schemes:/{getline; gsub(/^[ \\t]+/, ""); print; exit}')
           xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -sdk iphonesimulator -configuration Debug -derivedDataPath build CODE_SIGNING_ALLOWED=NO
