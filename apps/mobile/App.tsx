@@ -26,7 +26,7 @@ import {
 import { decideDeviceAction, requestDeviceAction } from "./src/lib/deviceActions";
 import { requestAndroidAssistantRole } from "./src/lib/androidAssistant";
 import {
-  createSandboxWorkspace, deleteSandboxFile, listSandboxFiles, listSandboxWorkspaces, saveSandboxFile,
+  createSandboxWorkspace, deleteSandboxFile, listSandboxFiles, listSandboxWorkspaces, renameSandboxFile, saveSandboxFile,
   type SandboxFile, type SandboxWorkspace,
 } from "./src/lib/sandbox";
 import {
@@ -115,6 +115,7 @@ export default function App() {
   const [sandboxPreviewOpen, setSandboxPreviewOpen] = useState(false);
   const [sandboxProjectName, setSandboxProjectName] = useState("");
   const [sandboxNewFilePath, setSandboxNewFilePath] = useState("");
+  const [sandboxRenamePath, setSandboxRenamePath] = useState("");
   const [includeSandboxContext, setIncludeSandboxContext] = useState(false);
   const [sandboxFeatures, setSandboxFeatures] = useState<SandboxFeature[]>([]);
   const [featureName, setFeatureName] = useState("");
@@ -263,6 +264,25 @@ export default function App() {
       Alert.alert("File imported", fileName + " is now stored in this encrypted local workspace.");
     } catch (error) {
       Alert.alert("Import failed", error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const renameSelectedSandboxFile = async () => {
+    if (!sandboxWorkspaceId || !sandboxFileId) return;
+    try {
+      await renameSandboxFile(sandboxFileId, sandboxWorkspaceId, sandboxRenamePath);
+      const files = await listSandboxFiles(sandboxWorkspaceId);
+      const renamed = files.find((file) => file.path === sandboxRenamePath.trim().replace(/\\/g, "/"));
+      setSandboxFiles(files);
+      if (renamed) {
+        setSandboxFileId(renamed.id);
+        setSandboxFilePath(renamed.path);
+        setSandboxContent(renamed.content);
+      }
+      setSandboxRenamePath("");
+      Alert.alert("File renamed", "The file path was updated in this local workspace.");
+    } catch (error) {
+      Alert.alert("Rename failed", error instanceof Error ? error.message : String(error));
     }
   };
 
@@ -929,7 +949,7 @@ export default function App() {
             <Text style={styles.muted}>Request inbox: {cloudStatus === "Signed in" ? "Synced across your signed-in devices" : "Saved locally on this device; sign in to sync"}.</Text>
             <Text style={styles.muted}>Build queue: connected to the private DevSpace backend. The isolated build worker is not connected yet, so queued jobs are not automatically coded or tested.</Text>
             <Text style={styles.muted}>Notifications: live inbox updates while SABI is running; operating-system push alerts still need setup.</Text>
-            <Text style={styles.muted}>Previews: static HTML only. JavaScript, network, storage, file access and external navigation are disabled.</Text>
+            <Text style={styles.muted}>Previews: offline interactive HTML in a restricted iframe. Network access, external assets, forms, file access and app-native bridge access are blocked.</Text>
             <Text style={styles.muted}>Main app: sandbox changes cannot deploy. Integration requires a separate review and your approval.</Text>
           </View>
           {sandboxNotifications.length > 0 && (
@@ -1056,6 +1076,12 @@ export default function App() {
               <TextInput value={sandboxNewFilePath} onChangeText={setSandboxNewFilePath} placeholder="New file path, e.g. src/App.tsx" placeholderTextColor="#82908a" style={styles.input} autoCapitalize="none"/>
               <Pressable onPress={() => { const path = sandboxNewFilePath.trim(); if (!path) return; setSandboxFileId(null); setSandboxFilePath(path); setSandboxContent(""); setSandboxNewFilePath(""); }} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>New file</Text></Pressable>
               <Text style={styles.muted}>Editing: {sandboxFilePath}</Text>
+              {sandboxFileId && sandboxFilePath !== "README.md" && (
+                <View style={{gap:8}}>
+                  <TextInput value={sandboxRenamePath} onChangeText={setSandboxRenamePath} placeholder="New file name or relative path" placeholderTextColor="#82908a" style={styles.input} autoCapitalize="none" />
+                  <Pressable onPress={() => void renameSelectedSandboxFile()} disabled={!sandboxRenamePath.trim()} style={[styles.secondaryButton, !sandboxRenamePath.trim() && styles.disabled]}><Text style={styles.secondaryButtonText}>Rename selected file</Text></Pressable>
+                </View>
+              )}
               {sandboxFilePath.toLowerCase().endsWith(".html") && (
                 <Pressable onPress={() => setSandboxPreviewOpen(!sandboxPreviewOpen)} style={styles.secondaryButton}>
                   <Text style={styles.secondaryButtonText}>{sandboxPreviewOpen ? "Close HTML preview" : "Run HTML preview (offline)"}</Text>
@@ -1303,7 +1329,7 @@ export default function App() {
               <Pressable disabled={busy || !draft.trim()} onPress={() => void send()} style={[styles.sendButton, (busy || !draft.trim()) && styles.disabled]}><Text style={styles.sendText}>Send</Text></Pressable>
             </View>
           </KeyboardAvoidingView>
-          <Text style={styles.footer}>Cloud-first assistant. <Text onPress={stopSpeaking} style={styles.link}>Stop voice</Text></Text>
+          <Text style={styles.footer}>Local-first workspace. <Text onPress={stopSpeaking} style={styles.link}>Stop voice</Text></Text>
         </>
       )}
     </SafeAreaView>
