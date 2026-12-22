@@ -1050,7 +1050,7 @@ export default function App() {
     allow_model_improvement: false,
     consents: {},
   };
-  const offlineRamSupported = (Device.totalMemory ?? 0) >= 2 * 1024 * 1024 * 1024;
+  const offlineRamSupported = (Device.totalMemory ?? 0) >= 2 * 1024 * 1024 * 1024 && (Platform.OS !== "android" || (Device.supportedCpuArchitectures ?? []).some((architecture) => architecture === "arm64-v8a" || architecture === "x86_64"));
 
   if (bootStatus !== "ready") {
     return (
