@@ -102,7 +102,8 @@ module.exports = function withSabiSystemActions(config) {
           $: {
             "android:name": recognitionService,
             "android:label": "@string/app_name",
-            "android:exported": "true"
+            "android:exported": "true",
+            "android:permission": "android.permission.BIND_SPEECH_RECOGNITION"
           },
           "meta-data": [{ $: { "android:name": "android.speech", "android:resource": "@xml/recognition_service" } }],
           "intent-filter": [{
