@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { WebView } from "react-native-webview";
 import {
   ActivityIndicator, Alert, AppState, FlatList, Image, KeyboardAvoidingView, Linking,
   Platform, Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet,
@@ -75,6 +76,7 @@ export default function App() {
   const [sandboxFileId, setSandboxFileId] = useState<string | null>(null);
   const [sandboxFilePath, setSandboxFilePath] = useState("README.md");
   const [sandboxContent, setSandboxContent] = useState("");
+  const [sandboxPreviewOpen, setSandboxPreviewOpen] = useState(false);
   const [sandboxProjectName, setSandboxProjectName] = useState("");
   const [sandboxNewFilePath, setSandboxNewFilePath] = useState("");
   const [includeSandboxContext, setIncludeSandboxContext] = useState(false);
@@ -723,6 +725,30 @@ export default function App() {
               <TextInput value={sandboxNewFilePath} onChangeText={setSandboxNewFilePath} placeholder="New file path, e.g. src/App.tsx" placeholderTextColor="#82908a" style={styles.input} autoCapitalize="none"/>
               <Pressable onPress={() => { const path = sandboxNewFilePath.trim(); if (!path) return; setSandboxFileId(null); setSandboxFilePath(path); setSandboxContent(""); setSandboxNewFilePath(""); }} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>New file</Text></Pressable>
               <Text style={styles.muted}>Editing: {sandboxFilePath}</Text>
+              {sandboxFilePath.toLowerCase().endsWith(".html") && (
+                <Pressable onPress={() => setSandboxPreviewOpen(!sandboxPreviewOpen)} style={styles.secondaryButton}>
+                  <Text style={styles.secondaryButtonText}>{sandboxPreviewOpen ? "Close static preview" : "Preview HTML"}</Text>
+                </Pressable>
+              )}
+              {sandboxPreviewOpen && sandboxFilePath.toLowerCase().endsWith(".html") && (
+                <View style={styles.previewFrame}>
+                  <Text style={styles.muted}>Isolated static preview · JavaScript and external navigation disabled.</Text>
+                  <WebView
+                    originWhitelist={["about:blank"]}
+                    source={{ html: "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:\"><meta name='viewport' content='width=device-width, initial-scale=1'>" + sandboxContent }}
+                    javaScriptEnabled={false}
+                    domStorageEnabled={false}
+                    allowFileAccess={false}
+                    allowFileAccessFromFileURLs={false}
+                    allowUniversalAccessFromFileURLs={false}
+                    javaScriptCanOpenWindowsAutomatically={false}
+                    setSupportMultipleWindows={false}
+                    mixedContentMode="never"
+                    onShouldStartLoadWithRequest={(request) => request.url === "about:blank"}
+                    style={styles.previewWebView}
+                  />
+                </View>
+              )}
               <TextInput value={sandboxContent} onChangeText={setSandboxContent} multiline textAlignVertical="top" autoCapitalize="none" autoCorrect={false} spellCheck={false} style={styles.codeEditor}/>
               <Pressable onPress={() => void saveSandboxCurrentFile()} style={styles.primaryButton}><Text style={styles.primaryButtonText}>Save file locally</Text></Pressable>
             </View>
@@ -971,6 +997,8 @@ const styles = StyleSheet.create({
   fileChip:{paddingHorizontal:10,paddingVertical:8,borderRadius:10,backgroundColor:"#f0f3f1"},
   fileChipText:{fontSize:12,color:"#526158",fontWeight:"700"},
   codeEditor:{minHeight:260,maxHeight:520,borderWidth:1,borderColor:"#dce5de",borderRadius:12,padding:12,color:"#20372b",fontFamily:Platform.OS==="ios"?"Menlo":"monospace",fontSize:12,lineHeight:18,backgroundColor:"#fbfcfb"},
+  previewFrame:{height:360,borderWidth:1,borderColor:"#dce5de",borderRadius:12,overflow:"hidden",padding:8,gap:8},
+  previewWebView:{flex:1,backgroundColor:"#fff"},
   sectionTitle:{fontSize:13,fontWeight:"800",color:"#153c30",marginTop:12},
   card:{padding:16,borderRadius:18,backgroundColor:"#fff",borderWidth:1,borderColor:"#e5ebe7",gap:10},
   cardTitle:{fontSize:15,fontWeight:"800",color:"#20372b"},
