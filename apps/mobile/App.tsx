@@ -33,6 +33,10 @@ import {
   createSandboxFeature, listSandboxFeatures, setSandboxFeatureStatus,
   type SandboxFeature,
 } from "./src/lib/sandboxFeatures";
+import {
+  createCapabilityRequest, listCapabilityRequests, updateCapabilityRequest,
+  detectMissingCapability, type CapabilityRequest, type CapabilityStatus,
+} from "./src/lib/capabilityRequests";
 
 const newId = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
   const r = Math.random() * 16 | 0;
@@ -84,6 +88,7 @@ export default function App() {
   const [featureName, setFeatureName] = useState("");
   const [featureDescription, setFeatureDescription] = useState("");
   const [featureInstructions, setFeatureInstructions] = useState("");
+  const [capabilityRequests, setCapabilityRequests] = useState<CapabilityRequest[]>([]);
   const [email, setEmail] = useState("");
   const [cloudStatus, setCloudStatus] = useState("Not signed in");
   const [modelProgress, setModelProgress] = useState<number | null>(null);
@@ -101,6 +106,7 @@ export default function App() {
   };
 
   const refreshSandbox = async () => {
+    setCapabilityRequests(await listCapabilityRequests());
     const workspaces = await listSandboxWorkspaces();
     setSandboxWorkspaces(workspaces);
     if (sandboxWorkspaceId && workspaces.some((item) => item.id === sandboxWorkspaceId)) {
@@ -147,6 +153,20 @@ export default function App() {
       setSandboxFileId(selected?.id ?? null);
       Alert.alert("Sandbox", "File saved to encrypted local storage on this device.");
     } catch (error) { Alert.alert("Save failed", error instanceof Error ? error.message : String(error)); }
+  };
+
+  const changeCapabilityStatus = async (request: CapabilityRequest, status: CapabilityStatus) => {
+    try {
+      await updateCapabilityRequest(request.id, status);
+      setCapabilityRequests(await listCapabilityRequests());
+      if (status === "ready") {
+        Alert.alert("Sandbox feature ready", request.title + " is ready for your review. It remains separate from the main SABI app.");
+      } else if (status === "declined") {
+        Alert.alert("Request declined", "The sandbox has been told not to continue this capability request.");
+      } else if (status === "promotion_requested") {
+        Alert.alert("Promotion requested", "This is a request for a separate integration review. Nothing has been added to the main app.");
+      }
+    } catch (error) { Alert.alert("Capability request", error instanceof Error ? error.message : String(error)); }
   };
 
   const createSandboxExtension = async () => {
@@ -380,6 +400,22 @@ export default function App() {
     setDraft(""); setBusy(true);
     let runId: string | null = null;
     try {
+      if (!imageBase64ToSend) {
+        const missingCapability = detectMissingCapability(prompt);
+        if (missingCapability) {
+          await addMessage("user", prompt, mode, activeId);
+          const queued = await createCapabilityRequest({
+            ...missingCapability,
+            exampleRequest: prompt,
+          });
+          const response = queued.created
+            ? "I can't send WhatsApp messages yet. I've created a capability request in the SABI Sandbox so it can be developed and tested separately. I'll show it as a sandbox request; it is not available immediately, and no message has been sent. When a tested feature is ready, you'll be able to review it. Nothing will be added to the main app without your explicit request and approval."
+            : "This capability is already in the SABI Sandbox queue. I've attached your request to the existing work item. WhatsApp messages are not being sent yet.";
+          await addMessage("assistant", response, mode, activeId);
+          setCapabilityRequests(await listCapabilityRequests());
+          return;
+        }
+      }
       if (!imageBase64ToSend && await handleLocalCommand(prompt, activeId)) return;
       runId = mode === "online" ? await startAgentRun(prompt, agent, research).catch(() => null) : null;
       await addMessage("user", prompt, mode, activeId, imageUriToSave);
@@ -633,7 +669,7 @@ export default function App() {
     <View style={styles.header}>
       <View><Text style={styles.brand}>SABI</Text><Text style={styles.subBrand}>Your personal AI assistant</Text></View>
       <View style={styles.headerActions}>
-        {screen === "chat" && <Pressable onPress={() => { void refreshSandbox().then(() => setScreen("sandbox")).catch((error) => Alert.alert("Sandbox", String(error))); }} style={styles.settingsButton}><Text style={styles.settingsButtonText}>Sandbox</Text></Pressable>}
+        {screen === "chat" && <Pressable onPress={() => { void refreshSandbox().then(() => setScreen("sandbox")).catch((error) => Alert.alert("Sandbox", String(error))); }} style={styles.settingsButton}><Text style={styles.settingsButtonText}>Sandbox{capabilityRequests.some((item) => item.status === "queued" || item.status === "building" || item.status === "ready") ? " •" : ""}</Text></Pressable>}
         {screen === "chat" && <Pressable onPress={openHistory} style={styles.settingsButton}><Text style={styles.settingsButtonText}>History</Text></Pressable>}
         <Pressable onPress={() => setScreen(screen === "settings" || screen === "history" || screen === "sandbox" ? "chat" : "settings")} style={styles.settingsButton}>
           <Text style={styles.settingsButtonText}>{screen === "settings" || screen === "history" || screen === "sandbox" ? "Back" : "Settings"}</Text>
@@ -657,6 +693,29 @@ export default function App() {
       {header}
       {screen === "sandbox" ? (
         <ScrollView contentContainerStyle={styles.settings} keyboardShouldPersistTaps="handled">
+          <Text style={styles.sectionTitle}>SABI capability requests</Text>
+          <Text style={styles.muted}>When SABI cannot perform a requested task, it can create a capability request here. Requests stay in the sandbox and never change the main app automatically.</Text>
+          {capabilityRequests.map((request) => (
+            <View key={request.id} style={styles.card}>
+              <View style={styles.switchRow}>
+                <View style={styles.switchCopy}>
+                  <Text style={styles.cardTitle}>{request.title}</Text>
+                  <Text style={styles.featureStatus}>STATUS: {request.status.replace("_"," ").toUpperCase()}</Text>
+                </View>
+                {request.status === "queued" && <Pressable onPress={() => void changeCapabilityStatus(request,"declined")}><Text style={styles.dangerLink}>Don't build</Text></Pressable>}
+                {request.status === "building" && <Pressable onPress={() => void changeCapabilityStatus(request,"declined")}><Text style={styles.dangerLink}>Stop</Text></Pressable>}
+                {request.status === "ready" && <Pressable onPress={() => void changeCapabilityStatus(request,"promotion_requested")}><Text style={styles.actionLink}>Request app integration</Text></Pressable>}
+                {request.status === "ready" && <Pressable onPress={() => void changeCapabilityStatus(request,"disabled")}><Text style={styles.dangerLink}>Disable</Text></Pressable>}
+                {request.status === "disabled" && <Pressable onPress={() => void changeCapabilityStatus(request,"promotion_requested")}><Text style={styles.actionLink}>Request integration</Text></Pressable>}
+              </View>
+              <Text style={styles.muted}>{request.description}</Text>
+              <Text style={styles.muted}>Example: {request.example_request}</Text>
+              <Text style={styles.muted}>Created {new Date(request.created_at).toLocaleString()}</Text>
+              {request.status === "promotion_requested" && <Text style={styles.muted}>Integration requested. It still requires a reviewed implementation and explicit deployment approval.</Text>}
+              {request.status === "queued" && <Text style={styles.muted}>Waiting for the isolated sandbox worker. No code has been generated or deployed yet.</Text>}
+            </View>
+          ))}
+          {capabilityRequests.length === 0 && <View style={styles.card}><Text style={styles.muted}>No missing capabilities have been reported yet. When SABI detects a supported capability gap, it will appear here.</Text></View>}
           <Text style={styles.sectionTitle}>Local development workspace</Text>
           <Text style={styles.muted}>Projects and files stay on this device in SABI's encrypted local database. This first version manages source files; it does not execute code or deploy projects.</Text>
           <View style={styles.card}>
