@@ -71,16 +71,25 @@ export async function createMemory(title: string, content: string, category = "g
 
 export async function setMemoryPinned(id: string, isPinned: boolean) {
   if (!supabase) throw new Error("Sign in to manage memories.");
-  const { error } = await supabase.from("sabi_memory_entries").update({
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) throw new Error("Sign in to manage memories.");
+  const { data, error } = await supabase.from("sabi_memory_entries").update({
     is_pinned: isPinned, updated_at: new Date().toISOString(),
-  }).eq("id", id);
+  }).eq("id", id).eq("user_id", userId).select("id").maybeSingle();
   if (error) throw error;
+  if (!data) throw new Error("That memory could not be found in your account.");
 }
 
 export async function deleteMemory(id: string) {
   if (!supabase) throw new Error("Sign in to manage memories.");
-  const { error } = await supabase.from("sabi_memory_entries").delete().eq("id", id);
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) throw new Error("Sign in to manage memories.");
+  const { data, error } = await supabase.from("sabi_memory_entries")
+    .delete().eq("id", id).eq("user_id", userId).select("id").maybeSingle();
   if (error) throw error;
+  if (!data) throw new Error("That memory could not be found in your account.");
 }
 
 export async function startAgentRun(task: string, agent: string, research: boolean) {
@@ -109,10 +118,14 @@ export async function startAgentRun(task: string, agent: string, research: boole
 
 export async function finishAgentRun(id: string | null, status: "completed" | "failed", result: Record<string, unknown>) {
   if (!supabase || !id) return;
-  const { error } = await supabase.from("sabi_agent_runs").update({
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) return;
+  const { data, error } = await supabase.from("sabi_agent_runs").update({
     status, result, updated_at: new Date().toISOString(),
-  }).eq("id", id);
+  }).eq("id", id).eq("user_id", userId).select("id").maybeSingle();
   if (error) throw error;
+  if (!data) throw new Error("This activity record could not be updated in your account.");
 }
 
 export async function deleteCloudHistory() {
