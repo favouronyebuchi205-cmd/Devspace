@@ -42,6 +42,8 @@ jobs:
           cache-read-only: false
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Offline command router unit tests
+        run: npm run test:offline-router
       - name: TypeScript check
         run: npx tsc --noEmit
       - name: Expo dependency and configuration diagnostics
