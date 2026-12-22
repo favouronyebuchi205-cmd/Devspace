@@ -81,6 +81,7 @@ export default function App() {
   const [sandboxFilePath, setSandboxFilePath] = useState("README.md");
   const [sandboxContent, setSandboxContent] = useState("");
   const [sandboxPreviewOpen, setSandboxPreviewOpen] = useState(false);
+  const [sandboxPreviewMode, setSandboxPreviewMode] = useState<"html" | "javascript">("html");
   const [sandboxProjectName, setSandboxProjectName] = useState("");
   const [sandboxNewFilePath, setSandboxNewFilePath] = useState("");
   const [includeSandboxContext, setIncludeSandboxContext] = useState(false);
@@ -816,17 +817,25 @@ export default function App() {
               <Pressable onPress={() => { const path = sandboxNewFilePath.trim(); if (!path) return; setSandboxFileId(null); setSandboxFilePath(path); setSandboxContent(""); setSandboxNewFilePath(""); }} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>New file</Text></Pressable>
               <Text style={styles.muted}>Editing: {sandboxFilePath}</Text>
               {sandboxFilePath.toLowerCase().endsWith(".html") && (
-                <Pressable onPress={() => setSandboxPreviewOpen(!sandboxPreviewOpen)} style={styles.secondaryButton}>
-                  <Text style={styles.secondaryButtonText}>{sandboxPreviewOpen ? "Close static preview" : "Preview HTML"}</Text>
+                <Pressable onPress={() => { setSandboxPreviewMode("html"); setSandboxPreviewOpen(!sandboxPreviewOpen); }} style={styles.secondaryButton}>
+                  <Text style={styles.secondaryButtonText}>{sandboxPreviewOpen && sandboxPreviewMode === "html" ? "Close HTML preview" : "Preview HTML (scripts off)"}</Text>
                 </Pressable>
               )}
-              {sandboxPreviewOpen && sandboxFilePath.toLowerCase().endsWith(".html") && (
+              {sandboxFilePath.toLowerCase().endsWith(".js") && (
+                <Pressable onPress={() => { setSandboxPreviewMode("javascript"); setSandboxPreviewOpen(true); setTimeout(() => setSandboxPreviewOpen(false), 8000); }} style={styles.secondaryButton}>
+                  <Text style={styles.secondaryButtonText}>Run JavaScript in isolated preview (8 sec)</Text>
+                </Pressable>
+              )}
+              {sandboxPreviewOpen && (sandboxFilePath.toLowerCase().endsWith(".html") || sandboxFilePath.toLowerCase().endsWith(".js")) && (
                 <View style={styles.previewFrame}>
-                  <Text style={styles.muted}>Isolated static preview · JavaScript and external navigation disabled.</Text>
+                  <Text style={styles.muted}>{sandboxPreviewMode === "html" ? "Static HTML preview · scripts, network, storage and external navigation disabled." : "Experimental JavaScript preview · separate WebView, no native bridge, network or file access. Automatically stops after 8 seconds; not a hardened server-side code runner."}</Text>
                   <WebView
+                    key={sandboxPreviewMode + ":" + sandboxFileId + ":" + sandboxContent.length}
                     originWhitelist={["about:blank"]}
-                    source={{ html: "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:\"><meta name='viewport' content='width=device-width, initial-scale=1'>" + sandboxContent }}
-                    javaScriptEnabled={false}
+                    source={{ html: sandboxPreviewMode === "javascript"
+                      ? buildSandboxJavaScriptPreview(sandboxContent)
+                      : "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:\"><meta name='viewport' content='width=device-width, initial-scale=1'>" + sandboxContent }}
+                    javaScriptEnabled={sandboxPreviewMode === "javascript"}
                     domStorageEnabled={false}
                     allowFileAccess={false}
                     allowFileAccessFromFileURLs={false}
@@ -1034,6 +1043,23 @@ export default function App() {
       )}
     </SafeAreaView>
   );
+}
+
+function buildSandboxJavaScriptPreview(code: string) {
+  const encodedCode = JSON.stringify(code);
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none';">
+  <style>body{font:14px system-ui;padding:14px;color:#20372b}#sabi-output{white-space:pre-wrap;background:#f2f5f3;padding:10px;border-radius:8px;margin-top:14px;color:#34483c}</style>
+  </head><body><div id="sabi-preview">JavaScript sandbox preview</div><pre id="sabi-output"></pre>
+  <script>
+  (function(){
+    const output=document.getElementById("sabi-output");
+    const write=(level,args)=>{output.textContent += "["+level+"] "+args.map(v=>{try{return typeof v==="string"?v:JSON.stringify(v)}catch(_){return String(v)}}).join(" ")+"\\n";};
+    const isolatedConsole={log:(...a)=>write("log",a),info:(...a)=>write("info",a),warn:(...a)=>write("warn",a),error:(...a)=>write("error",a)};
+    try { new Function("console","document",${encodedCode})(isolatedConsole,document); }
+    catch(error) { write("error",[error && error.stack ? error.stack : String(error)]); }
+  })();
+  </script></body></html>`;
 }
 
 const styles = StyleSheet.create({
