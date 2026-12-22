@@ -58,11 +58,11 @@ export async function decideDeviceAction(id: string, approved: boolean) {
       await Linking.openSettings();
     } else if (capability === "dial_number") {
       const number = (details.number ?? "").replace(/[^+0-9*#]/g, "");
-      if (!/^\\+?[0-9*#]{6,20}$/.test(number)) throw new Error("The saved phone number is invalid.");
+      if (!/^\+?[0-9*#]{6,20}$/.test(number)) throw new Error("The saved phone number is invalid.");
       await Linking.openURL(`tel:${number}`);
     } else if (capability === "compose_message") {
       const number = (details.number ?? "").replace(/[^+0-9*#]/g, "");
-      if (!/^\\+?[0-9*#]{6,20}$/.test(number)) throw new Error("The saved message recipient is invalid.");
+      if (!/^\+?[0-9*#]{6,20}$/.test(number)) throw new Error("The saved message recipient is invalid.");
       const message = (details.message ?? "").slice(0, 2000);
       await Linking.openURL(`sms:${number}?body=${encodeURIComponent(message)}`);
     } else {
