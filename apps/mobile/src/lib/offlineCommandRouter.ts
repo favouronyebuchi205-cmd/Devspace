@@ -4,6 +4,7 @@ export type OfflineCommand =
   | { type: "call_contact"; name: string }
   | { type: "compose_sms"; number: string; message: string }
   | { type: "calculate"; expression: string }
+  | { type: "timer"; seconds: number; label: string }
   | { type: "tell_time" }
   | { type: "help" };
 
@@ -67,6 +68,13 @@ export function classifyOfflineCommand(input: string): OfflineCommand | null {
   if (/^(open|go to) (phone |device )?settings$/.test(normalized)) return { type: "open_settings" };
   if (/^(what time is it|tell me the time|current time)$/.test(normalized)) return { type: "tell_time" };
   if (/^(what can you do offline|offline help|help offline)$/.test(normalized)) return { type: "help" };
+  const timerMatch = command.match(/^(?:set )?(?:a )?timer(?: for)?\\s+(\\d{1,3})\\s+(seconds?|minutes?|hours?)$/i);
+  if (timerMatch) {
+    const amount = Number(timerMatch[1]);
+    const unit = timerMatch[2].toLowerCase();
+    const seconds = amount * (unit.startsWith("hour") ? 3600 : unit.startsWith("minute") ? 60 : 1);
+    if (amount > 0 && seconds <= 86400) return { type: "timer", seconds, label: amount + " " + unit };
+  }
   const calculation = command.match(/^(?:calculate|calc|what is)\s+([0-9.()+\-*/%\s×÷]+)\??$/i);
   if (calculation) {
     const expression = calculation[1].replace(/×/g, "*").replace(/÷/g, "/").trim();
