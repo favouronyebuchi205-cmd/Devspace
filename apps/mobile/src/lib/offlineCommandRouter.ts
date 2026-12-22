@@ -2,6 +2,8 @@ export type OfflineCommand =
   | { type: "open_settings" }
   | { type: "call"; number: string }
   | { type: "call_contact"; name: string }
+  | { type: "compose_sms_contact"; name: string; message: string }
+  | { type: "save_note"; content: string }
   | { type: "compose_sms"; number: string; message: string }
   | { type: "calculate"; expression: string }
   | { type: "timer"; seconds: number; label: string }
@@ -86,6 +88,10 @@ export function classifyOfflineCommand(input: string): OfflineCommand | null {
     const number = cleanNumber(callMatch[2]);
     if (/^\+?[0-9]{7,15}$/.test(number)) return { type: "call", number };
   }
+  const contactSms = command.match(/^(?:text|sms|message)\\s+(?:my\\s+)?([a-z][a-z .'-]{0,59})\\s+(?:saying|that says)\\s+(.+)$/i);
+  if (contactSms) return { type: "compose_sms_contact", name: contactSms[1].trim(), message: contactSms[2].slice(0, 2000) };
+  const note = command.match(/^(?:remember|save note|note this)\\s+(.+)$/i);
+  if (note) return { type: "save_note", content: note[1].slice(0, 2000) };
   const contactCall = command.match(/^(?:call|dial)\\s+(?:my\\s+)?([a-z][a-z .'-]{0,59})$/i);
   if (contactCall) return { type: "call_contact", name: contactCall[1].trim() };
   const smsMatch = command.match(/^(text|sms|message)\s+([+0-9][+0-9 ()-]{5,})\s+(saying|that says)\s+(.+)$/i);
