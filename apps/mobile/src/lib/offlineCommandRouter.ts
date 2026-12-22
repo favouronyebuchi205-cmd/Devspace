@@ -31,7 +31,7 @@ export function evaluateOfflineExpression(expression: string): number {
       if (tokens[index++] !== ")") throw new Error("Check your parentheses.");
       return value;
     }
-    if (!token || !/^\\d+(?:\\.\\d+)?$/.test(token)) {
+    if (!token || !/^\d+(?:\.\d+)?$/.test(token)) {
       throw new Error("Use only numbers, parentheses, +, -, ×, ÷, * or /.");
     }
     const value = Number(token);
@@ -70,7 +70,7 @@ export function classifyOfflineCommand(input: string): OfflineCommand | null {
   if (/^(open|go to) (phone |device )?settings$/.test(normalized)) return { type: "open_settings" };
   if (/^(what time is it|tell me the time|current time)$/.test(normalized)) return { type: "tell_time" };
   if (/^(what can you do offline|offline help|help offline)$/.test(normalized)) return { type: "help" };
-  const timerMatch = command.match(/^(?:set )?(?:a )?timer(?: for)?\\s+(\\d{1,3})\\s+(seconds?|minutes?|hours?)$/i);
+  const timerMatch = command.match(/^(?:set )?(?:a )?timer(?: for)?\s+(\d{1,3})\s+(seconds?|minutes?|hours?)$/i);
   if (timerMatch) {
     const amount = Number(timerMatch[1]);
     const unit = timerMatch[2].toLowerCase();
@@ -88,11 +88,11 @@ export function classifyOfflineCommand(input: string): OfflineCommand | null {
     const number = cleanNumber(callMatch[2]);
     if (/^\+?[0-9]{7,15}$/.test(number)) return { type: "call", number };
   }
-  const contactSms = command.match(/^(?:text|sms|message)\\s+(?:my\\s+)?([a-z][a-z .'-]{0,59})\\s+(?:saying|that says)\\s+(.+)$/i);
+  const contactSms = command.match(/^(?:text|sms|message)\s+(?:my\s+)?([a-z][a-z .'-]{0,59})\s+(?:saying|that says)\s+(.+)$/i);
   if (contactSms) return { type: "compose_sms_contact", name: contactSms[1].trim(), message: contactSms[2].slice(0, 2000) };
-  const note = command.match(/^(?:remember|save note|note this)\\s+(.+)$/i);
+  const note = command.match(/^(?:remember|save note|note this)\s+(.+)$/i);
   if (note) return { type: "save_note", content: note[1].slice(0, 2000) };
-  const contactCall = command.match(/^(?:call|dial)\\s+(?:my\\s+)?([a-z][a-z .'-]{0,59})$/i);
+  const contactCall = command.match(/^(?:call|dial)\s+(?:my\s+)?([a-z][a-z .'-]{0,59})$/i);
   if (contactCall) return { type: "call_contact", name: contactCall[1].trim() };
   const smsMatch = command.match(/^(text|sms|message)\s+([+0-9][+0-9 ()-]{5,})\s+(saying|that says)\s+(.+)$/i);
   if (smsMatch) {
