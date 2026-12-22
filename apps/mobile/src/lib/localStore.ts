@@ -183,20 +183,41 @@ export async function getLocalMemoryContext() {
 }
 
 export async function saveMessage(message: ChatMessage) {
-  const db = await getDatabase();
-  await db.runAsync(
-    "INSERT OR REPLACE INTO messages (id,conversation_id,role,content,mode,created_at,attachment_uri) VALUES (?,?,?,?,?,?,?)",
-    message.id, message.conversationId, message.role, message.content, message.mode,
-    message.createdAt, message.attachmentUri ?? null,
-  );
-  await db.runAsync("UPDATE conversations SET updated_at=? WHERE id=?", message.createdAt, message.conversationId);
-  const firstUser = await db.getFirstAsync<any>(
-    "SELECT content FROM messages WHERE conversation_id=? AND role='user' ORDER BY created_at ASC LIMIT 1",
-    message.conversationId,
-  );
-  if (firstUser?.content) {
-    await db.runAsync("UPDATE conversations SET title=? WHERE id=?", String(firstUser.content).slice(0, 48), message.conversationId);
+  if (!message.id.trim() || !message.conversationId.trim()) {
+    throw new Error("A message and conversation ID are required.");
   }
+  if (typeof message.content !== "string" || !message.content.trim()) {
+    throw new Error("A message cannot be empty.");
+  }
+  const db = await getDatabase();
+  await db.withTransactionAsync(async () => {
+    const conversation = await db.getFirstAsync<{ id: string }>(
+      "SELECT id FROM conversations WHERE id=?",
+      message.conversationId,
+    );
+    if (!conversation) {
+      throw new Error("This conversation no longer exists. Start a new conversation and try again.");
+    }
+    await db.runAsync(
+      "INSERT INTO messages (id,conversation_id,role,content,mode,created_at,attachment_uri) VALUES (?,?,?,?,?,?,?) " +
+      "ON CONFLICT(id) DO UPDATE SET conversation_id=excluded.conversation_id,role=excluded.role," +
+      "content=excluded.content,mode=excluded.mode,created_at=excluded.created_at,attachment_uri=excluded.attachment_uri",
+      message.id, message.conversationId, message.role, message.content, message.mode,
+      message.createdAt, message.attachmentUri ?? null,
+    );
+    await db.runAsync(
+      "UPDATE conversations SET updated_at=MAX(updated_at,?) WHERE id=?",
+      message.createdAt, message.conversationId,
+    );
+    const firstUser = await db.getFirstAsync<{ content: string }>(
+      "SELECT content FROM messages WHERE conversation_id=? AND role='user' ORDER BY created_at ASC,id ASC LIMIT 1",
+      message.conversationId,
+    );
+    if (firstUser?.content?.trim()) {
+      const title = firstUser.content.trim().replace(/\\s+/g, " ").slice(0, 48);
+      await db.runAsync("UPDATE conversations SET title=? WHERE id=?", title, message.conversationId);
+    }
+  });
 }
 
 export async function loadMessages(conversationId: string): Promise<ChatMessage[]> {
@@ -214,14 +235,20 @@ export async function loadMessages(conversationId: string): Promise<ChatMessage[
 
 export async function deleteConversation(id: string) {
   const db = await getDatabase();
-  await db.runAsync("DELETE FROM messages WHERE conversation_id=?", id);
-  await db.runAsync("DELETE FROM conversations WHERE id=?", id);
+  await db.withTransactionAsync(async () => {
+    await db.runAsync("DELETE FROM messages WHERE conversation_id=?", id);
+    await db.runAsync("DELETE FROM conversations WHERE id=?", id);
+  });
 }
 
 export async function clearLocalHistory() {
   const db = await getDatabase();
   const screenshotCache = FileSystem.cacheDirectory ? FileSystem.cacheDirectory + "sabi-screens/" : null;
-  if (screenshotCache) await FileSystem.deleteAsync(screenshotCache, { idempotent: true }).catch(() => {});
-  await db.runAsync("DELETE FROM messages");
-  await db.runAsync("DELETE FROM conversations");
+  if (screenshotCache) {
+    await FileSystem.deleteAsync(screenshotCache, { idempotent: true }).catch(() => {});
+  }
+  await db.withTransactionAsync(async () => {
+    await db.runAsync("DELETE FROM messages");
+    await db.runAsync("DELETE FROM conversations");
+  });
 }
