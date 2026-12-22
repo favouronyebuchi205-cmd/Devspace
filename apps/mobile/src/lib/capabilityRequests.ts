@@ -113,3 +113,57 @@ export function detectMissingCapability(prompt: string) {
   }
   return null;
 }
+
+
+/**
+ * Synchronize the encrypted on-device inbox with the signed-in user's private
+ * Supabase queue. Local requests remain usable offline; server updates are
+ * merged back into SQLite when connectivity returns.
+ */
+export async function syncCapabilityRequests() {
+  const { supabase } = await import("./supabase");
+  if (!supabase) return { synced: 0, imported: 0 };
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData.session?.user.id;
+  if (!userId) return { synced: 0, imported: 0 };
+  const db = await getDatabase();
+  const local = await listCapabilityRequests();
+  let synced = 0;
+  for (const item of local) {
+    const { error } = await supabase.from("sabi_capability_requests").upsert({
+      id: item.id,
+      user_id: userId,
+      capability_key: item.capability_key,
+      title: item.title,
+      description: item.description,
+      example_request: item.example_request,
+      status: item.status,
+      sandbox_feature_id: item.sandbox_feature_id,
+      user_feedback: item.user_feedback,
+      created_at: item.created_at,
+      updated_at: item.updated_at,
+    }, { onConflict: "id" });
+    if (!error) synced += 1;
+  }
+  const { data: remote, error } = await supabase.from("sabi_capability_requests")
+    .select("id,capability_key,title,description,example_request,status,sandbox_feature_id,user_feedback,created_at,updated_at")
+    .eq("user_id", userId)
+    .order("updated_at", { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  let imported = 0;
+  for (const item of remote ?? []) {
+    if (!["queued","building","ready","declined","disabled","promotion_requested","promoted"].includes(item.status)) continue;
+    await db.runAsync(
+      "INSERT INTO capability_requests (id,capability_key,title,description,example_request,status,sandbox_feature_id,user_feedback,created_at,updated_at) " +
+      "VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET " +
+      "title=excluded.title,description=excluded.description,example_request=excluded.example_request,status=excluded.status," +
+      "sandbox_feature_id=excluded.sandbox_feature_id,user_feedback=excluded.user_feedback,updated_at=excluded.updated_at " +
+      "WHERE excluded.updated_at > capability_requests.updated_at",
+      item.id, item.capability_key, item.title, item.description, item.example_request,
+      item.status, item.sandbox_feature_id, item.user_feedback ?? "", item.created_at, item.updated_at,
+    );
+    imported += 1;
+  }
+  return { synced, imported };
+}
