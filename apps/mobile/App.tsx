@@ -27,6 +27,7 @@ import { decideDeviceAction, requestDeviceAction } from "./src/lib/deviceActions
 import { classifyOfflineCommand, executeApprovedOfflineCommand } from "./src/lib/offlineCommands";
 import { evaluateOfflineExpression } from "./src/lib/offlineCommandRouter";
 import { findContactPhone } from "./src/lib/contacts";
+import { scheduleOfflineTimer } from "./src/lib/offlineTimers";
 import { requestAndroidAssistantRole } from "./src/lib/androidAssistant";
 import {
   createSandboxWorkspace, deleteSandboxFile, listSandboxCheckpoints, listSandboxFiles, listSandboxWorkspaces, renameSandboxFile, restoreSandboxCheckpoint, saveSandboxFile,
@@ -624,6 +625,11 @@ export default function App() {
     const offlineCommand = classifyOfflineCommand(command);
     if (offlineCommand) {
       await addMessage("user", command, mode, targetId);
+      if (offlineCommand.type === "timer") {
+        const timerId = await scheduleOfflineTimer(offlineCommand.seconds, offlineCommand.label);
+        await addMessage("assistant", "Your " + offlineCommand.label + " timer is set. SABI will notify you when it finishes, even if you leave the app. (Timer reference: " + timerId.slice(0, 8) + ")", mode, targetId);
+        return true;
+      }
       if (offlineCommand.type === "calculate") {
         const result = evaluateOfflineExpression(offlineCommand.expression);
         await addMessage("assistant", String(result), mode, targetId);
