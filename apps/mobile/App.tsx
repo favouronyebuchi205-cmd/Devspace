@@ -25,6 +25,7 @@ import {
 } from "./src/lib/account";
 import { decideDeviceAction, requestDeviceAction } from "./src/lib/deviceActions";
 import { classifyOfflineCommand, executeApprovedOfflineCommand } from "./src/lib/offlineCommands";
+import { evaluateOfflineExpression } from "./src/lib/offlineCommandRouter";
 import { requestAndroidAssistantRole } from "./src/lib/androidAssistant";
 import {
   createSandboxWorkspace, deleteSandboxFile, listSandboxCheckpoints, listSandboxFiles, listSandboxWorkspaces, renameSandboxFile, restoreSandboxCheckpoint, saveSandboxFile,
@@ -622,6 +623,11 @@ export default function App() {
     const offlineCommand = classifyOfflineCommand(command);
     if (offlineCommand) {
       await addMessage("user", command, mode, targetId);
+      if (offlineCommand.type === "calculate") {
+        const result = evaluateOfflineExpression(offlineCommand.expression);
+        await addMessage("assistant", String(result), mode, targetId);
+        return true;
+      }
       if (offlineCommand.type === "tell_time") {
         await addMessage("assistant", "The local time is " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ".", mode, targetId);
         return true;
