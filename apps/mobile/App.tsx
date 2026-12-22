@@ -768,6 +768,14 @@ export default function App() {
         <ScrollView contentContainerStyle={styles.settings} keyboardShouldPersistTaps="handled">
           <Text style={styles.sectionTitle}>SABI capability requests</Text>
           <Text style={styles.muted}>When SABI cannot perform a requested task, it can create a capability request here. Requests stay in the sandbox and never change the main app automatically.</Text>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Sandbox system status</Text>
+            <Text style={styles.muted}>Request inbox: {cloudStatus === "Signed in" ? "Synced across your signed-in devices" : "Saved locally on this device; sign in to sync"}.</Text>
+            <Text style={styles.muted}>Build agent: not connected yet. Queued requests are recorded, not automatically coded or tested.</Text>
+            <Text style={styles.muted}>Notifications: live inbox updates while SABI is running; operating-system push alerts still need setup.</Text>
+            <Text style={styles.muted}>Previews: restricted HTML and short-lived JavaScript preview only. No arbitrary native/Python execution.</Text>
+            <Text style={styles.muted}>Main app: sandbox changes cannot deploy. Integration requires a separate review and your approval.</Text>
+          </View>
           {capabilityRequests.map((request) => (
             <View key={request.id} style={styles.card}>
               <View style={styles.switchRow}>
