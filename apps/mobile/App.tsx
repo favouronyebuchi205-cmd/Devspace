@@ -402,7 +402,7 @@ export default function App() {
     try {
       if (!imageBase64ToSend) {
         const normalizedPrompt = prompt.toLowerCase();
-        const mentionsWhatsApp = /whats\\s*app|whatsapp/.test(normalizedPrompt);
+        const mentionsWhatsApp = /whats\s*app|whatsapp/.test(normalizedPrompt);
         const asksToStop = mentionsWhatsApp && /(don't|do not|dont|stop|cancel|remove|disable|no longer|not want)/.test(normalizedPrompt);
         const asksForMainApp = mentionsWhatsApp && /(main app|sabi app|add it|integrate|include|make it part)/.test(normalizedPrompt);
         if (asksToStop || asksForMainApp) {
@@ -459,7 +459,7 @@ export default function App() {
         setCapabilityRequests(await listCapabilityRequests());
       }
       const assistantMessage = await addMessage("assistant", inferredGap
-        ? reply + "\\n\\nI've also recorded this missing capability in the SABI Sandbox for separate development and review. It is not available yet, and nothing will be added to the main app without your approval."
+        ? reply + "\n\\nI've also recorded this missing capability in the SABI Sandbox for separate development and review. It is not available yet, and nothing will be added to the main app without your approval."
         : reply, mode, activeId);
       await finishAgentRun(runId, "completed", { agent, research, completed: true });
       if (imageBase64ToSend) { setScreenImageBase64(null); setScreenImageUri(null); }
