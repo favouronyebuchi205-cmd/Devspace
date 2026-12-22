@@ -5,7 +5,7 @@ export type CapabilityStatus =
   | "queued" | "building" | "ready" | "declined" | "disabled"
   | "promotion_requested" | "promoted";
 
-export type CapabilityRequest = {
+async function callSandboxControl(body: Record<string, unknown>) {\n  const { supabase } = await import("./supabase");\n  if (!supabase) return null;\n  const { data, error } = await supabase.functions.invoke("sabi-sandbox-control", { body });\n  if (error) throw error;\n  return data;\n}\n\nexport type CapabilityRequest = {
   id: string;
   capability_key: string;
   title: string;
@@ -37,7 +37,7 @@ export async function createCapabilityRequest(input: {
     id, input.capabilityKey, input.title.slice(0,100), input.description.slice(0,500),
     input.exampleRequest.slice(0,1000), now, now,
   );
-  return { id, created: true };
+  await callSandboxControl({ action: "enqueue", request: {\n    id, capability_key: input.capabilityKey, title: input.title,\n    description: input.description, example_request: input.exampleRequest,\n  } }).catch(() => null);\n  return { id, created: true };
 }
 
 export async function listCapabilityRequests(): Promise<CapabilityRequest[]> {
@@ -130,7 +130,7 @@ export async function syncCapabilityRequests() {
   const db = await getDatabase();
   const local = await listCapabilityRequests();
   const { data: firstRemote, error: firstError } = await supabase.from("sabi_capability_requests")
-    .select("id,updated_at")
+    .select("id,updated_at,worker_job_id")
     .eq("user_id", userId)
     .limit(100);
   if (firstError) throw firstError;
