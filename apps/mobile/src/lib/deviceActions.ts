@@ -1,4 +1,4 @@
-import { Linking } from "react-native";
+import { Linking, Platform } from "react-native";
 import { supabase } from "./supabase";
 
 type DeviceCapability = "open_settings" | "dial_number" | "compose_message";
@@ -55,7 +55,8 @@ export async function decideDeviceAction(id: string, approved: boolean) {
   const details = (stored.details ?? {}) as DeviceActionDetails;
   try {
     if (capability === "open_settings") {
-      await Linking.openSettings();
+      if (Platform.OS === "android") await Linking.sendIntent("android.settings.SETTINGS");
+      else await Linking.openSettings();
     } else if (capability === "dial_number") {
       const number = (details.number ?? "").replace(/[^+0-9*#]/g, "");
       if (!/^\+?[0-9*#]{6,20}$/.test(number)) throw new Error("The saved phone number is invalid.");
