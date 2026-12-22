@@ -79,6 +79,27 @@ export async function updateCapabilityRequest(
   );
 }
 
+export function detectCapabilityGapFromReply(prompt: string, reply: string) {
+  const normalizedReply = reply.toLowerCase();
+  const signals = [
+    "i can't do that", "i cannot do that", "i don't have the ability",
+    "i do not have the ability", "not currently supported", "isn't currently supported",
+    "is not available in sabi", "i don't have access to", "i cannot access",
+    "i'm unable to perform", "i am unable to perform",
+  ];
+  const hasGapSignal = signals.some((signal) => normalizedReply.includes(signal));
+  const hasActionIntent = /\\b(send|message|call|book|schedule|create|edit|upload|download|open|control|connect|integrate|transcribe|translate|scan|generate|export|share)\\b/i.test(prompt);
+  if (!hasGapSignal || !hasActionIntent) return null;
+  const clean = prompt.replace(/\\s+/g, " ").trim();
+  const title = ("Requested capability: " + clean).slice(0, 100);
+  const key = "request_" + clean.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 70);
+  return {
+    capabilityKey: key,
+    title,
+    description: "SABI reported that this requested action is not currently supported. Review the request, design a safe implementation, and test it in the isolated sandbox before offering it to the user.",
+  };
+}
+
 export function detectMissingCapability(prompt: string) {
   const text = prompt.toLowerCase();
   const asksWhatsApp = /whats\s*app|whatsapp/.test(text) &&
