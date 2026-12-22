@@ -684,6 +684,7 @@ export default function App() {
     const imageUriToSave = screenImageUri;
     setDraft(""); setBusy(true);
     let runId: string | null = null;
+    let userMessageSaved = false;
     try {
       if (!imageBase64ToSend) {
         const normalizedPrompt = prompt.toLowerCase();
@@ -739,6 +740,7 @@ export default function App() {
       if (!imageBase64ToSend && await handleLocalCommand(prompt, activeId)) return;
       runId = mode === "online" ? await startAgentRun(prompt, agent, research).catch(() => null) : null;
       await addMessage("user", prompt, mode, activeId, imageUriToSave);
+      userMessageSaved = true;
       const history = [...messages, {
         id: "pending", conversationId: activeId, role: "user" as const, content: prompt,
         createdAt: new Date().toISOString(), mode,
@@ -765,6 +767,7 @@ export default function App() {
       if (assistantMessage.content) speakReply(assistantMessage.content, () => { if (voiceModeRef.current) void startMic(); });
     } catch (error) {
       await finishAgentRun(runId, "failed", { failed: true }).catch(() => {});
+      if (!userMessageSaved) setDraft(prompt);
       Alert.alert("SABI couldn't complete that", error instanceof Error ? error.message : String(error));
     } finally { setBusy(false); }
   };
