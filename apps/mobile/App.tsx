@@ -628,8 +628,12 @@ export default function App() {
     if (offlineCommand) {
       await addMessage("user", command, "offline", targetId);
       if (offlineCommand.type === "timer") {
-        const timerId = await scheduleOfflineTimer(offlineCommand.seconds, offlineCommand.label);
-        await addMessage("assistant", "Your " + offlineCommand.label + " timer is set. SABI will notify you when it finishes, even if you leave the app. (Timer reference: " + timerId.slice(0, 8) + ")", "offline", targetId);
+        try {
+          const timerId = await scheduleOfflineTimer(offlineCommand.seconds, offlineCommand.label);
+          await addMessage("assistant", "Your " + offlineCommand.label + " timer is set. SABI will notify you when it finishes, even if you leave the app. (Timer reference: " + timerId.slice(0, 8) + ")", "offline", targetId);
+        } catch (error) {
+          await addMessage("assistant", error instanceof Error ? error.message : "I couldn't set that timer. Check notification permissions and try again.", "offline", targetId);
+        }
         return true;
       }
       if (offlineCommand.type === "calculate") {
