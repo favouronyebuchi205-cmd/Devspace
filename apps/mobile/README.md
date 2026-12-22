@@ -28,10 +28,14 @@ Mobile-first SABI client built with Expo / React Native. This branch focuses on 
 - Active assistant-instruction extensions are passed to Cloud AI as bounded, scoped configuration; they cannot override privacy, safety, or approval requirements.
 - Explicit opt-in to share the selected sandbox workspace with Cloud AI. Common secret files and build/dependency folders are filtered before the selected text context is sent.
 - Static HTML preview inside a restricted WebView with JavaScript, file access, storage, and external navigation disabled. This is a preview, not a general code execution engine.
+- Capability-gap intake: supported missing actions (currently WhatsApp message sending) create a persistent local sandbox request instead of pretending the action succeeded.
+- Capability request lifecycle: queued → building → ready for user review → disabled or promotion requested. Users can tell the sandbox to stop/decline a queued or in-progress request, disable a ready capability, or request a separate main-app integration review.
+- The chat UI points users to the Sandbox inbox when a capability request is created. A duplicate request is attached to the existing open work item.
+- No WhatsApp message is sent by this gap detector. It records the request only; it does not yet implement WhatsApp integration or automatically generate working code.
 
 ## Sandbox boundaries and next milestones
 
-The current sandbox stores and previews project files and manages separately activated assistant extensions. It does not yet execute arbitrary JavaScript, Python, native code, or install arbitrary app plugins. A real execution engine must run in a disposable, network-restricted worker/container with CPU, memory, time, and filesystem limits; preview output must be isolated from the app. Deployment remains a separate, explicit approval step. No provider API key is required for the local workspace and extension registry.
+The current sandbox stores and previews project files, manages separately activated assistant extensions, and records capability gaps in a local request queue. The autonomous build worker and notification delivery pipeline are not yet connected, so queued requests are not yet automatically converted into working code. It does not yet execute arbitrary JavaScript, Python, native code, or install arbitrary app plugins. A real execution engine must run in a disposable, network-restricted worker/container with CPU, memory, time, and filesystem limits; preview output must be isolated from the app. Deployment remains a separate, explicit approval step. No provider API key is required for the local workspace and extension registry.
 
 ## Install and run
 
