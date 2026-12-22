@@ -739,6 +739,10 @@ export default function App() {
         }
       }
       if (!imageBase64ToSend && await handleLocalCommand(prompt, activeId)) return;
+      if (mode === "offline" && !(await isLocalModelReady())) {
+        setModelUri(null);
+        throw new Error("Your offline model is missing or incomplete. Re-download or import the compact GGUF model in Settings. Your message has been kept in the composer.");
+      }
       runId = mode === "online" ? await startAgentRun(prompt, agent, research).catch(() => null) : null;
       await addMessage("user", prompt, mode, activeId, imageUriToSave);
       userMessageSaved = true;
