@@ -24,6 +24,10 @@ import {
 } from "./src/lib/account";
 import { decideDeviceAction, requestDeviceAction } from "./src/lib/deviceActions";
 import { requestAndroidAssistantRole } from "./src/lib/androidAssistant";
+import {
+  createSandboxWorkspace, listSandboxFiles, listSandboxWorkspaces, saveSandboxFile,
+  type SandboxFile, type SandboxWorkspace,
+} from "./src/lib/sandbox";
 
 const newId = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
   const r = Math.random() * 16 | 0;
@@ -60,7 +64,15 @@ export default function App() {
   const [voiceMode, setVoiceMode] = useState(false);
   const voiceModeRef = useRef(false);
   const [modelUri, setModelUri] = useState<string | null>(null);
-  const [screen, setScreen] = useState<"chat" | "settings" | "history">("chat");
+  const [screen, setScreen] = useState<"chat" | "settings" | "history" | "sandbox">("chat");
+  const [sandboxWorkspaces, setSandboxWorkspaces] = useState<SandboxWorkspace[]>([]);
+  const [sandboxFiles, setSandboxFiles] = useState<SandboxFile[]>([]);
+  const [sandboxWorkspaceId, setSandboxWorkspaceId] = useState<string | null>(null);
+  const [sandboxFileId, setSandboxFileId] = useState<string | null>(null);
+  const [sandboxFilePath, setSandboxFilePath] = useState("README.md");
+  const [sandboxContent, setSandboxContent] = useState("");
+  const [sandboxProjectName, setSandboxProjectName] = useState("");
+  const [sandboxNewFilePath, setSandboxNewFilePath] = useState("");
   const [email, setEmail] = useState("");
   const [cloudStatus, setCloudStatus] = useState("Not signed in");
   const [modelProgress, setModelProgress] = useState<number | null>(null);
@@ -75,6 +87,52 @@ export default function App() {
   const refreshAccountData = async () => {
     const data = await getSabiAccountData();
     setAccountData(data);
+  };
+
+  const refreshSandbox = async () => {
+    const workspaces = await listSandboxWorkspaces();
+    setSandboxWorkspaces(workspaces);
+    if (sandboxWorkspaceId && workspaces.some((item) => item.id === sandboxWorkspaceId)) {
+      const files = await listSandboxFiles(sandboxWorkspaceId);
+      setSandboxFiles(files);
+      if (sandboxFileId) {
+        const selected = files.find((item) => item.id === sandboxFileId);
+        if (selected) { setSandboxFilePath(selected.path); setSandboxContent(selected.content); }
+      }
+    }
+  };
+
+  const openSandboxWorkspace = async (workspace: SandboxWorkspace) => {
+    const files = await listSandboxFiles(workspace.id);
+    setSandboxWorkspaceId(workspace.id);
+    setSandboxFiles(files);
+    const first = files[0];
+    setSandboxFileId(first?.id ?? null);
+    setSandboxFilePath(first?.path ?? "README.md");
+    setSandboxContent(first?.content ?? "");
+  };
+
+  const createSandboxProject = async () => {
+    try {
+      const id = await createSandboxWorkspace(sandboxProjectName);
+      setSandboxProjectName("");
+      const workspaces = await listSandboxWorkspaces();
+      setSandboxWorkspaces(workspaces);
+      const created = workspaces.find((item) => item.id === id);
+      if (created) await openSandboxWorkspace(created);
+    } catch (error) { Alert.alert("Sandbox", error instanceof Error ? error.message : String(error)); }
+  };
+
+  const saveSandboxCurrentFile = async () => {
+    if (!sandboxWorkspaceId) return;
+    try {
+      await saveSandboxFile(sandboxWorkspaceId, sandboxFilePath, sandboxContent);
+      const files = await listSandboxFiles(sandboxWorkspaceId);
+      setSandboxFiles(files);
+      const selected = files.find((item) => item.path === sandboxFilePath);
+      setSandboxFileId(selected?.id ?? null);
+      Alert.alert("Sandbox", "File saved to encrypted local storage on this device.");
+    } catch (error) { Alert.alert("Save failed", error instanceof Error ? error.message : String(error)); }
   };
 
   useEffect(() => {
@@ -539,9 +597,10 @@ export default function App() {
     <View style={styles.header}>
       <View><Text style={styles.brand}>SABI</Text><Text style={styles.subBrand}>Your personal AI assistant</Text></View>
       <View style={styles.headerActions}>
+        {screen === "chat" && <Pressable onPress={() => { void refreshSandbox().then(() => setScreen("sandbox")).catch((error) => Alert.alert("Sandbox", String(error))); }} style={styles.settingsButton}><Text style={styles.settingsButtonText}>Sandbox</Text></Pressable>}
         {screen === "chat" && <Pressable onPress={openHistory} style={styles.settingsButton}><Text style={styles.settingsButtonText}>History</Text></Pressable>}
-        <Pressable onPress={() => setScreen(screen === "settings" ? "chat" : "settings")} style={styles.settingsButton}>
-          <Text style={styles.settingsButtonText}>{screen === "settings" ? "Back" : "Settings"}</Text>
+        <Pressable onPress={() => setScreen(screen === "settings" || screen === "history" || screen === "sandbox" ? "chat" : "settings")} style={styles.settingsButton}>
+          <Text style={styles.settingsButtonText}>{screen === "settings" || screen === "history" || screen === "sandbox" ? "Back" : "Settings"}</Text>
         </Pressable>
       </View>
     </View>
@@ -560,7 +619,44 @@ export default function App() {
       <ExpoStatusBar style="dark" />
       <StatusBar barStyle="dark-content" />
       {header}
-      {screen === "settings" ? (
+      {screen === "sandbox" ? (
+        <ScrollView contentContainerStyle={styles.settings} keyboardShouldPersistTaps="handled">
+          <Text style={styles.sectionTitle}>Local development workspace</Text>
+          <Text style={styles.muted}>Projects and files stay on this device in SABI's encrypted local database. This first version manages source files; it does not execute code or deploy projects.</Text>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Create a project</Text>
+            <TextInput value={sandboxProjectName} onChangeText={setSandboxProjectName} placeholder="Project name" placeholderTextColor="#82908a" style={styles.input}/>
+            <Pressable onPress={() => void createSandboxProject()} style={styles.primaryButton}><Text style={styles.primaryButtonText}>Create local project</Text></Pressable>
+          </View>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Your projects</Text>
+            {sandboxWorkspaces.map((workspace) => (
+              <Pressable key={workspace.id} onPress={() => void openSandboxWorkspace(workspace)} style={[styles.historyItem, sandboxWorkspaceId === workspace.id && styles.agentActive]}>
+                <View style={{flex:1}}><Text style={styles.cardTitle}>{workspace.name}</Text><Text style={styles.muted}>Updated {new Date(workspace.updated_at).toLocaleDateString()}</Text></View>
+                <Text style={styles.actionLink}>{sandboxWorkspaceId === workspace.id ? "Open" : "Select"}</Text>
+              </Pressable>
+            ))}
+            {sandboxWorkspaces.length === 0 && <Text style={styles.muted}>No local projects yet. Create one to get started.</Text>}
+          </View>
+          {sandboxWorkspaceId && (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Project files</Text>
+              <View style={styles.fileList}>
+                {sandboxFiles.map((file) => (
+                  <Pressable key={file.id} onPress={() => { setSandboxFileId(file.id); setSandboxFilePath(file.path); setSandboxContent(file.content); }} style={[styles.fileChip, sandboxFileId === file.id && styles.agentActive]}>
+                    <Text style={[styles.fileChipText, sandboxFileId === file.id && styles.agentTextActive]}>{file.path}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <TextInput value={sandboxNewFilePath} onChangeText={setSandboxNewFilePath} placeholder="New file path, e.g. src/App.tsx" placeholderTextColor="#82908a" style={styles.input} autoCapitalize="none"/>
+              <Pressable onPress={() => { const path = sandboxNewFilePath.trim(); if (!path) return; setSandboxFileId(null); setSandboxFilePath(path); setSandboxContent(""); setSandboxNewFilePath(""); }} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>New file</Text></Pressable>
+              <Text style={styles.muted}>Editing: {sandboxFilePath}</Text>
+              <TextInput value={sandboxContent} onChangeText={setSandboxContent} multiline textAlignVertical="top" autoCapitalize="none" autoCorrect={false} spellCheck={false} style={styles.codeEditor}/>
+              <Pressable onPress={() => void saveSandboxCurrentFile()} style={styles.primaryButton}><Text style={styles.primaryButtonText}>Save file locally</Text></Pressable>
+            </View>
+          )}
+        </ScrollView>
+      ) : screen === "settings" ? (
         <ScrollView contentContainerStyle={styles.settings}>
           <Text style={styles.sectionTitle}>AI engine</Text>
           <View style={styles.card}>
@@ -797,6 +893,10 @@ const styles = StyleSheet.create({
   footer:{textAlign:"center",fontSize:10,color:"#84928b",paddingBottom:8,paddingHorizontal:12},
   link:{color:"#1b6048",fontWeight:"700"},
   settings:{padding:18,gap:12},
+  fileList:{flexDirection:"row",flexWrap:"wrap",gap:7},
+  fileChip:{paddingHorizontal:10,paddingVertical:8,borderRadius:10,backgroundColor:"#f0f3f1"},
+  fileChipText:{fontSize:12,color:"#526158",fontWeight:"700"},
+  codeEditor:{minHeight:260,maxHeight:520,borderWidth:1,borderColor:"#dce5de",borderRadius:12,padding:12,color:"#20372b",fontFamily:Platform.OS==="ios"?"Menlo":"monospace",fontSize:12,lineHeight:18,backgroundColor:"#fbfcfb"},
   sectionTitle:{fontSize:13,fontWeight:"800",color:"#153c30",marginTop:12},
   card:{padding:16,borderRadius:18,backgroundColor:"#fff",borderWidth:1,borderColor:"#e5ebe7",gap:10},
   cardTitle:{fontSize:15,fontWeight:"800",color:"#20372b"},
