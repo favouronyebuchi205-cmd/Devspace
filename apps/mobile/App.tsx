@@ -34,7 +34,7 @@ import {
   type SandboxFeature,
 } from "./src/lib/sandboxFeatures";
 import {
-  createCapabilityRequest, listCapabilityRequests, updateCapabilityRequest,
+  createCapabilityRequest, listCapabilityRequests, updateCapabilityRequest, syncCapabilityRequests,
   detectMissingCapability, detectCapabilityGapFromReply, type CapabilityRequest, type CapabilityStatus,
 } from "./src/lib/capabilityRequests";
 
@@ -107,7 +107,16 @@ export default function App() {
   };
 
   const refreshSandbox = async () => {
-    setCapabilityRequests(await listCapabilityRequests());
+    if (supabase) await syncCapabilityRequests().catch(() => {});
+    const previousRequests = capabilityRequests;
+    const latestRequests = await listCapabilityRequests();
+    for (const item of latestRequests) {
+      const previous = previousRequests.find((entry) => entry.id === item.id);
+      if (item.status === "ready" && previous && previous.status !== "ready") {
+        Alert.alert("Sandbox feature ready", item.title + " is ready for your review. It remains separate from the main SABI app.");
+      }
+    }
+    setCapabilityRequests(latestRequests);
     const workspaces = await listSandboxWorkspaces();
     setSandboxWorkspaces(workspaces);
     if (sandboxWorkspaceId && workspaces.some((item) => item.id === sandboxWorkspaceId)) {
@@ -159,6 +168,7 @@ export default function App() {
   const changeCapabilityStatus = async (request: CapabilityRequest, status: CapabilityStatus) => {
     try {
       await updateCapabilityRequest(request.id, status);
+      await syncCapabilityRequests().catch(() => {});
       setCapabilityRequests(await listCapabilityRequests());
       if (status === "ready") {
         Alert.alert("Sandbox feature ready", request.title + " is ready for your review. It remains separate from the main SABI app.");
@@ -201,10 +211,37 @@ export default function App() {
     if (!supabase) return;
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       setCloudStatus(session ? "Signed in" : "Not signed in");
-      if (!session) setAccountData(null);
+      if (!session) {
+        setAccountData(null);
+        setCapabilityRequests([]);
+      } else {
+        void syncCapabilityRequests().then(() => refreshSandbox()).catch(() => {});
+      }
     });
     return () => data.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!supabase || cloudStatus !== "Signed in") return;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
+    void supabase.auth.getSession().then(({ data }) => {
+      const userId = data.session?.user.id;
+      if (!userId || cancelled || !supabase) return;
+      channel = supabase.channel("sabi-capability-inbox-" + userId)
+        .on("postgres_changes", {
+          event: "*", schema: "public", table: "sabi_capability_requests",
+          filter: "user_id=eq." + userId,
+        }, () => {
+          void syncCapabilityRequests().then(() => refreshSandbox()).catch(() => {});
+        })
+        .subscribe();
+    });
+    return () => {
+      cancelled = true;
+      if (channel && supabase) void supabase.removeChannel(channel);
+    };
+  }, [cloudStatus]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
