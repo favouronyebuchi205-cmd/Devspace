@@ -1,6 +1,7 @@
 import { supabase } from "./supabase";
 import { ensureConversation, listConversations, loadMessages, saveMessage, type ChatMessage } from "./localStore";
 import { getActiveSandboxFeatureInstructions } from "./sandboxFeatures";
+import { getSandboxWorkspaceContext } from "./sandbox";
 
 export type SabiAgent = "general" | "researcher" | "coder" | "planner" | "writer";
 
@@ -24,7 +25,7 @@ async function getPrivacySettings(userId: string) {
 
 export async function generateCloudReply(
   messages: { role: "user" | "assistant"; content: string }[],
-  options: { agent?: SabiAgent; research?: boolean; screenImageBase64?: string; screenImageMime?: string } = {},
+  options: { agent?: SabiAgent; research?: boolean; screenImageBase64?: string; screenImageMime?: string; sandboxWorkspaceId?: string; includeSandboxContext?: boolean } = {},
 ) {
   if (!supabase) throw new Error("Cloud AI is not configured. Offline SABI remains available.");
   const { data: sessionData } = await supabase.auth.getSession();
@@ -44,11 +45,15 @@ export async function generateCloudReply(
     memory.title + ": " + (shouldRedact ? redactPersonalData(memory.content) : memory.content)
   ).join("\n").slice(0, 12000);
   const extensionInstructions = await getActiveSandboxFeatureInstructions();
+  const sandboxContext = options.includeSandboxContext && options.sandboxWorkspaceId
+    ? await getSandboxWorkspaceContext(options.sandboxWorkspaceId)
+    : "";
   const { data, error } = await supabase.functions.invoke("sabi-chat", {
     body: {
       messages: safeMessages,
       memoryContext,
       extensionInstructions,
+      sandboxContext,
       agent: options.agent ?? "general",
       research: options.research ?? false,
       screenImageBase64: options.screenImageBase64,
