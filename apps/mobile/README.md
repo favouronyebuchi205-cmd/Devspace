@@ -31,10 +31,15 @@ Mobile-first SABI client built with Expo / React Native. This branch focuses on 
 - Explicit opt-in to share the selected sandbox workspace with Cloud AI. Common secret files and build/dependency folders are filtered before the selected text context is sent.
 - Offline interactive HTML preview with inline JavaScript inside a sandboxed opaque-origin iframe. The preview blocks network requests, external assets, forms, popups, top-level navigation, file access, storage, workers, plugins, and app-native bridge access. This is a local preview boundary, not a hardened server-side execution container.
 - Capability-gap intake: supported missing actions (currently WhatsApp message sending) create a persistent local sandbox request instead of pretending the action succeeded.
-- Signed-in capability inbox sync: requests are mirrored to a per-user Supabase table with RLS, active-request deduplication, and Realtime updates across the user's devices. Local encrypted requests remain available offline and sync when the account reconnects.
+- Signed-in capability inbox sync: requests are mirrored to a per-user Supabase table with RLS, active-request deduplication, and Realtime updates across the user's devices.
+- Live sandbox activity refresh: the signed-in client subscribes to per-user capability requests, sandbox job updates, and notification inserts, then reloads the durable inbox and job list.
+- Sandbox job status transitions now create durable per-user inbox notifications in Supabase for started, ready, failed, and cancelled jobs. Duplicate capability policies and an identical partial unique index were removed after a live database advisor flagged them.
+- Offline mode selection now checks both device RAM eligibility and whether a local GGUF model has been configured; it guides the user to Settings instead of switching into a mode that cannot run. Switching to Cloud AI unloads the local model. Local encrypted requests remain available offline and sync when the account reconnects.
 - Capability request lifecycle: queued → building → ready for user review → disabled or promotion requested. Users can tell the sandbox to stop/decline a queued or in-progress request, disable a ready capability, or request a separate main-app integration review.
 - The chat UI points users to the Sandbox inbox when a capability request is created. A duplicate request is attached to the existing open work item.
 - No WhatsApp message is sent by this gap detector. It records the request only; it does not yet implement WhatsApp integration or automatically generate working code.
+- Operating-system push delivery is not yet complete. Job events are persisted and delivered through Supabase Realtime while the app is connected; native push-token registration and a push delivery service still need implementation and device validation.
+- A sandbox worker is not deployed. Jobs are durably queued and status/notification handling is implemented, but no code is automatically built or executed until a hardened disposable worker is deployed.
 
 ## Sandbox boundaries and next milestones
 
