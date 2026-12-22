@@ -152,7 +152,7 @@ export async function syncCapabilityRequests() {
     .eq("user_id", userId)
     .limit(100);
   if (firstError) throw firstError;
-  const remoteById = new Map((firstRemote ?? []).map((item) => [item.id, item.updated_at]));
+  const remoteById = new Map((firstRemote ?? []).map((item) => [item.id, { updatedAt: item.updated_at, workerJobId: item.worker_job_id }]));
   let synced = 0;
 
   // Never push stale offline state over a newer worker/device update.
