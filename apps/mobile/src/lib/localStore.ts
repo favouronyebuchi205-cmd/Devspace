@@ -64,6 +64,11 @@ export async function getDatabase() {
         "created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(workspace_id,path)," +
         "FOREIGN KEY(workspace_id) REFERENCES sandbox_workspaces(id) ON DELETE CASCADE);" +
         "CREATE INDEX IF NOT EXISTS sandbox_files_workspace_updated ON sandbox_files(workspace_id,updated_at);" +
+        "CREATE TABLE IF NOT EXISTS sandbox_checkpoints (" +
+        "id TEXT PRIMARY KEY NOT NULL, file_id TEXT NOT NULL, workspace_id TEXT NOT NULL, file_path TEXT NOT NULL, content TEXT NOT NULL," +
+        "created_at TEXT NOT NULL, FOREIGN KEY(file_id) REFERENCES sandbox_files(id) ON DELETE CASCADE," +
+        "FOREIGN KEY(workspace_id) REFERENCES sandbox_workspaces(id) ON DELETE CASCADE);" +
+        "CREATE INDEX IF NOT EXISTS sandbox_checkpoints_file_created ON sandbox_checkpoints(file_id,created_at DESC);" +
         "CREATE TABLE IF NOT EXISTS sandbox_features (" +
         "id TEXT PRIMARY KEY NOT NULL, workspace_id TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT ''," +
         "manifest_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','tested','available','active','disabled'))," +
