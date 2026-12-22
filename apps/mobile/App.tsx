@@ -441,10 +441,27 @@ export default function App() {
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state !== "active") void unloadLocalModel().catch(() => {});
+      if (state !== "active") {
+        void unloadLocalModel().catch(() => {});
+        return;
+      }
+      if (bootStatus !== "ready" || !conversationId) return;
+      const request = ++conversationLoadRequest.current;
+      void loadMessages(conversationId).then((history) => {
+        if (request === conversationLoadRequest.current) setMessages(history);
+      }).catch((error) => {
+        if (request === conversationLoadRequest.current) {
+          Alert.alert("Conversation recovery", error instanceof Error ? error.message : String(error));
+        }
+      });
+      if (screen === "history") {
+        void listConversations().then(setConversations).catch((error) => {
+          Alert.alert("Conversation history", error instanceof Error ? error.message : String(error));
+        });
+      }
     });
     return () => subscription.remove();
-  }, []);
+  }, [bootStatus, conversationId, screen]);
 
   useEffect(() => {
     if (mode === "online") void unloadLocalModel().catch(() => {});
@@ -902,7 +919,8 @@ export default function App() {
         await createConversation(id);
         setConversationId(id);
         setMessages([]);
-        setConversations([]);
+        setConversations(await listConversations());
+        conversationLoadRequest.current += 1;
         setScreenImageBase64(null);
         setScreenImageUri(null);
       })().catch((error) => Alert.alert("History", String(error))) },
@@ -992,6 +1010,7 @@ export default function App() {
   const newConversation = async () => {
     const id = newId();
     await createConversation(id);
+    conversationLoadRequest.current += 1;
     setConversationId(id);
     setMessages([]);
     setScreen("chat");
