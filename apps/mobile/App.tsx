@@ -1,7 +1,10 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { LocalSandbox, SandboxFile } from "../../packages/sandbox/src";
+
+const STORAGE_KEY = "devspace.workspace.v1";
 
 const starterFiles: SandboxFile[] = [
   { path: "README.md", content: "# My DevSpace\\n\\nThis is your private local workspace. Start by editing this file.", updatedAt: Date.now() },
@@ -9,11 +12,57 @@ const starterFiles: SandboxFile[] = [
 ];
 
 export default function App() {
-  const workspace = useMemo(() => new LocalSandbox(starterFiles), []);
+  const [workspace, setWorkspace] = useState(() => new LocalSandbox(starterFiles));
   const [files, setFiles] = useState<SandboxFile[]>(() => workspace.list());
+  const [hydrated, setHydrated] = useState(false);
   const [selectedPath, setSelectedPath] = useState("README.md");
   const [draft, setDraft] = useState(starterFiles[0].content);
-  const [notice, setNotice] = useState("Changes stay in this app session for now.");
+  const [notice, setNotice] = useState("Loading your local workspace...");
+
+  useEffect(() => {
+    let active = true;
+    const restore = async () => {
+      try {
+        const saved = await AsyncStorage.getItem(STORAGE_KEY);
+        if (!active) return;
+        if (saved) {
+          const parsed: unknown = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            const restored = new LocalSandbox(parsed as SandboxFile[]);
+            setWorkspace(restored);
+            const restoredFiles = restored.list();
+            setFiles(restoredFiles);
+            if (restoredFiles.length) {
+              setSelectedPath(restoredFiles[0].path);
+              setDraft(restoredFiles[0].content);
+            }
+            setNotice("Workspace restored from this device.");
+          }
+        } else {
+          setNotice("Workspace is ready. Changes save on this device.");
+        }
+      } catch {
+        if (active) setNotice("Saved workspace could not be read. Your starter workspace is available.");
+      } finally {
+        if (active) setHydrated(true);
+      }
+    };
+    void restore();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const persist = async () => {
+      try {
+        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(files));
+        setNotice("Saved on this device.");
+      } catch {
+        setNotice("Could not save to device storage. Check available storage.");
+      }
+    };
+    void persist();
+  }, [files, hydrated]);
 
   const selectFile = (file: SandboxFile) => {
     setSelectedPath(file.path);
@@ -25,7 +74,7 @@ export default function App() {
     try {
       workspace.write(selectedPath, draft);
       setFiles(workspace.list());
-      setNotice("Saved locally for this session.");
+      setNotice("Saving to this device...");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not save file.");
     }
@@ -37,7 +86,7 @@ export default function App() {
       const file = workspace.write(path, "# New note\\n\\nWrite your ideas here.");
       setFiles(workspace.list());
       selectFile(file);
-      setNotice("Created " + path);
+      setNotice("Saving new file to this device...");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not create file.");
     }
@@ -71,7 +120,7 @@ export default function App() {
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>DEVSPACE WORKSPACE</Text>
           <Text style={styles.heading}>Build something useful.</Text>
-          <Text style={styles.body}>Your local project area is ready for basic file work. Files are held in app memory in this preview; persistent device storage and code execution are not connected yet.</Text>
+          <Text style={styles.body}>Your local project area is ready for basic file work. Files are stored locally on this device. This workspace does not execute project code.</Text>
           <View style={styles.stats}>
             <View><Text style={styles.statValue}>{files.length}</Text><Text style={styles.statLabel}>FILES</Text></View>
             <View><Text style={styles.statValue}>5 MB</Text><Text style={styles.statLabel}>PROJECT LIMIT</Text></View>
