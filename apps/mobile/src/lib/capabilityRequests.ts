@@ -5,7 +5,15 @@ export type CapabilityStatus =
   | "queued" | "building" | "ready" | "declined" | "disabled"
   | "promotion_requested" | "promoted";
 
-async function callSandboxControl(body: Record<string, unknown>) {\n  const { supabase } = await import("./supabase");\n  if (!supabase) return null;\n  const { data, error } = await supabase.functions.invoke("sabi-sandbox-control", { body });\n  if (error) throw error;\n  return data;\n}\n\nexport type CapabilityRequest = {
+async function callSandboxControl(body: Record<string, unknown>) {
+  const { supabase } = await import("./supabase");
+  if (!supabase) return null;
+  const { data, error } = await supabase.functions.invoke("sabi-sandbox-control", { body });
+  if (error) throw error;
+  return data;
+}
+
+export type CapabilityRequest = {
   id: string;
   capability_key: string;
   title: string;
@@ -37,7 +45,11 @@ export async function createCapabilityRequest(input: {
     id, input.capabilityKey, input.title.slice(0,100), input.description.slice(0,500),
     input.exampleRequest.slice(0,1000), now, now,
   );
-  await callSandboxControl({ action: "enqueue", request: {\n    id, capability_key: input.capabilityKey, title: input.title,\n    description: input.description, example_request: input.exampleRequest,\n  } }).catch(() => null);\n  return { id, created: true };
+  await callSandboxControl({ action: "enqueue", request: {
+    id, capability_key: input.capabilityKey, title: input.title,
+    description: input.description, example_request: input.exampleRequest,
+  } }).catch(() => null);
+  return { id, created: true };
 }
 
 export async function listCapabilityRequests(): Promise<CapabilityRequest[]> {
@@ -77,6 +89,12 @@ export async function updateCapabilityRequest(
     "UPDATE capability_requests SET status=?,user_feedback=?,sandbox_feature_id=COALESCE(?,sandbox_feature_id),updated_at=? WHERE id=? AND status=?",
     next, feedback.slice(0,1000), featureId, now, id, row.status,
   );
+  if (next === "declined" || next === "disabled") {
+    await callSandboxControl({ action: "cancel", requestId: id, feedback }).catch(() => null);
+  } else if (next === "promotion_requested") {
+    await callSandboxControl({ action: "request_promotion", requestId: id }).catch(() => null);
+  }
+  await syncCapabilityRequests().catch(() => {});
 }
 
 export function detectCapabilityGapFromReply(prompt: string, reply: string) {
