@@ -30,3 +30,8 @@ test("evaluates arithmetic locally without eval", async () => {
 test("classifies calculator requests as local commands", () => {
   assert.deepEqual(classifyOfflineCommand("calculate 12 * (3 + 2)"), { type: "calculate", expression: "12 * (3 + 2)" });
 });
+
+test("recognizes contact call commands without requiring a network", () => {
+  assert.deepEqual(classifyOfflineCommand("call Mum"), { type: "call_contact", name: "Mum" });
+  assert.deepEqual(classifyOfflineCommand("dial my Dad"), { type: "call_contact", name: "Dad" });
+});
