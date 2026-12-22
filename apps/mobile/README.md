@@ -5,7 +5,7 @@ Mobile-first SABI client built with Expo / React Native. This branch focuses on 
 ## Implemented in this branch
 
 - Expo native Android and iOS app configuration with a shared React Native interface.
-- Local-first conversation persistence in SQLCipher-encrypted SQLite, with the database key stored in iOS Keychain / Android Keystore through SecureStore. Includes history list, reload after restart, local deletion, and on-device search across conversation titles and message contents.
+- Local-first conversation persistence in SQLCipher-encrypted SQLite, with the database key stored in iOS Keychain / Android Keystore through SecureStore. Includes history list, reload after restart, local deletion, and on-device search across conversation titles and message contents. Message writes and conversation deletion are transactional; a message is only shown as locally committed after the encrypted database write succeeds. App startup opens local history before starting optional cloud synchronization, so a cloud outage does not block the local app.
 - User-managed local memory notes stored in the encrypted on-device database. Offline AI receives up to 20 notes (maximum 6,000 characters) as contextual memory; notes remain local and are never uploaded by this feature.
 - Optional cross-device conversation sync for signed-in Supabase users. It is off by default; local history works without an account.
 - Cloud-first assistant experience: chat does not require downloading a local language model. This is the primary path for lower-memory Android phones (including a 2 GB RAM target) and iPhones.
