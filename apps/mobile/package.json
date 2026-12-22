@@ -34,7 +34,8 @@
     "expo-device": "~58.0.5",
     "expo-build-properties": "~58.0.12",
     "react-native-webview": "14.0.1",
-    "expo-contacts": "~58.0.12"
+    "expo-contacts": "~58.0.12",
+    "expo-notifications": "~58.1.12"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
