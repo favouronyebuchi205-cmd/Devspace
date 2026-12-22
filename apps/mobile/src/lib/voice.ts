@@ -34,13 +34,21 @@ export async function startVoiceInput(
   const session = ++activeSession;
   activeCallbacks = { onText, onError, onEnd };
 
-  const permission = preferOffline
-    ? await ExpoSpeechRecognitionModule.requestMicrophonePermissionsAsync()
-    : await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+  let permission: { granted: boolean };
+  try {
+    permission = preferOffline
+      ? await ExpoSpeechRecognitionModule.requestMicrophonePermissionsAsync()
+      : await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+  } catch (error) {
+    if (session !== activeSession) return;
+    cleanupSession(session);
+    onError(error instanceof Error ? error.message : "SABI couldn't request microphone permission.");
+    return;
+  }
   if (session !== activeSession) return;
   if (!permission.granted) {
-    onError("Microphone and speech-recognition permissions are required for voice input.");
     cleanupSession(session);
+    onError("Microphone and speech-recognition permissions are required for voice input.");
     return;
   }
 
@@ -117,7 +125,6 @@ export async function startVoiceInput(
 }
 
 export function stopVoiceInput() {
-  const session = activeSession;
   activeSession += 1;
   const cleanup = activeCleanup;
   const callbacks = activeCallbacks;
