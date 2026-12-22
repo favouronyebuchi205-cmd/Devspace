@@ -493,7 +493,7 @@ export default function App() {
 
   const approveAction = async (action: any, approved: boolean) => {
     try {
-      await decideDeviceAction(action.id, action.capability, action.details ?? {}, approved);
+      await decideDeviceAction(action.id, approved);
       await refreshAccountData();
       if (approved) Alert.alert("Device action", "The approved action was handed to your device.");
     } catch (error) { Alert.alert("Device action", error instanceof Error ? error.message : String(error)); }
