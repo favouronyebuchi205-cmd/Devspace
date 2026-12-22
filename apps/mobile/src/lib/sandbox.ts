@@ -3,6 +3,7 @@ import { getDatabase } from "./localStore";
 
 export type SandboxWorkspace = { id: string; name: string; created_at: string; updated_at: string };
 export type SandboxFile = { id: string; workspace_id: string; path: string; content: string; created_at: string; updated_at: string };
+export type SandboxCheckpoint = { id: string; file_id: string; workspace_id: string; file_path: string; content: string; created_at: string };
 
 function safePath(path: string) {
   const value = path.trim().replace(/\\/g, "/");
@@ -47,13 +48,62 @@ export async function saveSandboxFile(workspaceId: string, path: string, content
   const db = await getDatabase();
   const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
-    await db.runAsync(
-      "INSERT INTO sandbox_files (id,workspace_id,path,content,created_at,updated_at) VALUES (?,?,?,?,?,?) " +
-      "ON CONFLICT(workspace_id,path) DO UPDATE SET content=excluded.content,updated_at=excluded.updated_at",
-      Crypto.randomUUID(), workspaceId, filePath, content, now, now,
+    const existing = await db.getFirstAsync<{ id: string; content: string }>(
+      "SELECT id,content FROM sandbox_files WHERE workspace_id=? AND path=?", workspaceId, filePath,
     );
+    if (existing && existing.content !== content) {
+      await db.runAsync(
+        "INSERT INTO sandbox_checkpoints (id,file_id,workspace_id,file_path,content,created_at) VALUES (?,?,?,?,?,?)",
+        Crypto.randomUUID(), existing.id, workspaceId, filePath, existing.content, now,
+      );
+      await db.runAsync(
+        "DELETE FROM sandbox_checkpoints WHERE file_id=? AND id NOT IN " +
+        "(SELECT id FROM sandbox_checkpoints WHERE file_id=? ORDER BY created_at DESC LIMIT 20)",
+        existing.id, existing.id,
+      );
+      await db.runAsync("UPDATE sandbox_files SET content=?,updated_at=? WHERE id=?", content, now, existing.id);
+    } else if (!existing) {
+      await db.runAsync(
+        "INSERT INTO sandbox_files (id,workspace_id,path,content,created_at,updated_at) VALUES (?,?,?,?,?,?)",
+        Crypto.randomUUID(), workspaceId, filePath, content, now, now,
+      );
+    }
     await db.runAsync("UPDATE sandbox_workspaces SET updated_at=? WHERE id=?", now, workspaceId);
   });
+}
+
+
+export async function listSandboxCheckpoints(fileId: string, workspaceId: string): Promise<SandboxCheckpoint[]> {
+  const db = await getDatabase();
+  return db.getAllAsync<SandboxCheckpoint>(
+    "SELECT id,file_id,workspace_id,file_path,content,created_at FROM sandbox_checkpoints WHERE file_id=? AND workspace_id=? ORDER BY created_at DESC LIMIT 20",
+    fileId, workspaceId,
+  );
+}
+
+export async function restoreSandboxCheckpoint(checkpointId: string, fileId: string, workspaceId: string) {
+  const db = await getDatabase();
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    const checkpoint = await db.getFirstAsync<SandboxCheckpoint>(
+      "SELECT id,file_id,workspace_id,file_path,content,created_at FROM sandbox_checkpoints WHERE id=? AND file_id=? AND workspace_id=?",
+      checkpointId, fileId, workspaceId,
+    );
+    if (!checkpoint) throw new Error("That checkpoint is no longer available.");
+    const current = await db.getFirstAsync<{ content: string }>(
+      "SELECT content FROM sandbox_files WHERE id=? AND workspace_id=?", fileId, workspaceId,
+    );
+    if (!current) throw new Error("This file no longer exists in the selected workspace.");
+    if (current.content !== checkpoint.content) {
+      await db.runAsync(
+        "INSERT INTO sandbox_checkpoints (id,file_id,workspace_id,file_path,content,created_at) VALUES (?,?,?,?,?,?)",
+        Crypto.randomUUID(), fileId, workspaceId, checkpoint.file_path, current.content, now,
+      );
+    }
+    await db.runAsync("UPDATE sandbox_files SET content=?,updated_at=? WHERE id=? AND workspace_id=?", checkpoint.content, now, fileId, workspaceId);
+    await db.runAsync("UPDATE sandbox_workspaces SET updated_at=? WHERE id=?", now, workspaceId);
+  });
+  return checkpointId;
 }
 
 export async function renameSandboxFile(id: string, workspaceId: string, nextPath: string) {
