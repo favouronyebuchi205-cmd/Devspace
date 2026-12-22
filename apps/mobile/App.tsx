@@ -13,7 +13,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import {
   clearLocalHistory, createConversation, deleteConversation, getOrCreateLatestConversation, listConversations, searchConversations,
-  loadMessages, saveMessage, type ChatMessage,
+  loadMessages, saveMessage, listLocalMemories, saveLocalMemory, deleteLocalMemory, getLocalMemoryContext, type LocalMemory, type ChatMessage,
 } from "./src/lib/localStore";
 import { downloadStarterModel, generateOfflineReply, getLocalModelUri, setLocalModelUri, unloadLocalModel } from "./src/lib/offlineAI";
 import { generateCloudReply, pullCloudHistory, pushLocalHistory, syncMessageToCloud, type SabiAgent } from "./src/lib/cloudAI";
@@ -99,10 +99,34 @@ export default function App() {
   const [accountData, setAccountData] = useState<any>(null);
   const [memoryTitle, setMemoryTitle] = useState("");
   const [memoryContent, setMemoryContent] = useState("");
+  const [localMemoryTitle, setLocalMemoryTitle] = useState("");
+  const [localMemoryContent, setLocalMemoryContent] = useState("");
+  const [localMemories, setLocalMemories] = useState<LocalMemory[]>([]);
   const [screenImageBase64, setScreenImageBase64] = useState<string | null>(null);
   const [screenImageUri, setScreenImageUri] = useState<string | null>(null);
   const [assistantLaunchPending, setAssistantLaunchPending] = useState(false);
   const [pendingPromptToSend, setPendingPromptToSend] = useState<string | null>(null);
+
+  const refreshLocalMemories = async () => {
+    setLocalMemories(await listLocalMemories());
+  };
+
+  const addLocalMemory = async () => {
+    try {
+      await saveLocalMemory(localMemoryTitle, localMemoryContent);
+      setLocalMemoryTitle("");
+      setLocalMemoryContent("");
+      await refreshLocalMemories();
+      Alert.alert("Local memory saved", "This note is stored only on this device and can be used by Offline AI.");
+    } catch (error) { Alert.alert("Local memory", error instanceof Error ? error.message : String(error)); }
+  };
+
+  const removeLocalMemory = (memory: LocalMemory) => {
+    Alert.alert("Delete local memory?", memory.title, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => void deleteLocalMemory(memory.id).then(refreshLocalMemories).catch((error) => Alert.alert("Local memory", String(error))) },
+    ]);
+  };
 
   const refreshAccountData = async () => {
     const data = await getSabiAccountData();
@@ -211,6 +235,7 @@ export default function App() {
 
   useEffect(() => {
     if (screen === "settings") {
+      void refreshLocalMemories().catch((error) => Alert.alert("Local memory", String(error)));
       void refreshAccountData().catch((error) => Alert.alert("Settings", String(error)));
     }
   }, [screen]);
@@ -505,7 +530,7 @@ export default function App() {
         createdAt: new Date().toISOString(), mode,
       }];
       const reply = mode === "offline"
-        ? await generateOfflineReply(history.map(({role,content})=>({role,content})), undefined, agent)
+        ? await generateOfflineReply(history.map(({role,content})=>({role,content})), undefined, agent, await getLocalMemoryContext())
         : await generateCloudReply(history.map(({role,content})=>({role,content})), {
             agent, research, screenImageBase64: imageBase64ToSend ?? undefined, screenImageMime: "image/jpeg",
             sandboxWorkspaceId: sandboxWorkspaceId ?? undefined, includeSandboxContext,
@@ -1040,14 +1065,29 @@ export default function App() {
             {accountData && <Pressable onPress={clearCloudHistory} style={styles.dangerButton}><Text style={styles.dangerButtonText}>Delete cloud history</Text></Pressable>}
           </View>
 
-          <Text style={styles.sectionTitle}>SABI memory</Text>
+          <Text style={styles.sectionTitle}>Local SABI memory · works offline</Text>
           <View style={styles.card}>
-            <Text style={styles.muted}>Add notes SABI can use as remembered context in cloud conversations. You control what is saved and can pin or delete each memory.</Text>
+            <Text style={styles.muted}>These notes are saved in encrypted storage on this phone. Offline AI can use them as context. They are not uploaded or synchronized.</Text>
+            <TextInput value={localMemoryTitle} onChangeText={setLocalMemoryTitle} placeholder="Memory title" style={styles.input}/>
+            <TextInput value={localMemoryContent} onChangeText={setLocalMemoryContent} placeholder="What should Offline SABI remember?" multiline style={[styles.input,styles.memoryInput]}/>
+            <Pressable onPress={() => void addLocalMemory()} style={styles.primaryButton}><Text style={styles.primaryButtonText}>Save local memory</Text></Pressable>
+            {localMemories.map((memory) => (
+              <View key={memory.id} style={styles.memoryItem}>
+                <View style={{flex:1}}><Text style={styles.cardTitle}>{memory.title}</Text><Text style={styles.muted}>{memory.content}</Text></View>
+                <Pressable onPress={() => removeLocalMemory(memory)}><Text style={styles.dangerLink}>Delete</Text></Pressable>
+              </View>
+            ))}
+            {localMemories.length === 0 && <Text style={styles.muted}>No local memories saved yet.</Text>}
+          </View>
+
+          <Text style={styles.sectionTitle}>Cloud SABI memory</Text>
+          <View style={styles.card}>
+            <Text style={styles.muted}>Cloud memories are separate from local notes and require sign-in. You control what is saved and can pin or delete each memory.</Text>
             {accountData ? <>
               <TextInput value={memoryTitle} onChangeText={setMemoryTitle} placeholder="Memory title" style={styles.input}/>
-              <TextInput value={memoryContent} onChangeText={setMemoryContent} placeholder="What should SABI remember?" multiline style={[styles.input,styles.memoryInput]}/>
-              <Pressable onPress={addMemory} style={styles.primaryButton}><Text style={styles.primaryButtonText}>Save memory</Text></Pressable>
-            </> : <Text style={styles.muted}>Sign in to save and manage cloud memories. Offline chat does not require an account.</Text>}
+              <TextInput value={memoryContent} onChangeText={setMemoryContent} placeholder="What should Cloud SABI remember?" multiline style={[styles.input,styles.memoryInput]}/>
+              <Pressable onPress={addMemory} style={styles.primaryButton}><Text style={styles.primaryButtonText}>Save cloud memory</Text></Pressable>
+            </> : <Text style={styles.muted}>Sign in to manage cloud memories. Local memories above work without an account.</Text>}
             {(accountData?.memories ?? []).map((memory: any) => (
               <View key={memory.id} style={styles.memoryItem}>
                 <View style={{flex:1}}><Text style={styles.cardTitle}>{memory.title}</Text><Text style={styles.muted}>{memory.content}</Text></View>
@@ -1055,7 +1095,7 @@ export default function App() {
                 <Pressable onPress={() => Alert.alert("Delete memory?",memory.title,[{text:"Cancel",style:"cancel"},{text:"Delete",style:"destructive",onPress:()=>void deleteMemory(memory.id).then(refreshAccountData).catch((e)=>Alert.alert("Memory",String(e)))}])}><Text style={styles.dangerLink}>Delete</Text></Pressable>
               </View>
             ))}
-            {accountData && accountData.memories.length === 0 && <Text style={styles.muted}>No saved memories yet.</Text>}
+            {accountData && accountData.memories.length === 0 && <Text style={styles.muted}>No cloud memories yet.</Text>}
           </View>
 
           <Text style={styles.sectionTitle}>Device permissions & approvals</Text>
