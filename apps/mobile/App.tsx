@@ -26,7 +26,7 @@ import {
 import { decideDeviceAction, requestDeviceAction } from "./src/lib/deviceActions";
 import { requestAndroidAssistantRole } from "./src/lib/androidAssistant";
 import {
-  createSandboxWorkspace, listSandboxFiles, listSandboxWorkspaces, saveSandboxFile,
+  createSandboxWorkspace, deleteSandboxFile, listSandboxFiles, listSandboxWorkspaces, saveSandboxFile,
   type SandboxFile, type SandboxWorkspace,
 } from "./src/lib/sandbox";
 import {
@@ -225,6 +225,37 @@ export default function App() {
       setSandboxFileId(selected?.id ?? null);
       Alert.alert("Sandbox", "File saved to encrypted local storage on this device.");
     } catch (error) { Alert.alert("Save failed", error instanceof Error ? error.message : String(error)); }
+  };
+
+  const confirmDeleteSandboxFile = (file: SandboxFile) => {
+    if (!sandboxWorkspaceId || file.path === "README.md") return;
+    Alert.alert(
+      "Delete sandbox file?",
+      "This permanently deletes " + file.path + " from this local workspace.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete file",
+          style: "destructive",
+          onPress: () => {
+            void (async () => {
+              try {
+                await deleteSandboxFile(file.id, sandboxWorkspaceId);
+                const files = await listSandboxFiles(sandboxWorkspaceId);
+                setSandboxFiles(files);
+                const next = files[0] ?? null;
+                setSandboxFileId(next?.id ?? null);
+                setSandboxFilePath(next?.path ?? "README.md");
+                setSandboxContent(next?.content ?? "");
+                setSandboxPreviewOpen(false);
+              } catch (error) {
+                Alert.alert("Delete failed", error instanceof Error ? error.message : String(error));
+              }
+            })();
+          },
+        },
+      ],
+    );
   };
 
   const changeCapabilityStatus = async (request: CapabilityRequest, status: CapabilityStatus) => {
@@ -1013,7 +1044,14 @@ export default function App() {
                 </View>
               )}
               <TextInput value={sandboxContent} onChangeText={setSandboxContent} multiline textAlignVertical="top" autoCapitalize="none" autoCorrect={false} spellCheck={false} style={styles.codeEditor}/>
-              <Pressable onPress={() => void saveSandboxCurrentFile()} style={styles.primaryButton}><Text style={styles.primaryButtonText}>Save file locally</Text></Pressable>
+              <View style={{flexDirection:"row",gap:8,flexWrap:"wrap"}}>
+                <Pressable onPress={() => void saveSandboxCurrentFile()} style={styles.primaryButton}><Text style={styles.primaryButtonText}>Save file locally</Text></Pressable>
+                {sandboxFileId && sandboxFilePath !== "README.md" && (
+                  <Pressable onPress={() => { const selected = sandboxFiles.find((item) => item.id === sandboxFileId); if (selected) confirmDeleteSandboxFile(selected); }} style={styles.dangerButton}>
+                    <Text style={styles.dangerButtonText}>Delete file</Text>
+                  </Pressable>
+                )}
+              </View>
             </View>
           )}
         </ScrollView>
