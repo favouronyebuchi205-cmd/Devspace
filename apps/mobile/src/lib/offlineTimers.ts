@@ -3,6 +3,15 @@ import { Platform } from "react-native";
 
 let channelReady = false;
 
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
+
 export async function scheduleOfflineTimer(seconds: number, label: string) {
   if (!Number.isInteger(seconds) || seconds < 1 || seconds > 86400) {
     throw new Error("A timer must be between 1 second and 24 hours.");
