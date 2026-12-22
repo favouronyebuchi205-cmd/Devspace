@@ -12,7 +12,7 @@ import * as Device from "expo-device";
 import * as FileSystem from "expo-file-system/legacy";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import {
-  clearLocalHistory, createConversation, deleteConversation, getOrCreateLatestConversation, listConversations,
+  clearLocalHistory, createConversation, deleteConversation, getOrCreateLatestConversation, listConversations, searchConversations,
   loadMessages, saveMessage, type ChatMessage,
 } from "./src/lib/localStore";
 import { downloadStarterModel, generateOfflineReply, getLocalModelUri, setLocalModelUri, unloadLocalModel } from "./src/lib/offlineAI";
@@ -64,6 +64,8 @@ export default function App() {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversations, setConversations] = useState<any[]>([]);
+  const [historySearch, setHistorySearch] = useState("");
+  const historySearchRequest = useRef(0);
   const [draft, setDraft] = useState("");
   const [mode, setMode] = useState<"offline" | "online">("online");
   const [agent, setAgent] = useState<SabiAgent>("general");
@@ -718,7 +720,20 @@ export default function App() {
     } catch (error) { Alert.alert("Device action", error instanceof Error ? error.message : String(error)); }
   };
 
+  const searchLocalHistory = async (query: string) => {
+    setHistorySearch(query);
+    const request = ++historySearchRequest.current;
+    try {
+      const results = await searchConversations(query);
+      if (request === historySearchRequest.current) setConversations(results);
+    } catch (error) {
+      Alert.alert("Conversation search", error instanceof Error ? error.message : String(error));
+    }
+  };
+
   const openHistory = async () => {
+    setHistorySearch("");
+    historySearchRequest.current += 1;
     setConversations(await listConversations());
     setScreen("history");
   };
@@ -1072,8 +1087,16 @@ export default function App() {
       ) : screen === "history" ? (
         <View style={styles.history}>
           <View style={styles.historyHeading}><Text style={styles.sectionTitle}>Conversation history</Text><Pressable onPress={newConversation} style={styles.primaryButton}><Text style={styles.primaryButtonText}>New chat</Text></Pressable></View>
+          <TextInput
+            value={historySearch}
+            onChangeText={(value) => { void searchLocalHistory(value); }}
+            placeholder="Search titles and messages on this device…"
+            placeholderTextColor="#82908a"
+            returnKeyType="search"
+            style={styles.input}
+          />
           <FlatList data={conversations} keyExtractor={(item) => item.id}
-            ListEmptyComponent={<Text style={styles.muted}>Your saved conversations will appear here.</Text>}
+            ListEmptyComponent={<Text style={styles.muted}>{historySearch.trim() ? "No local conversations match that search." : "Your saved conversations will appear here."}</Text>}
             renderItem={({item}) => (
               <View style={styles.historyItem}>
                 <Pressable onPress={() => void switchConversation(item.id)} style={{flex:1,gap:5}}>
