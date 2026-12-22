@@ -19,3 +19,14 @@ test("does not misroute advanced prompts to the local command engine", () => {
 test("rejects malformed phone numbers", () => {
   assert.equal(classifyOfflineCommand("call 123"), null);
 });
+
+test("evaluates arithmetic locally without eval", async () => {
+  const { evaluateOfflineExpression } = await import("./offlineCommandRouter.ts");
+  assert.equal(evaluateOfflineExpression("2 + 3 * (4 - 1)"), 11);
+  assert.equal(evaluateOfflineExpression("-8 / 2"), -4);
+  assert.throws(() => evaluateOfflineExpression("5 / 0"), /zero/);
+  assert.throws(() => evaluateOfflineExpression("2 ** 10"), /only numbers/);
+});
+test("classifies calculator requests as local commands", () => {
+  assert.deepEqual(classifyOfflineCommand("calculate 12 * (3 + 2)"), { type: "calculate", expression: "12 * (3 + 2)" });
+});
