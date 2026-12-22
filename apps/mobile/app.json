@@ -85,6 +85,12 @@
           "contactsPermission": "SABI accesses your contacts only when you ask it to find someone to call or message.",
           "writeContactsAndroid": false
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
       ]
     ]
   }
