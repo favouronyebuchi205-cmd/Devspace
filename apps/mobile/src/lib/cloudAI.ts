@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { ensureConversation, listConversations, loadMessages, saveMessage, type ChatMessage } from "./localStore";
+import { getActiveSandboxFeatureInstructions } from "./sandboxFeatures";
 
 export type SabiAgent = "general" | "researcher" | "coder" | "planner" | "writer";
 
@@ -42,10 +43,12 @@ export async function generateCloudReply(
   const memoryContext = (memories ?? []).map((memory) =>
     memory.title + ": " + (shouldRedact ? redactPersonalData(memory.content) : memory.content)
   ).join("\n").slice(0, 12000);
+  const extensionInstructions = await getActiveSandboxFeatureInstructions();
   const { data, error } = await supabase.functions.invoke("sabi-chat", {
     body: {
       messages: safeMessages,
       memoryContext,
+      extensionInstructions,
       agent: options.agent ?? "general",
       research: options.research ?? false,
       screenImageBase64: options.screenImageBase64,
