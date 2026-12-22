@@ -804,8 +804,25 @@ export default function App() {
       if (mode === "offline") {
         await addMessage("user", prompt, "offline", activeId, imageUriToSave);
         userMessageSaved = true;
-        await addMessage("assistant", "This request needs advanced AI and an internet connection. Switch to Cloud AI and try again. No network request was made.", "offline", activeId);
-        setDraft(prompt);
+        if (!(await isLocalModelReady())) {
+          const notice = "Your offline SABI brain is not installed yet. Open Settings, download the compact Qwen offline model, then you can chat and use voice-to-voice without an API key or internet connection. No network request was made.";
+          await addMessage("assistant", notice, "offline", activeId);
+          if (fromVoice || voiceModeRef.current) {
+            speakReply(notice, () => { if (voiceModeRef.current) void startMic(); });
+          }
+          setDraft(prompt);
+          return;
+        }
+        const memoryContext = await getLocalMemoryContext();
+        const offlineHistory = [
+          ...messages.map(({ role, content }) => ({ role, content })),
+          { role: "user" as const, content: prompt },
+        ].slice(-18);
+        const reply = await generateOfflineReply(offlineHistory, undefined, agent, memoryContext);
+        const assistantMessage = await addMessage("assistant", reply, "offline", activeId);
+        if (fromVoice || voiceModeRef.current) {
+          speakReply(assistantMessage.content, () => { if (voiceModeRef.current) void startMic(); });
+        }
         return;
       }
       runId = await startAgentRun(prompt, agent, research).catch(() => null);
