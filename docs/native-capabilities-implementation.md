@@ -59,4 +59,4 @@ This document is the engineering contract for the six native capabilities. It is
 
 ## Current implementation status
 
-The app currently has push-to-talk voice input, OS text-to-speech, local workspace file editing, a permission/audit UI, and approved dialer/SMS-composer shortcuts. The capability registry reports the six requested integrations honestly. The sandbox preflight helper is a preliminary input check only; it does not execute code or provide isolation.
+The app has push-to-talk voice input, OS text-to-speech, local workspace file editing, a permission/audit UI, and approved dialer/SMS-composer shortcuts. An Android MediaProjection foreground service, explicit system-consent flow, stop notification, and on-device ML Kit OCR pipeline have now been added with a SABI control-panel entry point. These Android capture/OCR additions are marked code-added but unverified until CI passes and the feature is tested on a physical device. iOS ReplayKit/Vision remain unimplemented. The capability registry reports these distinctions. The sandbox preflight helper remains a preliminary input check only; it does not execute code or provide isolation.
