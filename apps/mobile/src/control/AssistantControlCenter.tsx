@@ -17,6 +17,7 @@ type Props = {
   onApplyProposal: (path: string, content: string) => void;
   onModeChange: (mode: string) => void;
   onScreenText: (text: string) => void;
+  onWorkspaceReadPermissionChange?: (enabled: boolean) => void;
 };
 
 type LogEntry = { id: string; at: number; event: string; detail: string };
@@ -40,7 +41,7 @@ const AGENTS = [
   { id: "planner", name: "Planning agent", description: "Breaks goals into steps, checklists and milestones." }
 ];
 
-export default function AssistantControlCenter({ files, onApplyProposal, onModeChange, onScreenText }: Props) {
+export default function AssistantControlCenter({ files, onApplyProposal, onModeChange, onScreenText, onWorkspaceReadPermissionChange }: Props) {
   const [grants, setGrants] = useState<Partial<Record<PermissionScope, boolean>>>({});
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [proposals, setProposals] = useState<Proposal[]>([]);
@@ -76,6 +77,7 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
             Number.isFinite(proposal.createdAt)
           ) : [];
           setGrants(safeGrants);
+          onWorkspaceReadPermissionChange?.(!!safeGrants.read_files);
           setLogs(safeLogs);
           setProposals(safeProposals);
           if (saved.mode && AGENTS.some((agent) => agent.id === saved.mode)) {
@@ -87,7 +89,7 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
       setLoaded(true);
     }).catch(() => setLoaded(true));
     return () => { active = false; };
-  }, [onModeChange]);
+  }, [onModeChange, onWorkspaceReadPermissionChange]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -116,6 +118,7 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
 
   const togglePermission = (scope: PermissionScope, enabled: boolean) => {
     setGrants((current) => ({ ...current, [scope]: enabled }));
+    if (scope === "read_files") onWorkspaceReadPermissionChange?.(enabled);
     record(enabled ? "Permission granted" : "Permission revoked", scope);
   };
 
