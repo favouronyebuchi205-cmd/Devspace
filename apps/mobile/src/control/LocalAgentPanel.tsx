@@ -1,0 +1,100 @@
+import React, { useMemo, useState } from "react";
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { runAgentPlan, type AgentTool, type AgentAuditEvent } from "../../../../packages/agent/src";
+import type { PermissionGrant } from "../../../../packages/shared/src";
+import type { SandboxFile } from "../../../../packages/sandbox/src";
+
+type Props = { files: SandboxFile[]; permissionEnabled: boolean };
+
+type SearchInput = { query: string };
+type SearchOutput = { path: string; excerpt: string }[];
+
+export default function LocalAgentPanel({ files, permissionEnabled }: Props) {
+  const [goal, setGoal] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState("");
+  const [audit, setAudit] = useState<AgentAuditEvent[]>([]);
+
+  const searchTool = useMemo<AgentTool<SearchInput, SearchOutput>>(() => ({
+    id: "workspace.search",
+    description: "Search the local DevSpace workspace",
+    scope: "read_files",
+    validate(input: unknown): input is SearchInput {
+      return !!input && typeof input === "object" && typeof (input as SearchInput).query === "string" && (input as SearchInput).query.trim().length > 0;
+    },
+    execute(input) {
+      const query = input.query.toLowerCase();
+      return files
+        .filter((file) => (file.path + "\n" + file.content).toLowerCase().includes(query))
+        .slice(0, 8)
+        .map((file) => ({ path: file.path, excerpt: file.content.slice(0, 500) }));
+    }
+  }), [files]);
+
+  const run = async () => {
+    if (!permissionEnabled) {
+      setResult("Enable Read workspace files in Privacy & Permissions before running the local research agent.");
+      return;
+    }
+    if (!goal.trim()) {
+      setResult("Enter a research goal or a keyword to search in your local files.");
+      return;
+    }
+    setBusy(true);
+    setAudit([]);
+    setResult("Agent is planning and executing a local workspace search…");
+    const plan = {
+      id: String(Date.now()),
+      agentId: "research",
+      goal: goal.trim(),
+      createdAt: Date.now(),
+      steps: [{ id: "search-1", toolId: "workspace.search", input: { query: goal.trim() } }]
+    };
+    const grant: PermissionGrant = { scope: "read_files", granted: true, grantedAt: Date.now() };
+    try {
+      const events: AgentAuditEvent[] = [];
+      const results = await runAgentPlan(plan, [searchTool], {
+        grants: [grant],
+        onAudit: (event) => events.push(event)
+      });
+      setAudit(events);
+      setResult(JSON.stringify(results, null, 2));
+    } catch (error) {
+      setResult(error instanceof Error ? error.message : "Local agent run failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={styles.panel}>
+      <Text style={styles.title}>LOCAL AGENT WORKFLOW</Text>
+      <Text style={styles.description}>Runs a real permission-gated agent plan using registered local tools. This first connected workflow searches DevSpace files only; it does not use the internet or control your device. More specialist tools can be registered without granting the agent unrestricted access.</Text>
+      <TextInput value={goal} onChangeText={setGoal} placeholder="What should the research agent find?" style={styles.input} />
+      <TouchableOpacity style={[styles.button, (!permissionEnabled || busy) && styles.buttonDisabled]} disabled={!permissionEnabled || busy} onPress={() => void run()}>
+        <Text style={styles.buttonText}>{busy ? "Agent running…" : "Run local research agent"}</Text>
+      </TouchableOpacity>
+      {result ? <Text style={styles.output}>{result}</Text> : null}
+      {audit.length ? (
+        <View style={styles.audit}>
+          <Text style={styles.auditTitle}>AGENT AUDIT</Text>
+          {audit.map((event) => <Text key={event.id} style={styles.auditLine}>{event.outcome.toUpperCase()} · {event.toolId} · {event.detail}</Text>)}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  panel: { borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 10, padding: 11, marginTop: 8, backgroundColor: "#F9FBFD" },
+  title: { color: "#52647C", fontSize: 9, fontWeight: "800", letterSpacing: 1 },
+  description: { color: "#8290A2", fontSize: 9, lineHeight: 14, marginTop: 6 },
+  input: { minHeight: 42, borderWidth: 1, borderColor: "#E2E8EF", borderRadius: 8, padding: 9, color: "#30425A", backgroundColor: "#FFFFFF", fontSize: 10, marginTop: 8 },
+  button: { alignSelf: "flex-start", backgroundColor: "#203B60", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, marginTop: 8 },
+  buttonDisabled: { opacity: 0.45 },
+  buttonText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800" },
+  output: { color: "#30425A", fontSize: 9, lineHeight: 14, marginTop: 9, fontFamily: "monospace" },
+  audit: { borderTopWidth: 1, borderTopColor: "#E5EAF0", marginTop: 9, paddingTop: 8 },
+  auditTitle: { color: "#8793A5", fontSize: 8, fontWeight: "800" },
+  auditLine: { color: "#52647C", fontSize: 8, lineHeight: 13, marginTop: 4 }
+});
