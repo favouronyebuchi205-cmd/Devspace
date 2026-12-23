@@ -46,7 +46,7 @@ export default function ScreenCapturePanel({ permissionEnabled, onText }: Props)
       onText?.("");
       if (state === "active" || state === "starting" || state === "requesting") void stopScreenCapture();
     }
-  }, [permissionEnabled, state]);
+  }, [permissionEnabled, state, onText]);
 
   const start = async () => {
     if (!permissionEnabled) {
