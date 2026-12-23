@@ -7,9 +7,9 @@ Pod::Spec.new do |s|
   s.author         = 'SABI AI'
   s.homepage       = 'https://github.com/favouronyebuchi205-cmd/Devspace'
   s.source         = { :git => 'https://github.com/favouronyebuchi205-cmd/Devspace.git', :tag => s.version.to_s }
-  s.platform       = :ios, '16.0'
+  s.platform       = :ios, '15.1'
   s.swift_version  = '5.9'
   s.source_files   = 'ios/**/*.{h,m,mm,swift}'
-  s.frameworks     = 'AppIntents'
+  s.weak_frameworks = 'AppIntents'
   s.dependency 'ExpoModulesCore'
 end
