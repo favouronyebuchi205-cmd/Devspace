@@ -181,24 +181,6 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   useSpeechRecognitionEvent("end", () => {
     if (getSpeechSessionOwner() !== "assistant") return;
     setRecognizing(false);
-    if (speechLocale === "en-NG" && (wakePhraseArmedRef.current || awaitingWakeCommandRef.current || autoSubmitVoiceRef.current || voiceTestRef.current)) {
-      const keepContinuous = wakePhraseArmedRef.current || awaitingWakeCommandRef.current;
-      ExpoSpeechRecognitionModule.stop();
-      clearSpeechSessionOwner("assistant");
-      setSpeechLocaleOverride("en-US");
-      setVoiceStatus("This phone has no working offline en-NG speech pack. Retrying speech input with en-US; Nigerian Pidgin replies remain selected.");
-      setTimeout(() => {
-        if (AppState.currentState !== "active") return;
-        try {
-          setSpeechSessionOwner("assistant");
-          ExpoSpeechRecognitionModule.start({ lang: "en-US", interimResults: keepContinuous, continuous: keepContinuous, requiresOnDeviceRecognition: true, addsPunctuation: true });
-        } catch (retryError) {
-          clearSpeechSessionOwner("assistant");
-          setVoiceStatus(retryError instanceof Error ? retryError.message : "Could not restart speech recognition with the English fallback.");
-        }
-      }, 350);
-      return;
-    }
     if (voiceTestRef.current) {
       voiceTestRef.current = false;
       clearSpeechSessionOwner("assistant");
@@ -283,7 +265,24 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   useSpeechRecognitionEvent("error", (event) => {
     if (getSpeechSessionOwner() !== "assistant") return;
     setRecognizing(false);
-    if (speechLocale === "en-NG" && (wakePhraseArmedRef.current || awaitingWakeCommandRef.current || autoSubmitVoiceRef.current || voiceTestRef.current)) {
+    const errorText = (String((event as unknown as { error?: string }).error ?? "") + " " + event.message).toLowerCase();
+    const isSilenceError = /no[-_ ]speech|no[-_ ]match|speech[-_ ]timeout/.test(errorText);
+    const isPermissionError = /not[-_ ]allowed|permission|not permitted/.test(errorText);
+    if (isSilenceError && (wakePhraseArmedRef.current || awaitingWakeCommandRef.current)) {
+      setVoiceStatus("No speech detected. Still listening for Hey SABI AI…");
+      setTimeout(() => {
+        if (getSpeechSessionOwner() !== "assistant" || AppState.currentState !== "active") return;
+        try {
+          ExpoSpeechRecognitionModule.start({ lang: speechLocale, interimResults: true, continuous: true, requiresOnDeviceRecognition: true, addsPunctuation: true });
+        } catch (retryError) {
+          clearSpeechSessionOwner("assistant");
+          setWakePhraseMode(false);
+          setVoiceStatus(retryError instanceof Error ? retryError.message : "Wake listener could not restart.");
+        }
+      }, 450);
+      return;
+    }
+    if (speechLocale === "en-NG" && !isSilenceError && !isPermissionError && (wakePhraseArmedRef.current || awaitingWakeCommandRef.current || autoSubmitVoiceRef.current || voiceTestRef.current)) {
       const keepContinuous = wakePhraseArmedRef.current || awaitingWakeCommandRef.current;
       ExpoSpeechRecognitionModule.stop();
       clearSpeechSessionOwner("assistant");
