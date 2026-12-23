@@ -31,6 +31,8 @@ export default function App() {
   const [fileQuery, setFileQuery] = useState("");
   const [newFilePath, setNewFilePath] = useState("");
   const [newFolderPath, setNewFolderPath] = useState("");
+  const [selectedFolderPath, setSelectedFolderPath] = useState("");
+  const [renameFolderPath, setRenameFolderPath] = useState("");
   const [renamePath, setRenamePath] = useState("");
   const [backupDraft, setBackupDraft] = useState("");
   const [agentMode, setAgentMode] = useState("general");
@@ -222,6 +224,57 @@ export default function App() {
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not create folder.");
     }
+  };
+
+  const renameSelectedFolder = () => {
+    const nextFolder = renameFolderPath.trim().replace(/^\\/+|\\/+$/g, "");
+    if (!selectedFolderPath || !nextFolder || nextFolder === selectedFolderPath) return;
+    if (hasUnsavedChanges && selectedPath.startsWith(selectedFolderPath + "/")) {
+      setNotice("Save or discard the current file edits before moving this folder.");
+      return;
+    }
+    try {
+      workspace.renameFolder(selectedFolderPath, nextFolder);
+      const movedFiles = workspace.list();
+      const nextSelectedPath = selectedPath.startsWith(selectedFolderPath + "/")
+        ? nextFolder + selectedPath.slice(selectedFolderPath.length)
+        : selectedPath;
+      setFiles(movedFiles);
+      setSelectedFolderPath(nextFolder);
+      setRenameFolderPath(nextFolder);
+      setFileQuery(nextFolder + "/");
+      const nextSelected = workspace.read(nextSelectedPath);
+      if (nextSelected) { setSelectedPath(nextSelected.path); setDraft(nextSelected.content); }
+      setNotice("Moved folder to " + nextFolder + ".");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not rename folder.");
+    }
+  };
+
+  const deleteSelectedFolder = () => {
+    if (!selectedFolderPath) return;
+    const folder = selectedFolderPath;
+    const count = files.filter((file) => file.path.startsWith(folder + "/")).length;
+    if (count >= files.length) {
+      setNotice("Create or keep at least one file outside this folder before deleting it.");
+      return;
+    }
+    Alert.alert("Delete folder?", "Delete " + folder + " and all " + count + " file(s) inside it?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete folder", style: "destructive", onPress: () => {
+        workspace.removeFolder(folder);
+        const remaining = workspace.list();
+        setFiles(remaining);
+        if (selectedPath.startsWith(folder + "/") && remaining[0]) {
+          setSelectedPath(remaining[0].path);
+          setDraft(remaining[0].content);
+        }
+        setSelectedFolderPath("");
+        setRenameFolderPath("");
+        setFileQuery("");
+        setNotice("Deleted folder " + folder + ".");
+      } }
+    ]);
   };
 
   const createFile = () => {
@@ -430,7 +483,7 @@ const styles = StyleSheet.create({
   createRow: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 8 },
   folderList: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 8 },
   folderChip: { backgroundColor: "#EEF3FA", borderRadius: 8, paddingHorizontal: 9, paddingVertical: 7 },
-  folderChipText: { color: "#36577E", fontSize: 10, fontWeight: "700" },
+  folderChipText: { color: "#36577E", fontSize: 10, fontWeight: "700" },\n  folderChipSelected: { borderWidth: 1, borderColor: "#6B86A8" },
   renameRow: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 10 },
   pathInput: { flex: 1, minHeight: 38, backgroundColor: "#F7F9FC", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 8, paddingHorizontal: 9, color: "#30425A", fontSize: 10 },
   fileList: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 14, padding: 6, marginBottom: 15 },
