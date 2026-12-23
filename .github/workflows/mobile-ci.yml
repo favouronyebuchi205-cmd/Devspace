@@ -2,7 +2,7 @@ name: SABI AI feature validation
 
 on:
   push:
-    branches: [main, mobile-first-sabi]
+    branches: [main, mobile-first-sabi, sabi-offline-model-integrity]
     paths:
       - "apps/mobile/**"
       - "packages/**"

@@ -19,6 +19,7 @@ type ModelDefinition = {
   filename: string;
   url: string;
   recommended: boolean;
+  minimumBytes: number;
   description: string;
 };
 
@@ -32,6 +33,7 @@ const MODELS: ModelDefinition[] = [
     filename: "qwen2.5-0.5b-instruct-q4_k_m.gguf",
     url: "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf",
     recommended: true,
+    minimumBytes: 450 * 1024 * 1024,
     description: "Best first install for low-memory Android phones."
   },
   {
@@ -43,6 +45,7 @@ const MODELS: ModelDefinition[] = [
     filename: "qwen2.5-0.5b-instruct-q2_k.gguf",
     url: "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q2_k.gguf",
     recommended: false,
+    minimumBytes: 380 * 1024 * 1024,
     description: "Smaller download; more quality loss from aggressive quantization."
   }
 ];
@@ -204,7 +207,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   };
 
   const refreshModels = useCallback(() => {
-    const present = MODELS.filter((model) => modelFile(model).exists).map((model) => model.id);
+    const present = MODELS.filter((model) => modelFile(model).exists && modelFile(model).size >= model.minimumBytes).map((model) => model.id);
     setDownloaded(present);
     return present;
   }, []);
@@ -219,8 +222,10 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   }, []);
 
   const loadModel = useCallback(async (model: ModelDefinition) => {
-    if (!modelFile(model).exists) {
-      setError("Download this model before loading it.");
+    if (!modelFile(model).exists || modelFile(model).size < model.minimumBytes) {
+      if (modelFile(model).exists) modelFile(model).delete();
+      refreshModels();
+      setError("The model file is missing or incomplete. Download it again before loading.");
       return;
     }
     setBusy(true);
@@ -294,7 +299,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
 
   const finishModelDownload = async (model: ModelDefinition, uri?: string) => {
     const file = modelFile(model);
-    if (!uri || !file.exists || file.size < 1_000_000) {
+    if (!uri || !file.exists || file.size < model.minimumBytes) {
       if (file.exists) file.delete();
       throw new Error("The downloaded model is incomplete. Retry the download.");
     }
@@ -333,11 +338,12 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   };
 
   const downloadSelected = async () => {
-    if (modelFile(activeModel).exists && modelFile(activeModel).size > 1_000_000) {
+    if (modelFile(activeModel).exists && modelFile(activeModel).size >= activeModel.minimumBytes) {
       refreshModels();
       setDownloadState("Already downloaded on this device.");
       return;
     }
+    if (modelFile(activeModel).exists) modelFile(activeModel).delete();
     setBusy(true);
     setDownloadProgress(0);
     setError("");
