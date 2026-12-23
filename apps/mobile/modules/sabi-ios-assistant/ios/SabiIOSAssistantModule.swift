@@ -19,9 +19,9 @@ struct SabiAssistantShortcuts: AppShortcutsProvider {
       intent: SabiOpenAssistantIntent(),
       phrases: [
         "Open assistant in \(.applicationName)",
-        "Start \\(.applicationName)",
-        "Talk to \\(.applicationName)",
-        "Ask \\(.applicationName)"
+        "Start \(.applicationName)",
+        "Talk to \(.applicationName)",
+        "Ask \(.applicationName)"
       ],
       shortTitle: "Open assistant",
       systemImageName: "sparkles"
