@@ -97,7 +97,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [pidginMode, setPidginMode] = useState(false);
   const [pidginModeLoaded, setPidginModeLoaded] = useState(false);
   const [backgroundVoiceActive, setBackgroundVoiceActive] = useState(false);
-  const speechLocale = pidginMode ? "en-NG" : "en-US";
+  const [speechLocaleOverride, setSpeechLocaleOverride] = useState<string | null>(null);
+  const speechLocale = speechLocaleOverride ?? (pidginMode ? "en-NG" : "en-US");
   const backgroundVoiceActiveRef = useRef(false);
   const voiceTestRef = useRef(false);
   const [voiceStatus, setVoiceStatus] = useState("Voice input uses on-device speech recognition when supported.");
@@ -161,7 +162,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       submitVoiceCommandRef.current(value);
     });
     const stateSubscription = addBackgroundVoiceStateListener((state, detail) => {
-      const active = state === "listening" || state === "awake" || state === "command_received" || state === "speech_unavailable";
+      const active = state === "listening" || state === "awake" || state === "command_received" || state === "speech_unavailable" || state === "language_fallback";
       backgroundVoiceActiveRef.current = active;
       setBackgroundVoiceActive(active);
       if (detail) setVoiceStatus("Background voice · " + detail);
@@ -180,6 +181,24 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   useSpeechRecognitionEvent("end", () => {
     if (getSpeechSessionOwner() !== "assistant") return;
     setRecognizing(false);
+    if (speechLocale === "en-NG" && (wakePhraseArmedRef.current || awaitingWakeCommandRef.current || autoSubmitVoiceRef.current || voiceTestRef.current)) {
+      const keepContinuous = wakePhraseArmedRef.current || awaitingWakeCommandRef.current;
+      ExpoSpeechRecognitionModule.stop();
+      clearSpeechSessionOwner("assistant");
+      setSpeechLocaleOverride("en-US");
+      setVoiceStatus("This phone has no working offline en-NG speech pack. Retrying speech input with en-US; Nigerian Pidgin replies remain selected.");
+      setTimeout(() => {
+        if (AppState.currentState !== "active") return;
+        try {
+          setSpeechSessionOwner("assistant");
+          ExpoSpeechRecognitionModule.start({ lang: "en-US", interimResults: keepContinuous, continuous: keepContinuous, requiresOnDeviceRecognition: true, addsPunctuation: true });
+        } catch (retryError) {
+          clearSpeechSessionOwner("assistant");
+          setVoiceStatus(retryError instanceof Error ? retryError.message : "Could not restart speech recognition with the English fallback.");
+        }
+      }, 350);
+      return;
+    }
     if (voiceTestRef.current) {
       voiceTestRef.current = false;
       clearSpeechSessionOwner("assistant");
@@ -1055,14 +1074,14 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       <Text style={styles.hint}>{voiceStatus}</Text>
       <Text style={styles.label}>VOICE LANGUAGE</Text>
       <View style={styles.buttonRow}>
-        <TouchableOpacity disabled={!pidginModeLoaded} onPress={() => setPidginMode(false)} style={[styles.secondaryButton, !pidginMode && styles.languageSelected]}>
+        <TouchableOpacity disabled={!pidginModeLoaded || backgroundVoiceActive} onPress={() => { setPidginMode(false); setSpeechLocaleOverride(null); }} style={[styles.secondaryButton, !pidginMode && styles.languageSelected]}>
           <Text style={styles.secondaryText}>Nigerian English</Text>
         </TouchableOpacity>
-        <TouchableOpacity disabled={!pidginModeLoaded} onPress={() => setPidginMode(true)} style={[styles.secondaryButton, pidginMode && styles.languageSelected]}>
+        <TouchableOpacity disabled={!pidginModeLoaded || backgroundVoiceActive} onPress={() => { setPidginMode(true); setSpeechLocaleOverride(null); }} style={[styles.secondaryButton, pidginMode && styles.languageSelected]}>
           <Text style={styles.secondaryText}>Nigerian Pidgin</Text>
         </TouchableOpacity>
       </View>
-      <Text style={styles.hint}>{pidginMode ? "Pidgin is selected. SABI requests en-NG speech recognition and a Nigerian voice. If your phone lacks offline en-NG support, recognition or speech output may fall back to en-US while Pidgin wording remains enabled." : "Nigerian English is selected. SABI requests en-US for offline speech input and spoken replies."}</Text>
+      <Text style={styles.hint}>{pidginMode ? "Pidgin is selected. SABI requests en-NG speech recognition and Nigerian speech output. If the phone lacks en-NG, foreground and background recognition retry with en-US; Pidgin wording stays enabled. Stop background voice before changing this setting." : "Nigerian English is selected. SABI requests en-US for offline speech input and spoken replies."}</Text>
       <Text style={styles.hint}>Pidgin is being introduced progressively through local-model instructions and available phone speech engines. Dedicated Nigerian Pidgin model and voice training remains the second-to-last development stage; API integrations remain last.</Text>
       <TouchableOpacity onPress={() => setAutoSpeak((current) => !current)} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Automatic voice replies: {autoSpeak ? "ON" : "OFF"}</Text>
