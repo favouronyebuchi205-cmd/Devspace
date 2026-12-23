@@ -93,6 +93,7 @@ includeBuild(expoAutolinking.reactNativeGradlePlugin)
       "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
       "android.permission.FOREGROUND_SERVICE_MICROPHONE",
       "android.permission.RECORD_AUDIO",
+      "android.permission.WAKE_LOCK",
       "android.permission.POST_NOTIFICATIONS"
     ];
     for (const name of required) {
