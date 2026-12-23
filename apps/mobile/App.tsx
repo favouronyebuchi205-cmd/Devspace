@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Alert, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert, SafeAreaView, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { LocalSandbox, SandboxFile } from "../../packages/sandbox/src";
 import { ChatMessage } from "../../packages/shared/src";
@@ -149,6 +149,24 @@ export default function App() {
     }
   };
 
+  const exportWorkspace = async () => {
+    try {
+      const payload = {
+        format: "devspace-workspace",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        files: files.map(({ path, content, updatedAt }) => ({ path, content, updatedAt }))
+      };
+      await Share.share({
+        title: "Export DevSpace project",
+        message: JSON.stringify(payload, null, 2)
+      });
+      setNotice("Workspace export prepared for sharing.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not export workspace.");
+    }
+  };
+
   const createFile = () => {
     const path = newFilePath.trim() || ("notes-" + (files.length + 1) + ".md");
     try {
@@ -180,8 +198,7 @@ export default function App() {
       if (workspace.read(nextPath)) throw new Error("A file with that path already exists.");
       const current = workspace.read(selectedPath);
       if (!current) throw new Error("The selected file no longer exists.");
-      workspace.write(nextPath, draft);
-      workspace.remove(selectedPath);
+      workspace.rename(selectedPath, nextPath);
       const updated = workspace.list();
       setFiles(updated);
       setSelectedPath(nextPath);
@@ -200,7 +217,7 @@ export default function App() {
     const dot = selectedPath.lastIndexOf(".");
     const nextPath = (dot > 0 ? selectedPath.slice(0, dot) : selectedPath) + "-copy" + (dot > 0 ? selectedPath.slice(dot) : ".txt");
     try {
-      const copy = workspace.write(nextPath, draft);
+      const copy = workspace.duplicate(selectedPath, nextPath);
       setFiles(workspace.list());
       selectFile(copy);
       setNotice("Duplicated file to " + nextPath + ".");
@@ -254,6 +271,9 @@ export default function App() {
           <Text style={styles.section}>PROJECT FILES · {files.length}</Text>
         </View>
         <TextInput value={fileQuery} onChangeText={setFileQuery} placeholder="Search files and folders…" style={styles.fileSearch} autoCapitalize="none" />
+        <TouchableOpacity onPress={() => void exportWorkspace()} style={[styles.smallButton, { alignSelf: "flex-start", marginBottom: 9 }]}>
+          <Text style={styles.smallButtonText}>Export project backup</Text>
+        </TouchableOpacity>
         <View style={styles.createRow}>
           <TextInput value={newFilePath} onChangeText={setNewFilePath} placeholder="New path, e.g. pages/home.html" style={styles.pathInput} autoCapitalize="none" />
           <TouchableOpacity style={styles.smallButton} onPress={createFile}><Text style={styles.smallButtonText}>+ Create</Text></TouchableOpacity>
