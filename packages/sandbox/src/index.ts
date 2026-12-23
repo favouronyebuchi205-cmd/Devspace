@@ -105,6 +105,56 @@ export class LocalSandbox {
     return { ...next };
   }
 
+  listFolders(): string[] {
+    const folders = new Set<string>();
+    for (const file of this.files.values()) {
+      const segments = file.path.split("/");
+      for (let index = 1; index < segments.length; index += 1) {
+        folders.add(segments.slice(0, index).join("/"));
+      }
+    }
+    return [...folders].sort((a, b) => a.localeCompare(b));
+  }
+
+  /** Atomically move every file below a folder while preserving its relative paths. */
+  renameFolder(sourceFolder: string, destinationFolder: string, now = Date.now()): SandboxFile[] {
+    const source = sourceFolder.replace(/\\/+$/g, "");
+    const destination = destinationFolder.replace(/\\/+$/g, "");
+    if (!validateSandboxPath(source) || !validateSandboxPath(destination)) throw new Error("Invalid folder path.");
+    if (source === destination) return this.list().filter((file) => file.path.startsWith(source + "/"));
+    if (destination.startsWith(source + "/")) throw new Error("A folder cannot be moved inside itself.");
+    const prefix = source + "/";
+    const entries = [...this.files.values()].filter((file) => file.path.startsWith(prefix));
+    if (!entries.length) throw new Error("Source folder does not exist.");
+    const moving = new Set(entries.map((file) => file.path));
+    const replacements = entries.map((file) => {
+      const next: SandboxFile = { path: destination + file.path.slice(source.length), content: file.content, updatedAt: now };
+      const error = validateSandboxFile(next, this.limits);
+      if (error) throw new Error(error);
+      if (this.files.has(next.path) && !moving.has(next.path)) throw new Error("Destination contains a conflicting file.");
+      return next;
+    });
+    const nextPaths = new Set<string>();
+    for (const file of replacements) {
+      if (nextPaths.has(file.path)) throw new Error("Folder move would create duplicate paths.");
+      nextPaths.add(file.path);
+    }
+    const nextFiles = new Map(this.files);
+    for (const file of entries) nextFiles.delete(file.path);
+    for (const file of replacements) nextFiles.set(file.path, file);
+    this.files = nextFiles;
+    return replacements.map((file) => ({ ...file }));
+  }
+
+  removeFolder(folderPath: string): number {
+    const folder = folderPath.replace(/\\/+$/g, "");
+    if (!validateSandboxPath(folder)) throw new Error("Invalid folder path.");
+    const prefix = folder + "/";
+    const paths = [...this.files.keys()].filter((path) => path.startsWith(prefix));
+    for (const path of paths) this.files.delete(path);
+    return paths.length;
+  }
+
   duplicate(sourcePath: string, destinationPath: string, now = Date.now()): SandboxFile {
     const source = this.files.get(sourcePath);
     if (!source) throw new Error("Source file does not exist.");
