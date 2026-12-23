@@ -28,6 +28,7 @@ export default function App() {
   const [memories, setMemories] = useState<string[]>([]);
   const [memoryDraft, setMemoryDraft] = useState("");
   const [agentMode, setAgentMode] = useState("general");
+  const [screenContext, setScreenContext] = useState("");
   const handleModeChange = useCallback((mode: string) => setAgentMode(mode), []);
   const applyDevelopmentProposal = useCallback((path: string, content: string) => {
     const updated = workspace.write(path, content);
@@ -227,8 +228,8 @@ export default function App() {
           {memories.length > 0 ? <TouchableOpacity onPress={() => setMemories([])} style={styles.clearMemory}><Text style={styles.deleteText}>Clear all local memory</Text></TouchableOpacity> : null}
         </View>
 
-        <OfflineAISection messages={messages} setMessages={setMessages} memories={memories} agentMode={agentMode} workspaceFiles={files} />
-        <AssistantControlCenter files={files} onApplyProposal={applyDevelopmentProposal} onModeChange={handleModeChange} />
+        <OfflineAISection messages={messages} setMessages={setMessages} memories={memories} agentMode={agentMode} workspaceFiles={files} screenContext={screenContext} />
+        <AssistantControlCenter files={files} onApplyProposal={applyDevelopmentProposal} onModeChange={handleModeChange} onScreenText={setScreenContext} />
         <Text style={styles.footer}>DEVSPACE · LOCAL WORKSPACE PREVIEW</Text>
       </ScrollView>
     </SafeAreaView>
