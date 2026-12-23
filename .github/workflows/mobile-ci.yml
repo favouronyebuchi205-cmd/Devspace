@@ -47,7 +47,7 @@ jobs:
         run: npm run check
 
   ios-native-project-validation:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -65,5 +65,4 @@ jobs:
           test -f apps/mobile/ios/SabiScreenBroadcast/SampleHandler.swift
           test -f apps/mobile/ios/SabiScreenBroadcast/Info.plist
           test -f apps/mobile/ios/SabiScreenBroadcast/SabiScreenBroadcast.entitlements
-          plutil -lint apps/mobile/ios/SabiScreenBroadcast/Info.plist
-          plutil -lint apps/mobile/ios/SabiScreenBroadcast/SabiScreenBroadcast.entitlements
+          python -c "import plistlib; plistlib.load(open('apps/mobile/ios/SabiScreenBroadcast/Info.plist', 'rb')); plistlib.load(open('apps/mobile/ios/SabiScreenBroadcast/SabiScreenBroadcast.entitlements', 'rb'))"
