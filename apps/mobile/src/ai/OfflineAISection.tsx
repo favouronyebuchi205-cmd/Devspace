@@ -380,6 +380,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         },
         (data) => {
           if (!data.token) return;
+          generatedText += data.token;
           setMessages((current) => current.map((item) =>
             item.id === assistantId ? { ...item, content: item.content + data.token } : item
           ));
