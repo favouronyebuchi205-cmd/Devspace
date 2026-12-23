@@ -1,6 +1,7 @@
 import ReplayKit
 import Vision
 import CoreMedia
+import ImageIO
 
 final class SampleHandler: RPBroadcastSampleHandler {
   private let appGroup = "group.ai.sabi.assistant"
