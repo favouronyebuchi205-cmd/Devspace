@@ -11,6 +11,7 @@ import SandboxRunnerPanel from "./SandboxRunnerPanel";
 import IOSScreenCapturePanel from "./IOSScreenCapturePanel";
 import SiriAssistantPanel from "./SiriAssistantPanel";
 import LocalAgentPanel from "./LocalAgentPanel";
+import { stopBackgroundVoice } from "../../modules/sabi-screen-capture/src/SabiDeviceControl";
 
 type Props = {
   files: SandboxFile[];
@@ -249,7 +250,8 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
             { text: "Revoke all", style: "destructive", onPress: () => {
               setGrants({});
               onWorkspaceReadPermissionChange?.(false);
-              record("All SABI permissions revoked", "Every in-app permission scope was disabled");
+              void stopBackgroundVoice().catch(() => undefined);
+              record("All SABI permissions revoked", "Every in-app permission scope was disabled; background microphone listening was stopped");
             } }
           ]
         )}
