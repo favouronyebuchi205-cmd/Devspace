@@ -89,6 +89,7 @@ class SabiNotificationListenerService : NotificationListenerService() {
 
     fun isConnected(): Boolean = instance != null
     fun sendReply(key: String, text: String): Boolean = instance?.reply(key, text) ?: false
+    fun replyableKeys(): Set<String> = synchronized(lock) { replyTargets.keys.toSet() }
     @Volatile private var instance: SabiNotificationListenerService? = null
   }
 
