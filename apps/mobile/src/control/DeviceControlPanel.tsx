@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, AppState, Linking, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-speech-recognition";
+import { clearSpeechSessionOwner, getSpeechSessionOwner, setSpeechSessionOwner } from "../voice/speechSession";
 import {
   isAccessibilityEnabled,
   isDeviceControlAvailable,
@@ -27,6 +29,7 @@ export default function DeviceControlPanel({ permissionEnabled, onAudit }: { per
   const [packageName, setPackageName] = useState("");
   const [tapX, setTapX] = useState("");
   const [tapY, setTapY] = useState("");
+  const [voiceCommandListening, setVoiceCommandListening] = useState(false);
 
   const refresh = useCallback(() => {
     setEnabled(isDeviceControlAvailable && isAccessibilityEnabled());
@@ -88,24 +91,24 @@ export default function DeviceControlPanel({ permissionEnabled, onAudit }: { per
     }
   };
 
-  const launchApp = () => {
-    if (!permissionEnabled || !packageName.trim()) return;
-    Alert.alert("Confirm app launch", `Open the Android app with package name ${packageName.trim()}?`, [
+  const launchApp = (targetPackage = packageName) => {
+    if (!permissionEnabled || !targetPackage.trim()) return;
+    Alert.alert("Confirm app launch", `Open the Android app with package name ${targetPackage.trim()}?`, [
       { text: "Cancel", style: "cancel" },
       { text: "Open app", onPress: () => {
         setBusy(true);
-        void openAppByPackage(packageName.trim())
-          .then(() => { setMessage("Requested app opened."); onAudit?.("App launched", packageName.trim()); })
+        void openAppByPackage(targetPackage.trim())
+          .then(() => { setMessage("Requested app opened."); onAudit?.("App launched", targetPackage.trim()); })
           .catch((error) => setMessage(error instanceof Error ? error.message : "Could not open app."))
           .finally(() => setBusy(false));
       } }
     ]);
   };
 
-  const tapPoint = () => {
-    const x = Number(tapX);
-    const y = Number(tapY);
-    if (!permissionEnabled || !Number.isFinite(x) || !Number.isFinite(y) || !tapX.trim() || !tapY.trim()) {
+  const tapPoint = (xValue = tapX, yValue = tapY) => {
+    const x = Number(xValue);
+    const y = Number(yValue);
+    if (!permissionEnabled || !Number.isFinite(x) || !Number.isFinite(y) || !String(xValue).trim() || !String(yValue).trim()) {
       setMessage("Enter valid screen X and Y coordinates.");
       return;
     }
@@ -121,18 +124,134 @@ export default function DeviceControlPanel({ permissionEnabled, onAudit }: { per
     ]);
   };
 
-  const typeText = () => {
-    if (!text.trim()) return;
+  const typeText = (value = text) => {
+    if (!value.trim()) return;
     Alert.alert("Confirm text entry", "SABI AI will insert this text into the currently focused field in the app you are using. Check the destination before continuing.", [
       { text: "Cancel", style: "cancel" },
       { text: "Insert text", onPress: () => {
         setBusy(true);
-        void typeIntoFocusedField(text)
+        void typeIntoFocusedField(value)
           .then((ok) => { setMessage(ok ? "Text inserted into the focused field." : "No editable focused field was available."); onAudit?.("Text entry", ok ? "Text inserted into focused field (content not logged)" : "No editable field available"); })
           .catch((error) => setMessage(error instanceof Error ? error.message : "Text entry failed."))
           .finally(() => setBusy(false));
       } }
     ]);
+  };
+
+  const handleVoiceCommand = (spoken: string) => {
+    const command = spoken.trim();
+    const normalized = command.toLowerCase();
+    if (!normalized) { setMessage("No voice command was recognized."); return; }
+
+    const globalCommands: Record<string, { id: typeof ACTIONS[number]["id"]; label: string }> = {
+      "go back": { id: "back", label: "Back" },
+      "back": { id: "back", label: "Back" },
+      "go home": { id: "home", label: "Home" },
+      "home": { id: "home", label: "Home" },
+      "show recent apps": { id: "recents", label: "Recent apps" },
+      "recent apps": { id: "recents", label: "Recent apps" },
+      "show notifications": { id: "notifications", label: "Notifications" },
+      "open notifications": { id: "notifications", label: "Notifications" },
+      "open quick settings": { id: "quick_settings", label: "Quick settings" }
+    };
+    if (globalCommands[normalized]) {
+      const action = globalCommands[normalized];
+      runAction(action.id, action.label);
+      return;
+    }
+    if (normalized === "open settings" || normalized === "go to settings") {
+      launchApp("com.android.settings");
+      return;
+    }
+    if (normalized.startsWith("open app ")) {
+      launchApp(command.slice(9).trim());
+      return;
+    }
+    const knownApps: Record<string, string> = {
+      whatsapp: "com.whatsapp",
+      telegram: "org.telegram.messenger",
+      "youtube": "com.google.android.youtube",
+      chrome: "com.android.chrome",
+      messages: "com.google.android.apps.messaging"
+    };
+    if (normalized.startsWith("open ")) {
+      const appName = normalized.slice(5).trim();
+      if (knownApps[appName]) { launchApp(knownApps[appName]); return; }
+    }
+    if (normalized === "call contact" || normalized === "choose contact") {
+      void chooseContact();
+      return;
+    }
+    if (normalized.startsWith("call ")) {
+      const phone = command.slice(5).trim();
+      if (!/[0-9]/.test(phone)) { setMessage("Say “call contact” to choose a saved contact, or say “call” followed by a phone number."); return; }
+      Alert.alert("Open dialer", `Open the dialer for ${phone}?`, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Open dialer", onPress: () => {
+          void Linking.openURL("tel:" + encodeURIComponent(phone))
+            .then(() => { setMessage("Dialer opened. No call was placed."); onAudit?.("Voice dialer opened", "Phone number not logged"); })
+            .catch(() => setMessage("Could not open the dialer."));
+        } }
+      ]);
+      return;
+    }
+    if (normalized.startsWith("type ")) {
+      typeText(command.slice(5));
+      return;
+    }
+    if (normalized.startsWith("tap ")) {
+      const coordinates = normalized.slice(4).split(/[ ,]+/).filter(Boolean);
+      if (coordinates.length === 2) { tapPoint(coordinates[0], coordinates[1]); return; }
+    }
+    setMessage("Command not supported. Try “go home”, “open settings”, “open WhatsApp”, “call contact”, “type …”, or “tap 200 500”.");
+  };
+
+  useSpeechRecognitionEvent("result", (event) => {
+    if (getSpeechSessionOwner() !== "device" || !event.isFinal) return;
+    const transcript = event.results[0]?.transcript ?? "";
+    setVoiceCommandListening(false);
+    clearSpeechSessionOwner("device");
+    setMessage("Voice command: " + transcript);
+    handleVoiceCommand(transcript);
+  });
+
+  useSpeechRecognitionEvent("end", () => {
+    if (getSpeechSessionOwner() !== "device") return;
+    setVoiceCommandListening(false);
+    clearSpeechSessionOwner("device");
+  });
+
+  useSpeechRecognitionEvent("error", (event) => {
+    if (getSpeechSessionOwner() !== "device") return;
+    setVoiceCommandListening(false);
+    clearSpeechSessionOwner("device");
+    setMessage("Voice command failed: " + event.message);
+  });
+
+  const startVoiceCommand = async () => {
+    if (!permissionEnabled || !enabled || voiceCommandListening) return;
+    try {
+      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!permission.granted) { setMessage("Microphone permission was not granted."); return; }
+      if (!ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()) {
+        setMessage("Offline speech recognition is not available on this device.");
+        return;
+      }
+      setSpeechSessionOwner("device");
+      setVoiceCommandListening(true);
+      setMessage("Listening for one offline device command…");
+      ExpoSpeechRecognitionModule.start({
+        lang: "en-US",
+        interimResults: false,
+        continuous: false,
+        requiresOnDeviceRecognition: true,
+        addsPunctuation: true
+      });
+    } catch (error) {
+      clearSpeechSessionOwner("device");
+      setVoiceCommandListening(false);
+      setMessage(error instanceof Error ? error.message : "Could not start voice commands.");
+    }
   };
 
   return (
@@ -154,6 +273,9 @@ export default function DeviceControlPanel({ permissionEnabled, onAudit }: { per
           </View>
           {enabled && permissionEnabled ? (
             <>
+              <TouchableOpacity style={styles.insertButton} disabled={busy || voiceCommandListening} onPress={() => void startVoiceCommand()}>
+                <Text style={styles.insertText}>{voiceCommandListening ? "Listening for command…" : "🎙 Speak a device command (offline)"}</Text>
+              </TouchableOpacity>
               <View style={styles.actionGrid}>
                 {ACTIONS.map((action) => (
                   <TouchableOpacity key={action.id} style={styles.actionButton} disabled={busy} onPress={() => runAction(action.id, action.label)}>
