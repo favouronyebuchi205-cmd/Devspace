@@ -72,7 +72,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [error, setError] = useState("");
   const [recognizing, setRecognizing] = useState(false);
   const [wakePhraseMode, setWakePhraseMode] = useState(false);
-  const [autoSpeak, setAutoSpeak] = useState(false);\n  const [autoSpeakLoaded, setAutoSpeakLoaded] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [autoSpeakLoaded, setAutoSpeakLoaded] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("Voice input uses on-device speech recognition when supported.");
   const contextRef = useRef<LlamaContext | null>(null);
   const stopRequestedRef = useRef(false);
