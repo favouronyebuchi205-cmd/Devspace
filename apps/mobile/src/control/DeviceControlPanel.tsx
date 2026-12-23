@@ -21,7 +21,7 @@ const ACTIONS = [
   { id: "quick_settings" as const, label: "Quick settings" }
 ];
 
-export default function DeviceControlPanel({ permissionEnabled, onAudit }: { permissionEnabled: boolean; onAudit?: (event: string, detail: string) => void }) {
+export default function DeviceControlPanel({ permissionEnabled, messagingEnabled, onAudit }: { permissionEnabled: boolean; messagingEnabled: boolean; onAudit?: (event: string, detail: string) => void }) {
   const [enabled, setEnabled] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -84,6 +84,24 @@ export default function DeviceControlPanel({ permissionEnabled, onAudit }: { per
           void Linking.openURL("tel:" + encodeURIComponent(contact.phone))
             .then(() => { setMessage("Dialer opened for " + contact.name + "."); onAudit?.("Contact dialer opened", "User-selected contact; number not logged"); })
             .catch(() => { setMessage("Could not open the dialer."); onAudit?.("Contact dialer failed", "Could not open dialer"); });
+        } }
+      ]);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not open the contact picker.");
+    }
+  };
+
+  const chooseContactForMessage = async () => {
+    if (!messagingEnabled) { setMessage("Enable messaging permission in SABI Privacy & Permissions first."); return; }
+    try {
+      const contact = await pickAndroidContact();
+      if (!contact?.phone) return;
+      Alert.alert("Open message composer", `Create an SMS draft to ${contact.name} at ${contact.phone}?`, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Open composer", onPress: () => {
+          void Linking.openURL("sms:" + encodeURIComponent(contact.phone))
+            .then(() => { setMessage("SMS composer opened. Review and send the message yourself."); onAudit?.("SMS composer opened", "User-selected contact; number and message not logged"); })
+            .catch(() => setMessage("Could not open the SMS composer."));
         } }
       ]);
     } catch (error) {
@@ -181,6 +199,31 @@ export default function DeviceControlPanel({ permissionEnabled, onAudit }: { per
     }
     if (normalized === "call contact" || normalized === "choose contact") {
       void chooseContact();
+      return;
+    }
+    if (normalized === "message contact" || normalized === "text contact") {
+      void chooseContactForMessage();
+      return;
+    }
+    if (normalized.startsWith("message ") || normalized.startsWith("text ")) {
+      if (!messagingEnabled) { setMessage("Enable messaging permission in SABI Privacy & Permissions first."); return; }
+      const prefixLength = normalized.startsWith("message ") ? 8 : 5;
+      const draft = command.slice(prefixLength).trim();
+      const splitAt = draft.indexOf(" ");
+      const phone = splitAt > 0 ? draft.slice(0, splitAt).replace(/[^0-9+]/g, "") : "";
+      const body = splitAt > 0 ? draft.slice(splitAt + 1).trim() : "";
+      if (!/[0-9]/.test(phone) || !body) {
+        setMessage("Say “message contact” to choose a contact, or say “message [phone number] [message text]”.");
+        return;
+      }
+      Alert.alert("Open SMS composer", `Create an SMS draft to ${phone}? SABI AI will not send it.`, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Open composer", onPress: () => {
+          void Linking.openURL("sms:" + encodeURIComponent(phone) + "?body=" + encodeURIComponent(body))
+            .then(() => { setMessage("SMS draft opened. Review and send it yourself."); onAudit?.("SMS composer opened", "Phone number and message text not logged"); })
+            .catch(() => setMessage("Could not open the SMS composer."));
+        } }
+      ]);
       return;
     }
     if (normalized.startsWith("call ")) {
@@ -308,6 +351,9 @@ export default function DeviceControlPanel({ permissionEnabled, onAudit }: { per
               </TouchableOpacity>
               <TouchableOpacity style={styles.insertButton} disabled={busy} onPress={() => void chooseContact()}>
                 <Text style={styles.insertText}>Choose contact and open dialer</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.insertButton} disabled={busy || !messagingEnabled} onPress={() => void chooseContactForMessage()}>
+                <Text style={styles.insertText}>Choose contact and open SMS composer</Text>
               </TouchableOpacity>
               <Text style={styles.label}>Tap a screen coordinate (pixels)</Text>
               <View style={styles.coordinateRow}>
