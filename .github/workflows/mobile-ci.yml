@@ -84,7 +84,10 @@ jobs:
         run: |
           PROJECT=$(find apps/mobile/ios -maxdepth 2 -name "*.xcodeproj" -print -quit)
           test -n "$PROJECT"
-          xcodebuild -project "$PROJECT" -scheme "sabi-ai" -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -list -project "$PROJECT"
+          SCHEME=$(xcodebuild -list -project "$PROJECT" | awk '/Schemes:/ {getline; gsub(/^[[:space:]]+/, ""); print; exit}')
+          test -n "$SCHEME"
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
       - name: Build ReplayKit broadcast extension for simulator
         run: |
           PROJECT=$(find apps/mobile/ios -maxdepth 2 -name "*.xcodeproj" -print -quit)
