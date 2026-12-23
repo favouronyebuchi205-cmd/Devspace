@@ -96,6 +96,15 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [downloadPaused, setDownloadPaused] = useState(false);
   const activeModel = MODELS.find((item) => item.id === activeModelId) ?? MODELS[0];
+  const finishVoiceCapture = () => {
+    autoSubmitVoiceRef.current = false;
+    wakePhraseArmedRef.current = false;
+    awaitingWakeCommandRef.current = false;
+    ExpoSpeechRecognitionModule.stop();
+    clearSpeechSessionOwner("assistant");
+    setRecognizing(false);
+    setWakePhraseMode(false);
+  };
 
   useEffect(() => {
     let active = true;
@@ -152,6 +161,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       setWakePhraseMode(false);
       if (command) {
         setVoiceStatus("Wake phrase detected. Sending your command to the offline brain…");
+        finishVoiceCapture();
         submitVoiceCommandRef.current(command);
       } else {
         awaitingWakeCommandRef.current = true;
@@ -162,11 +172,13 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     if (awaitingWakeCommandRef.current) {
       awaitingWakeCommandRef.current = false;
       setVoiceStatus("Command captured. Sending it to the offline brain…");
+      finishVoiceCapture();
       submitVoiceCommandRef.current(transcript);
       return;
     }
     if (autoSubmitVoiceRef.current) {
       setVoiceStatus("Voice command captured. Sending it to the offline brain…");
+      finishVoiceCapture();
       submitVoiceCommandRef.current(transcript);
       return;
     }
