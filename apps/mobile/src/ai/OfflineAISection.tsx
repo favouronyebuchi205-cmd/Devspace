@@ -75,7 +75,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const stopRequestedRef = useRef(false);
   const activeModel = MODELS.find((item) => item.id === activeModelId) ?? MODELS[0];
 
-  useSpeechRecognitionEvent("start", () => { setRecognizing(true); setVoiceStatus("Listening on this device…"); });
+  useSpeechRecognitionEvent("start", () => { setRecognizing(true); setVoiceStatus(wakePhraseMode ? "Listening for “Hey SABI AI” in the foreground…" : "Listening on this device…"); });
   useSpeechRecognitionEvent("end", () => { setRecognizing(false); setWakePhraseMode(false); });
   useSpeechRecognitionEvent("result", (event) => {
     const transcript = event.results[0]?.transcript;
@@ -100,6 +100,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   });
   useSpeechRecognitionEvent("error", (event) => {
     setRecognizing(false);
+    setWakePhraseMode(false);
     setVoiceStatus("Voice error: " + event.message + ". On-device recognition must be supported and its language pack installed.");
   });
 
