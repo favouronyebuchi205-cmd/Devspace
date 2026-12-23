@@ -69,16 +69,31 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const [recognizing, setRecognizing] = useState(false);
+  const [wakePhraseMode, setWakePhraseMode] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("Voice input uses on-device speech recognition when supported.");
   const contextRef = useRef<LlamaContext | null>(null);
   const stopRequestedRef = useRef(false);
   const activeModel = MODELS.find((item) => item.id === activeModelId) ?? MODELS[0];
 
   useSpeechRecognitionEvent("start", () => { setRecognizing(true); setVoiceStatus("Listening on this device…"); });
-  useSpeechRecognitionEvent("end", () => setRecognizing(false));
+  useSpeechRecognitionEvent("end", () => { setRecognizing(false); setWakePhraseMode(false); });
   useSpeechRecognitionEvent("result", (event) => {
     const transcript = event.results[0]?.transcript;
     if (transcript && event.isFinal) {
+      if (wakePhraseMode) {
+        const phraseIndex = transcript.toLowerCase().indexOf("hey sabi ai");
+        if (phraseIndex < 0) {
+          setVoiceStatus("Listening for “Hey SABI AI” while the app stays open…");
+          return;
+        }
+        const command = transcript.slice(phraseIndex + "hey sabi ai".length).trim();
+        if (command) setDraft((current) => current.trim() ? current.trimEnd() + " " + command : command);
+        setWakePhraseMode(false);
+        setVoiceStatus(command
+          ? "Wake phrase detected. Review your command, then send it to Qwen."
+          : "Wake phrase detected. Speak your command now, then tap Stop listening.");
+        return;
+      }
       setDraft((current) => current.trim() ? current.trimEnd() + " " + transcript : transcript);
       setVoiceStatus("Voice captured. Review the text, then send it to Qwen.");
     }
@@ -117,6 +132,38 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     } catch (e) {
       setVoiceStatus(e instanceof Error ? e.message : "Could not start voice input.");
     }
+  };
+
+  const startWakePhraseMode = async () => {
+    try {
+      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!permission.granted) {
+        setVoiceStatus("Microphone or speech permission was not granted.");
+        return;
+      }
+      if (!ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()) {
+        setVoiceStatus("This device does not report offline speech recognition support.");
+        return;
+      }
+      setWakePhraseMode(true);
+      setVoiceStatus("Listening for “Hey SABI AI” in the foreground. Keep SABI AI open; this is not background wake-word listening.");
+      ExpoSpeechRecognitionModule.start({
+        lang: "en-US",
+        interimResults: true,
+        continuous: true,
+        requiresOnDeviceRecognition: true,
+        addsPunctuation: true
+      });
+    } catch (e) {
+      setWakePhraseMode(false);
+      setVoiceStatus(e instanceof Error ? e.message : "Could not start foreground wake phrase mode.");
+    }
+  };
+
+  const stopListening = () => {
+    setWakePhraseMode(false);
+    ExpoSpeechRecognitionModule.stop();
+    setVoiceStatus("Voice listening stopped.");
   };
 
   const refreshModels = useCallback(() => {
@@ -406,12 +453,16 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       <TextInput value={draft} onChangeText={setDraft} placeholder="Message SABI AI offline…" multiline style={styles.input} />
       <View style={styles.buttonRow}>
         <TouchableOpacity disabled={recognizing || generating} onPress={() => void startVoiceInput()} style={styles.secondaryButton}>
-          <Text style={styles.secondaryText}>{recognizing ? "Listening…" : "🎙 Speak"}</Text>
+          <Text style={styles.secondaryText}>🎙 Speak</Text>
         </TouchableOpacity>
-        <TouchableOpacity disabled={!recognizing} onPress={() => ExpoSpeechRecognitionModule.stop()} style={styles.secondaryButton}>
+        <TouchableOpacity disabled={recognizing || generating} onPress={() => void startWakePhraseMode()} style={styles.secondaryButton}>
+          <Text style={styles.secondaryText}>Hey SABI AI</Text>
+        </TouchableOpacity>
+        <TouchableOpacity disabled={!recognizing} onPress={stopListening} style={styles.secondaryButton}>
           <Text style={styles.secondaryText}>Stop listening</Text>
         </TouchableOpacity>
       </View>
+      {wakePhraseMode ? <Text style={styles.hint}>Foreground wake phrase mode is active. It stops when you leave the listening session; it does not run in the background.</Text> : null}
       <Text style={styles.hint}>{voiceStatus}</Text>
       <TouchableOpacity onPress={() => void send()} disabled={generating || !draft.trim()} style={[styles.primaryButton, styles.sendButton, (generating || !draft.trim()) && styles.disabled]}>
         <Text style={styles.primaryText}>{generating ? "Generating…" : "Send to offline AI"}</Text>
