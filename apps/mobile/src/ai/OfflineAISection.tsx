@@ -236,6 +236,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   };
 
   const startVoiceInput = async () => {
+    if (!contextRef.current || loadedModelId !== activeModelId) { setVoiceStatus("Load the selected offline model before starting voice chat."); return; }
     if (getSpeechSessionOwner() !== null) { setVoiceStatus("Another voice session is active. Stop it before starting assistant voice input."); return; }
     try {
       await Speech.stop();
@@ -261,6 +262,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   };
 
   const startWakePhraseMode = async () => {
+    if (!contextRef.current || loadedModelId !== activeModelId) { setVoiceStatus("Load the selected offline model before starting foreground wake phrase mode."); return; }
     if (getSpeechSessionOwner() !== null) { setVoiceStatus("Another voice session is active. Stop it before starting wake phrase mode."); return; }
     try {
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
@@ -772,6 +774,9 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         <Text style={styles.secondaryText}>Ask about shared screen · OCR attached</Text>
       </TouchableOpacity> : null}
       <TextInput value={draft} onChangeText={setDraft} placeholder="Message SABI AI offline…" multiline style={styles.input} />
+      <TouchableOpacity onPress={() => void downloadVoiceLanguage()} style={styles.diagnosticButton}>
+        <Text style={styles.diagnosticButtonText}>Prepare offline English speech recognition</Text>
+      </TouchableOpacity>
       <View style={styles.buttonRow}>
         <TouchableOpacity disabled={recognizing || generating} onPress={() => void startVoiceInput()} style={styles.secondaryButton}>
           <Text style={styles.secondaryText}>🎙 Speak</Text>
@@ -783,7 +788,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
           <Text style={styles.secondaryText}>Stop listening</Text>
         </TouchableOpacity>
       </View>
-      {wakePhraseMode ? <Text style={styles.hint}>Foreground wake phrase mode is active. It stops when you leave the listening session; it does not run in the background.</Text> : null}
+      {wakePhraseMode ? <Text style={styles.hint}>Foreground wake phrase mode is active. Keep this app open and the screen active. It stops when you leave SABI AI; it does not run in the background.</Text> : null}
+      <Text style={styles.hint}>Voice commands are sent automatically to the loaded local model. SABI AI speaks the answer after a voice command. To use speech without internet, your phone must have offline English speech recognition and text-to-speech voices installed.</Text>
       <Text style={styles.hint}>{voiceStatus}</Text>
       <TouchableOpacity onPress={() => setAutoSpeak((current) => !current)} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Automatic voice replies: {autoSpeak ? "ON" : "OFF"}</Text>
