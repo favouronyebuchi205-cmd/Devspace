@@ -201,7 +201,7 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
       <DeviceControlPanel permissionEnabled={!!grants.device_actions} onAudit={record} />
 
       <Text style={styles.section}>MESSAGING INTEGRATION</Text>
-      <MessagingPanel permissionEnabled={!!grants.messaging} />
+      <MessagingPanel permissionEnabled={!!grants.messaging} onAudit={record} />
 
       <Text style={styles.section}>APPROVED DEVICE SHORTCUTS</Text>
       <Text style={styles.optionDetail}>These shortcuts open native destinations only after permission and confirmation. They do not read contacts, place calls, or send messages automatically.</Text>
