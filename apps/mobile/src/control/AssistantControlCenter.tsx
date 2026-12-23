@@ -40,6 +40,8 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
   const [proposalPath, setProposalPath] = useState("README.md");
   const [proposalContent, setProposalContent] = useState("");
   const [proposalNote, setProposalNote] = useState("");
+  const [destinationNumber, setDestinationNumber] = useState("");
+  const [messageDraft, setMessageDraft] = useState("");
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -87,15 +89,23 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
       record("Action blocked", scope + " permission missing");
       return;
     }
-    const description = kind === "settings" ? "Open SABI AI app settings" : kind === "dialer" ? "Open the phone dialer" : "Open a blank SMS composer";
+    if (kind !== "settings" && !destinationNumber.trim()) {
+      Alert.alert("Phone number required", "Enter the phone number manually. SABI AI does not access your contacts.");
+      return;
+    }
+    if (kind === "sms" && !messageDraft.trim()) {
+      Alert.alert("Message required", "Write a message before opening the SMS composer.");
+      return;
+    }
+    const description = kind === "settings" ? "Open SABI AI app settings" : kind === "dialer" ? "Open the dialer with the number filled in" : "Open SMS composer with your draft";
     Alert.alert("Confirm device action", description + ". SABI AI will not place a call or send a message.", [
       { text: "Cancel", style: "cancel" },
       { text: "Continue", onPress: () => {
         void (async () => {
           try {
             if (kind === "settings") await Linking.openSettings();
-            if (kind === "dialer") await Linking.openURL("tel:");
-            if (kind === "sms") await Linking.openURL("sms:");
+            if (kind === "dialer") await Linking.openURL("tel:" + destinationNumber.trim());
+            if (kind === "sms") await Linking.openURL("sms:" + destinationNumber.trim() + "?body=" + encodeURIComponent(messageDraft));
             record("Device action opened", description);
           } catch (e) {
             record("Device action failed", e instanceof Error ? e.message : "Unable to open destination");
@@ -176,7 +186,7 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
       ))}
 
       <Text style={styles.section}>APPROVED DEVICE SHORTCUTS</Text>
-      <Text style={styles.optionDetail}>These shortcuts open native destinations only after permission and confirmation. They do not read private data or send messages.</Text>
+      <Text style={styles.optionDetail}>These shortcuts open native destinations only after permission and confirmation. They do not read contacts, place calls, or send messages automatically.</Text>
       <View style={styles.actionRow}>
         <TouchableOpacity style={styles.actionButton} onPress={() => void runApprovedAction("settings")}><Text style={styles.actionText}>Open app settings</Text></TouchableOpacity>
         <TouchableOpacity style={styles.actionButton} onPress={() => void runApprovedAction("dialer")}><Text style={styles.actionText}>Open dialer</Text></TouchableOpacity>
