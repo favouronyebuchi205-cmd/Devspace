@@ -4,6 +4,7 @@ import { SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity
 import { StatusBar } from "expo-status-bar";
 import { LocalSandbox, SandboxFile } from "../../packages/sandbox/src";
 import { ChatMessage } from "../../packages/shared/src";
+import OfflineAISection from "./src/ai/OfflineAISection";
 
 const STORAGE_KEY = "devspace.workspace.v1";
 const CHAT_KEY = "sabi.chat-history.v1";
@@ -203,22 +204,6 @@ export default function App() {
         </View>
 
         <View style={styles.featureCard}>
-          <Text style={styles.section}>SABI AI CONVERSATION HISTORY</Text>
-          <Text style={styles.cardDetail}>Messages are saved on this device. The offline AI model is not connected yet, so this section stores messages but does not generate AI replies.</Text>
-          {messages.length === 0 ? <Text style={styles.emptyText}>No saved messages yet.</Text> : messages.map((message) => (
-            <View key={message.id} style={styles.messageBubble}>
-              <Text style={styles.messageRole}>YOU · {new Date(message.createdAt).toLocaleString()}</Text>
-              <Text style={styles.messageText}>{message.content}</Text>
-            </View>
-          ))}
-          <TextInput value={chatDraft} onChangeText={setChatDraft} placeholder="Write a message to save..." multiline style={styles.chatInput} />
-          <View style={styles.sectionRow}>
-            <TouchableOpacity style={styles.saveButton} onPress={sendMessage}><Text style={styles.saveText}>Save message</Text></TouchableOpacity>
-            <TouchableOpacity style={styles.deleteButton} onPress={() => setMessages([])}><Text style={styles.deleteText}>Clear history</Text></TouchableOpacity>
-          </View>
-        </View>
-
-        <View style={styles.featureCard}>
           <Text style={styles.section}>LOCAL MEMORY CONTROLS</Text>
           <Text style={styles.cardDetail}>Add notes for SABI AI to use when its local model is connected. Notes remain on this device. Remove any note or clear all notes whenever you want.</Text>
           <TextInput value={memoryDraft} onChangeText={setMemoryDraft} placeholder="Add a memory note..." multiline style={styles.chatInput} />
@@ -232,11 +217,7 @@ export default function App() {
           {memories.length > 0 ? <TouchableOpacity onPress={() => setMemories([])} style={styles.clearMemory}><Text style={styles.deleteText}>Clear all local memory</Text></TouchableOpacity> : null}
         </View>
 
-        <View style={styles.nextCard}>
-          <Text style={styles.section}>SABI AI STATUS</Text>
-          <Text style={styles.cardTitle}>Offline model · Voice · Device actions</Text>
-          <Text style={styles.cardDetail}>These are not connected yet. We are building the local workspace foundation first, then persistence, offline AI and voice services. No API keys are required for this stage.</Text>
-        </View>
+        <OfflineAISection messages={messages} setMessages={setMessages} memories={memories} />
         <Text style={styles.footer}>DEVSPACE · LOCAL WORKSPACE PREVIEW</Text>
       </ScrollView>
     </SafeAreaView>
