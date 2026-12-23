@@ -31,6 +31,7 @@ export default function App() {
   const [fileQuery, setFileQuery] = useState("");
   const [newFilePath, setNewFilePath] = useState("");
   const [renamePath, setRenamePath] = useState("");
+  const [backupDraft, setBackupDraft] = useState("");
   const [agentMode, setAgentMode] = useState("general");
   const [screenContext, setScreenContext] = useState("");
   const selectedFile = files.find((file) => file.path === selectedPath);
@@ -167,6 +168,31 @@ export default function App() {
     }
   };
 
+  const importWorkspaceBackup = () => {
+    try {
+      const parsed: unknown = JSON.parse(backupDraft);
+      if (!parsed || typeof parsed !== "object" || !("files" in parsed) || !Array.isArray((parsed as { files: unknown }).files)) {
+        throw new Error("This is not a valid DevSpace workspace backup.");
+      }
+      const restored = new LocalSandbox((parsed as { files: SandboxFile[] }).files);
+      const restoredFiles = restored.list();
+      if (!restoredFiles.length) throw new Error("The backup does not contain any files.");
+      Alert.alert("Replace this workspace?", "Importing this backup replaces the files currently stored in this local workspace.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Replace workspace", style: "destructive", onPress: () => {
+          setWorkspace(restored);
+          setFiles(restoredFiles);
+          setSelectedPath(restoredFiles[0].path);
+          setDraft(restoredFiles[0].content);
+          setBackupDraft("");
+          setNotice("Workspace backup imported on this device.");
+        } }
+      ]);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not import workspace backup.");
+    }
+  };
+
   const createFile = () => {
     const path = newFilePath.trim() || ("notes-" + (files.length + 1) + ".md");
     try {
@@ -274,6 +300,14 @@ export default function App() {
         <TouchableOpacity onPress={() => void exportWorkspace()} style={[styles.smallButton, { alignSelf: "flex-start", marginBottom: 9 }]}>
           <Text style={styles.smallButtonText}>Export project backup</Text>
         </TouchableOpacity>
+        <View style={styles.featureCard}>
+          <Text style={styles.section}>RESTORE PROJECT BACKUP</Text>
+          <Text style={styles.cardDetail}>Paste a DevSpace JSON backup exported from this app. The current workspace is replaced only after you confirm.</Text>
+          <TextInput value={backupDraft} onChangeText={setBackupDraft} placeholder="Paste workspace backup JSON…" multiline autoCapitalize="none" style={[styles.chatInput, { minHeight: 78, textAlignVertical: "top" }]} />
+          <TouchableOpacity onPress={importWorkspaceBackup} disabled={!backupDraft.trim()} style={styles.saveButton}>
+            <Text style={styles.saveText}>Validate and import backup</Text>
+          </TouchableOpacity>
+        </View>
         <View style={styles.createRow}>
           <TextInput value={newFilePath} onChangeText={setNewFilePath} placeholder="New path, e.g. pages/home.html" style={styles.pathInput} autoCapitalize="none" />
           <TouchableOpacity style={styles.smallButton} onPress={createFile}><Text style={styles.smallButtonText}>+ Create</Text></TouchableOpacity>
