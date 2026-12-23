@@ -2,6 +2,7 @@ import ExpoModulesCore
 import ReplayKit
 import Vision
 import CoreMedia
+import ImageIO
 
 public final class SabiIOSCaptureModule: Module {
   private let lock = NSLock()
