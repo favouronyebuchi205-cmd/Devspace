@@ -9,6 +9,7 @@ import DeviceControlPanel from "./DeviceControlPanel";
 import MessagingPanel from "./MessagingPanel";
 import SandboxRunnerPanel from "./SandboxRunnerPanel";
 import IOSScreenCapturePanel from "./IOSScreenCapturePanel";
+import SiriAssistantPanel from "./SiriAssistantPanel";
 
 type Props = {
   files: SandboxFile[];
@@ -211,6 +212,9 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
       <Text style={styles.section}>SCREEN ACCESS</Text>
       <Text style={styles.optionDetail}>Your screen-access preference is controlled above. Screen capture requires a separate Android system approval each time. Captured frames are processed locally for OCR and are not saved or uploaded by this feature.</Text>
       {Platform.OS === "ios" ? <IOSScreenCapturePanel permissionEnabled={!!grants.screen_access} /> : <ScreenCapturePanel permissionEnabled={!!grants.screen_access} />}
+
+      <Text style={styles.section}>IOS ASSISTANT INTEGRATION</Text>
+      <SiriAssistantPanel />
 
       <Text style={styles.section}>NATIVE CAPABILITY STATUS</Text>
       <Text style={styles.optionDetail}>These statuses reflect the actual integrations currently present in this build. OS restrictions are shown separately from missing implementation. No background microphone or screen capture is active.</Text>
