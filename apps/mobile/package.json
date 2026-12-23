@@ -16,7 +16,9 @@
     "react": "19.1.0",
     "react-native": "0.81.5",
     "expo-file-system": "~19.0.24",
-    "llama.rn": "0.13.0"
+    "llama.rn": "0.13.0",
+    "expo-speech": "~14.0.8",
+    "expo-speech-recognition": "sdk-54"
   },
   "devDependencies": {
     "@types/react": "~19.1.10",
