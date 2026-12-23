@@ -284,16 +284,16 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     };
   }, [loadModel, refreshModels]);
 
-  const progressCallback = (progress: LegacyFileSystem.DownloadProgressData) => {
+  const progressCallback = (model: ModelDefinition) => (progress: LegacyFileSystem.DownloadProgressData) => {
     if (progress.totalBytesExpectedToWrite > 0) {
       const percent = Math.min(100, Math.round((progress.totalBytesWritten / progress.totalBytesExpectedToWrite) * 100));
       setDownloadProgress(percent);
-      setDownloadState(`Downloading ${activeModel.name}: ${percent}% · ${Math.round(progress.totalBytesWritten / 1024 / 1024)} MB of ${Math.round(progress.totalBytesExpectedToWrite / 1024 / 1024)} MB`);
+      setDownloadState(`Downloading ${model.name}: ${percent}% · ${Math.round(progress.totalBytesWritten / 1024 / 1024)} MB of ${Math.round(progress.totalBytesExpectedToWrite / 1024 / 1024)} MB`);
     }
   };
 
-  const finishModelDownload = async (uri?: string) => {
-    const file = modelFile(activeModel);
+  const finishModelDownload = async (model: ModelDefinition, uri?: string) => {
+    const file = modelFile(model);
     if (!uri || !file.exists || file.size < 1_000_000) {
       if (file.exists) file.delete();
       throw new Error("The downloaded model is incomplete. Retry the download.");
@@ -317,7 +317,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     try {
       const result = await task.downloadAsync();
       if (result?.uri) {
-        await finishModelDownload(result.uri);
+        await finishModelDownload(model, result.uri);
       } else if (downloadTaskRef.current === task) {
         setDownloadPaused(true);
         setDownloadState("Download paused. Resume it when you're ready.");
@@ -344,16 +344,17 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     try {
       const directory = modelDirectory();
       if (!directory.exists) directory.create({ idempotent: true, intermediates: true });
+      const onProgress = progressCallback(activeModel);
       const savedRaw = await AsyncStorage.getItem(MODEL_DOWNLOAD_KEY);
       let task: ResumableDownload;
       if (savedRaw) {
         const saved = JSON.parse(savedRaw) as SavedDownload;
         if (saved.modelId === activeModel.id) {
-          task = new LegacyFileSystem.DownloadResumable(saved.url, saved.fileUri, saved.options, progressCallback, saved.resumeData);
+          task = new LegacyFileSystem.DownloadResumable(saved.url, saved.fileUri, saved.options, onProgress, saved.resumeData);
           setDownloadState("Resuming saved model download…");
         } else {
           await AsyncStorage.removeItem(MODEL_DOWNLOAD_KEY);
-          task = LegacyFileSystem.createDownloadResumable(activeModel.url, modelFile(activeModel).uri, {}, progressCallback, null);
+          task = LegacyFileSystem.createDownloadResumable(activeModel.url, modelFile(activeModel).uri, {}, onProgress, null);
         }
       } else {
         task = LegacyFileSystem.createDownloadResumable(activeModel.url, modelFile(activeModel).uri, {}, progressCallback, null);
@@ -393,7 +394,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       const saved = JSON.parse(savedRaw) as SavedDownload;
       const model = MODELS.find((item) => item.id === saved.modelId);
       if (!model) throw new Error("Saved download refers to an unknown model.");
-      const task = new LegacyFileSystem.DownloadResumable(saved.url, saved.fileUri, saved.options, progressCallback, saved.resumeData);
+      setActiveModelId(model.id);
+      const task = new LegacyFileSystem.DownloadResumable(saved.url, saved.fileUri, saved.options, progressCallback(model), saved.resumeData);
       await runModelDownload(task, model);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not resume the model download.");
