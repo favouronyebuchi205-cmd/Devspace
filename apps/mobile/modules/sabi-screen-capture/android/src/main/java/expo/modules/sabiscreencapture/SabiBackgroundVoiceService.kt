@@ -106,7 +106,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
       recognizer?.destroy()
       recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
       recognizer?.setRecognitionListener(object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) { consecutiveErrors = 0; publishState("listening", if (waitingForCommand) "Listening for your command." else "Listening for Hey SABI AI.") }
+        override fun onReadyForSpeech(params: Bundle?) { publishState("listening", if (waitingForCommand) "Listening for your command." else "Listening for Hey SABI AI.") }
         override fun onBeginningOfSpeech() {}
         override fun onRmsChanged(rmsdB: Float) {}
         override fun onBufferReceived(buffer: ByteArray?) {}
@@ -121,6 +121,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
           }
         }
         override fun onResults(results: Bundle?) {
+          consecutiveErrors = 0
           val transcript = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
           if (transcript.isNotEmpty()) handleTranscript(transcript)
           scheduleRestart()
@@ -170,7 +171,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
   }
 
   private fun scheduleRestart() {
-    if (!running || restarting) return
+    if (!running || restarting || awaitingAppResponse) return
     restarting = true
     handler.postDelayed({
       restarting = false
