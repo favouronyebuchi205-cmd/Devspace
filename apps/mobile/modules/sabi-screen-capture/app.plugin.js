@@ -1,4 +1,4 @@
-const { withAndroidManifest } = require("expo/config-plugins");
+const { withAndroidManifest, withAppBuildGradle } = require("expo/config-plugins");
 
 const withSabiScreenCapture = (config) =>
   withAndroidManifest(config, (mod) => {
