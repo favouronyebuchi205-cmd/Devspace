@@ -52,9 +52,10 @@ type Props = {
   messages: ChatMessage[];
   setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
   memories: string[];
+  agentMode?: string;
 };
 
-export default function OfflineAISection({ messages, setMessages, memories }: Props) {
+export default function OfflineAISection({ messages, setMessages, memories, agentMode = "general" }: Props) {
   const [activeModelId, setActiveModelId] = useState(MODELS[0].id);
   const [loadedModelId, setLoadedModelId] = useState<string | null>(null);
   const [downloaded, setDownloaded] = useState<string[]>([]);
@@ -264,6 +265,13 @@ export default function OfflineAISection({ messages, setMessages, memories }: Pr
       : "No saved memory notes are available.";
     const systemPrompt = [
       "You are SABI AI, a helpful, honest, privacy-respecting assistant.",
+      "Current specialist mode: " + (({
+        general: "General assistant: answer clearly and conversationally.",
+        research: "Research analyst: organise evidence, distinguish known facts from uncertainty, and state that live web research is unavailable offline.",
+        developer: "Developer agent: inspect code supplied in the conversation, explain risks, and propose changes; never claim to have edited files unless an approved proposal was applied.",
+        writer: "Writing assistant: produce clear, polished writing suited to the requested audience.",
+        planner: "Planning agent: turn goals into realistic ordered steps, milestones and checklists."
+      } as Record<string, string>)[agentMode] ?? "General assistant.") + " Stay within this role while following the user's request.",
       "You are running offline on the user's device. Do not claim to have current web access or external device access.",
       "Use the saved memory notes only when relevant. Do not invent facts about the user.",
       "If a request requires online information, explain that internet research is unavailable in offline mode.",
