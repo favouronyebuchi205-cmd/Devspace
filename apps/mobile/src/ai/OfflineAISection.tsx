@@ -931,7 +931,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
           </TouchableOpacity>
         </View>
       ) : null}
-      {backgroundVoiceActive ? <Text style={styles.hint}>Android microphone foreground service is active with a persistent notification. It can listen while the screen is off, subject to Android and manufacturer restrictions. Commands are passed to the local model while the app's runtime remains alive; this must be tested on your phone.</Text> : null}
+      {backgroundVoiceActive ? <Text style={styles.hint}>Android microphone foreground service and screen-off wake lock are active with a persistent notification. This uses extra battery and can still be restricted by Android or your phone manufacturer. Commands reach the local model while the app runtime remains alive; test this on your phone.</Text> : null}
       <Text style={styles.hint}>Voice commands are sent automatically to the loaded local model. SABI AI speaks the answer after a voice command. To use speech without internet, your phone must have offline English speech recognition and text-to-speech voices installed.</Text>
       <Text style={styles.hint}>{voiceStatus}</Text>
       <TouchableOpacity onPress={() => setPidginMode((current) => !current)} style={styles.diagnosticButton}>
