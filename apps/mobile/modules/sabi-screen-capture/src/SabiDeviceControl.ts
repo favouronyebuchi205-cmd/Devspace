@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import { requireNativeModule } from "expo-modules-core";
+import { EventEmitter, requireNativeModule } from "expo-modules-core";
 
 type NativeDeviceControl = {
   openAccessibilitySettings(): Promise<boolean>;
@@ -33,6 +33,18 @@ if (Platform.OS === "android") {
     // Expo Go and builds without the custom module remain safe and show unavailable UI.
   }
 }
+
+type MessageEvents = {
+  addListener(eventName: "onMessageNotificationsUpdated", listener: () => void): { remove(): void };
+};
+const emitter = native
+  ? new EventEmitter(native as never) as unknown as MessageEvents
+  : null;
+
+export function addMessageNotificationListener(listener: () => void) {
+  return emitter?.addListener("onMessageNotificationsUpdated", listener) ?? { remove() {} };
+}
+
 
 export const isDeviceControlAvailable = Platform.OS === "android" && native !== null;
 
