@@ -64,7 +64,7 @@ export default function TraceGuardPage() {
           .in("device_id", foundDevices.map(device => device.id)).order("captured_at", { ascending: false }).limit(60);
         if (error) throw error;
         setLocations((points ?? []) as LocationItem[]);
-        setSelectedDevice(current => current || foundDevices[0].id);
+        setSelectedDevice(current => current || foundDevices.find(device => device.owner_id === auth.user.id)?.id || foundDevices[0].id);
         setShareDevice(current => current || foundDevices[0].id);
       } else {
         setLocations([]);
@@ -102,6 +102,7 @@ export default function TraceGuardPage() {
 
   async function shareCurrentLocation() {
     if (!selectedDevice || !userId || busy) return;
+    if (!ownedDevices.some(device => device.id === selectedDevice)) { setNotice("Only the owner can submit a location update for this device."); return; }
     if (!("geolocation" in navigator)) { setNotice("This browser does not support location access."); return; }
     setBusy(true); setNotice("Waiting for your browser's location permission…");
     navigator.geolocation.getCurrentPosition(async position => {
@@ -158,6 +159,7 @@ export default function TraceGuardPage() {
   async function createShare(event: FormEvent) {
     event.preventDefault();
     if (!shareDevice || !shareEmail.trim() || !userId || busy) return;
+    if (!ownedDevices.some(device => device.id === shareDevice)) { setNotice("Only the device owner can invite someone to view this device."); return; }
     setBusy(true);
     try {
       const client = db();
@@ -188,6 +190,7 @@ export default function TraceGuardPage() {
     finally { setBusy(false); }
   }
 
+  const ownedDevices = useMemo(() => devices.filter(device => device.owner_id === userId), [devices, userId]);
   const selected = devices.find(device => device.id === selectedDevice);
   const selectedLocation = selected ? latestByDevice.get(selected.id) : undefined;
   const nav: Array<{ id: Section; label: string; icon: typeof Activity }> = [
@@ -225,7 +228,7 @@ export default function TraceGuardPage() {
               </section>
             </div>
             <section className={styles.panel}><div className={styles.panelHead}><div><h2>Quick location check</h2><p>Share a one-time location from this browser after granting permission.</p></div><span className={styles.ownerTag}><ShieldCheck size={13}/> Owner initiated</span></div>
-              <div className={styles.locationAction}><select value={selectedDevice} onChange={event => setSelectedDevice(event.target.value)}><option value="">Choose a registered device</option>{devices.map(device => <option key={device.id} value={device.id}>{device.device_name}</option>)}</select><button disabled={!selectedDevice || busy} onClick={() => void shareCurrentLocation()}><LocateFixed size={15}/> Share this device location</button></div>
+              <div className={styles.locationAction}><select value={selectedDevice} onChange={event => setSelectedDevice(event.target.value)}><option value="">Choose a registered device</option>{ownedDevices.map(device => <option key={device.id} value={device.id}>{device.device_name}</option>)}</select><button disabled={!selectedDevice || busy} onClick={() => void shareCurrentLocation()}><LocateFixed size={15}/> Share this device location</button></div>
               {selectedLocation ? <div className={styles.locationPreview}><MapPin size={17}/><span><b>Last authorized location</b><small>{selectedLocation.latitude.toFixed(5)}, {selectedLocation.longitude.toFixed(5)} · accuracy ±{Math.round(selectedLocation.accuracy_m ?? 0)}m · {new Date(selectedLocation.captured_at).toLocaleString()}</small></span><a href={`https://www.openstreetmap.org/?mlat=${selectedLocation.latitude}&mlon=${selectedLocation.longitude}#map=16/${selectedLocation.latitude}/${selectedLocation.longitude}`} target="_blank" rel="noreferrer">Open map <ArrowUpRight size={13}/></a></div> : <p className={styles.helper}>No location has been shared yet. TraceGuard does not silently track devices.</p>}
             </section>
           </>}
@@ -234,7 +237,7 @@ export default function TraceGuardPage() {
             <section className={styles.panel}><div className={styles.panelHead}><div><h2>Your device inventory</h2><p>Only devices registered to your signed-in account.</p></div></div>{devices.length ? devices.map(device => <DeviceRow key={device.id} device={device} point={latestByDevice.get(device.id)} onSelect={() => setSelectedDevice(device.id)}/>) : <Empty icon={<Smartphone/>} title="Your inventory is empty" text="Add your first device using the form."/>}</section>
           </div>}
           {section === "recovery" && <div className={styles.columns}>
-            <section className={styles.panel}><div className={styles.panelHead}><div><h2>Open a recovery case</h2><p>Record a missing device and keep key details together.</p></div></div><form className={styles.form} onSubmit={createCase}><label>Device<select value={selectedDevice} onChange={event => setSelectedDevice(event.target.value)} required><option value="">Select device</option>{devices.map(device => <option key={device.id} value={device.id}>{device.device_name}</option>)}</select></label><label>Case title<input value={caseTitle} onChange={event => setCaseTitle(event.target.value)} placeholder="Lost phone — personal device" required maxLength={120}/></label><label>Incident details<textarea value={caseDescription} onChange={event => setCaseDescription(event.target.value)} placeholder="When did you last have the device? Add a police reference if available." rows={4}/></label><button className={styles.primary} disabled={busy || !devices.length}><AlertTriangle size={15}/> Create recovery case</button></form></section>
+            <section className={styles.panel}><div className={styles.panelHead}><div><h2>Open a recovery case</h2><p>Record a missing device and keep key details together.</p></div></div><form className={styles.form} onSubmit={createCase}><label>Device<select value={selectedDevice} onChange={event => setSelectedDevice(event.target.value)} required><option value="">Select device</option>{devices.map(device => <option key={device.id} value={device.id}>{device.device_name}</option>)}</select></label><label>Case title<input value={caseTitle} onChange={event => setCaseTitle(event.target.value)} placeholder="Lost phone — personal device" required maxLength={120}/></label><label>Incident details<textarea value={caseDescription} onChange={event => setCaseDescription(event.target.value)} placeholder="When did you last have the device? Add a police reference if available." rows={4}/></label><button className={styles.primary} disabled={busy || !ownedDevices.length}><AlertTriangle size={15}/> Create recovery case</button></form></section>
             <section className={styles.panel}><div className={styles.panelHead}><div><h2>Recovery case history</h2><p>Update and track your own reports.</p></div></div>{cases.length ? cases.map(item => <div className={styles.caseRow} key={item.id}><span className={styles.caseIcon}><FileText size={16}/></span><span><b>{item.title}</b><small>{item.status.replace("_"," ")} · {new Date(item.created_at).toLocaleString()}</small><small>{item.description || "No extra details provided."}</small></span></div>) : <Empty icon={<FileText/>} title="No cases yet" text="A case you create will appear here."/>}</section>
           </div>}
           {section === "sharing" && <div className={styles.columns}>
