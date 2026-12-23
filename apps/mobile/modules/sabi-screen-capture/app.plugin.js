@@ -72,6 +72,21 @@ const withSabiScreenCapture = (config) => {
         }]
       });
     }
+
+    const notificationListenerName = "expo.modules.sabiscreencapture.SabiNotificationListenerService";
+    if (!application.service.some((item) => item.$?.["android:name"] === notificationListenerName)) {
+      application.service.push({
+        $: {
+          "android:name": notificationListenerName,
+          "android:label": "SABI AI message notifications",
+          "android:permission": "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+          "android:exported": "true"
+        },
+        "intent-filter": [{
+          action: [{ $: { "android:name": "android.service.notification.NotificationListenerService" } }]
+        }]
+      });
+    }
     return mod;
   });
 };
