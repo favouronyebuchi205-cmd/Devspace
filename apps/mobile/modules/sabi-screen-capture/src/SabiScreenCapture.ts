@@ -4,8 +4,12 @@ import { Platform } from "react-native";
 type CaptureState = "active" | "stopped" | "error" | "unknown";
 type ScreenTextEvent = { text: string; capturedAt: number };
 type CaptureStateEvent = { state: CaptureState };
+type SabiCaptureEvents = {
+  onScreenText: (event: ScreenTextEvent) => void;
+  onCaptureState: (event: CaptureStateEvent) => void;
+};
 
-type NativeCaptureModule = {
+type NativeCaptureModule = EventEmitter<SabiCaptureEvents> & {
   start(): Promise<boolean>;
   stop(): Promise<boolean>;
 };
@@ -14,7 +18,7 @@ const NativeModule = Platform.OS === "android"
   ? requireNativeModule<NativeCaptureModule>("SabiScreenCapture")
   : null;
 
-const emitter = NativeModule ? new EventEmitter(NativeModule) : null;
+const emitter = NativeModule ? new EventEmitter<SabiCaptureEvents>(NativeModule) : null;
 
 export const isScreenCaptureAvailable = Platform.OS === "android" && NativeModule !== null;
 
