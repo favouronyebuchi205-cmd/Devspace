@@ -45,3 +45,25 @@ jobs:
         run: npm run typecheck
       - name: Workspace checks
         run: npm run check
+
+  ios-native-project-validation:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Generate iOS native project (no compile)
+        run: npm exec --workspace @sabi/mobile -- expo prebuild --platform ios --no-install
+      - name: Verify ReplayKit extension target and files
+        run: |
+          PROJECT=$(find apps/mobile/ios -name project.pbxproj -print -quit)
+          test -n "$PROJECT"
+          grep -q "SabiScreenBroadcast" "$PROJECT"
+          test -f apps/mobile/ios/SabiScreenBroadcast/SampleHandler.swift
+          test -f apps/mobile/ios/SabiScreenBroadcast/Info.plist
+          test -f apps/mobile/ios/SabiScreenBroadcast/SabiScreenBroadcast.entitlements
+          plutil -lint apps/mobile/ios/SabiScreenBroadcast/Info.plist
+          plutil -lint apps/mobile/ios/SabiScreenBroadcast/SabiScreenBroadcast.entitlements
