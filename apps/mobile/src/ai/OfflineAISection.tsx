@@ -53,6 +53,7 @@ const MODELS: ModelDefinition[] = [
 const ACTIVE_MODEL_KEY = "sabi.ai.active-model.v1";
 const AUTO_SPEAK_KEY = "sabi.ai.auto-speak.v1";
 const MODEL_DOWNLOAD_KEY = "sabi.ai.model-download.v1";
+const PIDGIN_MODE_KEY = "sabi.ai.pidgin-mode.v1";
 type ResumableDownload = ReturnType<typeof LegacyFileSystem.createDownloadResumable>;
 type SavedDownload = ReturnType<ResumableDownload["savable"]> & { modelId: string };
 const modelDirectory = () => new Directory(Paths.document, "sabi-models");
@@ -83,6 +84,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [wakePhraseMode, setWakePhraseMode] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [autoSpeakLoaded, setAutoSpeakLoaded] = useState(false);
+  const [pidginMode, setPidginMode] = useState(false);
+  const [pidginModeLoaded, setPidginModeLoaded] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("Voice input uses on-device speech recognition when supported.");
   const wakePhraseArmedRef = useRef(false);
   const awaitingWakeCommandRef = useRef(false);
@@ -118,6 +121,19 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   useEffect(() => {
     if (autoSpeakLoaded) void AsyncStorage.setItem(AUTO_SPEAK_KEY, String(autoSpeak)).catch(() => undefined);
   }, [autoSpeak, autoSpeakLoaded]);
+
+  useEffect(() => {
+    let active = true;
+    void AsyncStorage.getItem(PIDGIN_MODE_KEY)
+      .then((value) => { if (active) setPidginMode(value === "true"); })
+      .catch(() => undefined)
+      .finally(() => { if (active) setPidginModeLoaded(true); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (pidginModeLoaded) void AsyncStorage.setItem(PIDGIN_MODE_KEY, String(pidginMode)).catch(() => undefined);
+  }, [pidginMode, pidginModeLoaded]);
 
   useSpeechRecognitionEvent("start", () => { if (getSpeechSessionOwner() !== "assistant") return; setRecognizing(true); setVoiceStatus(wakePhraseMode ? "Listening for “Hey SABI AI” in the foreground…" : "Listening on this device…"); });
   useSpeechRecognitionEvent("end", () => {
@@ -641,6 +657,9 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       } as Record<string, string>)[agentMode] ?? "General assistant.") + " Stay within this role while following the user's request.",
       "You are running offline on the user's device. Do not claim to have current web access or external device access.",
       "Use the saved memory notes only when relevant. Do not invent facts about the user.",
+      pidginMode
+        ? "Language and voice style: Reply in natural Nigerian Pidgin English when appropriate, using familiar Nigerian expressions naturally and respectfully. Do not caricature, exaggerate, or force slang. Preserve technical terms and explain them clearly. This is an experimental response-style instruction, not a claim that the model has been fine-tuned or trained in Pidgin."
+        : "Language and voice style: Use clear Nigerian English where appropriate. Do not force slang. Follow any language explicitly requested by the user.",
       "If a request requires online information, explain that internet research is unavailable in offline mode.",
       memoryBlock,
       workspaceContext,
@@ -803,6 +822,10 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       {wakePhraseMode ? <Text style={styles.hint}>Foreground wake phrase mode is active. Keep this app open and the screen active. It stops when you leave SABI AI; it does not run in the background.</Text> : null}
       <Text style={styles.hint}>Voice commands are sent automatically to the loaded local model. SABI AI speaks the answer after a voice command. To use speech without internet, your phone must have offline English speech recognition and text-to-speech voices installed.</Text>
       <Text style={styles.hint}>{voiceStatus}</Text>
+      <TouchableOpacity onPress={() => setPidginMode((current) => !current)} style={styles.diagnosticButton}>
+        <Text style={styles.diagnosticButtonText}>Nigerian Pidgin response style: {pidginMode ? "ON · experimental" : "OFF · Nigerian English"}</Text>
+      </TouchableOpacity>
+      <Text style={styles.hint}>Pidgin support is being introduced gradually through response instructions. The dedicated Nigerian Pidgin training and voice work remains scheduled for the second-to-last development stage; this switch does not mean the model has been fine-tuned.</Text>
       <TouchableOpacity onPress={() => setAutoSpeak((current) => !current)} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Automatic voice replies: {autoSpeak ? "ON" : "OFF"}</Text>
       </TouchableOpacity>
