@@ -343,7 +343,6 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       setDownloadState("Already downloaded on this device.");
       return;
     }
-    if (modelFile(activeModel).exists) modelFile(activeModel).delete();
     setBusy(true);
     setDownloadProgress(0);
     setError("");
@@ -360,9 +359,11 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
           setDownloadState("Resuming saved model download…");
         } else {
           await AsyncStorage.removeItem(MODEL_DOWNLOAD_KEY);
+          if (modelFile(activeModel).exists) modelFile(activeModel).delete();
           task = LegacyFileSystem.createDownloadResumable(activeModel.url, modelFile(activeModel).uri, {}, onProgress, undefined);
         }
       } else {
+        if (modelFile(activeModel).exists) modelFile(activeModel).delete();
         task = LegacyFileSystem.createDownloadResumable(activeModel.url, modelFile(activeModel).uri, {}, onProgress, undefined);
       }
       await runModelDownload(task, activeModel);
