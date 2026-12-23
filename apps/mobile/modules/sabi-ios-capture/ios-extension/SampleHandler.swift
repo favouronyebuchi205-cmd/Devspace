@@ -16,6 +16,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     }
     defaults?.set(true, forKey: "sabi.broadcast.active")
     defaults?.set("", forKey: "sabi.broadcast.latestText")
+    defaults?.set("", forKey: "sabi.broadcast.lastError")
     defaults?.set(Date().timeIntervalSince1970, forKey: "sabi.broadcast.startedAt")
     defaults?.synchronize()
   }
