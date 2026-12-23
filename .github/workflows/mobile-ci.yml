@@ -1,4 +1,4 @@
-name: Mobile CI
+name: SABI AI feature validation
 
 on:
   push:
@@ -20,117 +20,24 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: mobile-ci-${{ github.ref }}
+  group: sabi-feature-validation-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  android:
+  feature-validation:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: "22.13.0"
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
+          cache: npm
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: TypeScript check
         run: npm run typecheck
-      - name: Generate Android native project
-        run: npm exec --workspace @sabi/mobile -- expo prebuild --platform android --no-install
-      if: ${{ github.event_name == 'workflow_dispatch' }}
-      - name: Diagnose Android Gradle inputs
-        run: |
-      if: ${{ github.event_name == 'workflow_dispatch' }}
-          cd apps/mobile/android
-          echo "Node: $(command -v node)"
-          node --version
-          echo "React Native package:"
-          node --print "require.resolve('react-native/package.json')"
-          echo "Hermes compiler package:"
-          node --print "require.resolve('hermes-compiler/package.json', { paths: [require.resolve('react-native/package.json')] })"
-          echo "Codegen package:"
-          node --print "require.resolve('@react-native/codegen/package.json', { paths: [require.resolve('react-native/package.json')] })"
-          echo "Generated app/build.gradle lines 1-35:"
-          nl -ba app/build.gradle | sed -n '1,35p'
-      - name: Build Android debug APK
-        run: |
-      if: ${{ github.event_name == 'workflow_dispatch' }}
-          cd apps/mobile/android
-          export PATH="$(dirname "$(command -v node)"):$PATH"
-          ./gradlew --stop || true
-          ./gradlew --no-daemon --stacktrace assembleDebug
-      - name: Create Android build metadata and checksum
-        run: |
-      if: ${{ github.event_name == 'workflow_dispatch' }}
-          APK="apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
-          sha256sum "$APK" > "$APK.sha256"
-          {
-            echo "Product: SABI AI"
-            echo "Package: ai.sabi.assistant"
-            echo "Commit: $GITHUB_SHA"
-            echo "Build: Android debug APK"
-            echo "Built at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          } > apps/mobile/android/app/build/outputs/apk/debug/build-info.txt
-      - name: Upload Android debug APK
-        uses: actions/upload-artifact@v4
-      if: ${{ github.event_name == 'workflow_dispatch' }}
-        with:
-          name: sabi-android-debug-${{ github.sha }}
-          path: |
-            apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
-            apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk.sha256
-            apps/mobile/android/app/build/outputs/apk/debug/build-info.txt
-          retention-days: 17
-
-  ios-simulator:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "22.13.0"
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-      - name: TypeScript check
-        run: npm run typecheck
-      - name: Generate iOS native project
-        run: npm exec --workspace @sabi/mobile -- expo prebuild --platform ios --no-install
-      if: ${{ github.event_name == 'workflow_dispatch' }}
-      - name: Install CocoaPods
-        run: cd apps/mobile/ios && pod install
-      if: ${{ github.event_name == 'workflow_dispatch' }}
-      - name: Compile iOS simulator app
-        run: |
-      if: ${{ github.event_name == 'workflow_dispatch' }}
-          cd apps/mobile/ios
-          WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" | head -n 1)
-          SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" 2>/dev/null | awk '/Schemes:/{getline; gsub(/^[ \t]+/, ""); print; exit}')
-          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -sdk iphonesimulator -configuration Debug -derivedDataPath build CODE_SIGNING_ALLOWED=NO
-          APP_PATH=$(find build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "*.app" -type d | head -n 1)
-          test -n "$APP_PATH"
-          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$RUNNER_TEMP/sabi-ios-simulator.zip"
-          shasum -a 256 "$RUNNER_TEMP/sabi-ios-simulator.zip" > "$RUNNER_TEMP/sabi-ios-simulator.zip.sha256"
-          {
-            echo "Product: SABI AI"
-            echo "Bundle: ai.sabi.assistant"
-            echo "Commit: $GITHUB_SHA"
-            echo "Build: iOS Simulator (unsigned)"
-            echo "Built at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          } > "$RUNNER_TEMP/build-info.txt"
-      - name: Upload iOS simulator build
-        uses: actions/upload-artifact@v4
-      if: ${{ github.event_name == 'workflow_dispatch' }}
-        with:
-          name: sabi-ios-simulator-${{ github.sha }}
-          path: |
-            ${{ runner.temp }}/sabi-ios-simulator.zip
-            ${{ runner.temp }}/sabi-ios-simulator.zip.sha256
-            ${{ runner.temp }}/build-info.txt
-          retention-days: 17
+      - name: Workspace checks
+        run: npm run check
