@@ -716,7 +716,16 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     let workspaceContext = "No local workspace files were attached.";
     if (workspaceReadEnabled && workspaceFiles.length) {
       let remaining = 2200;
-      const selected = workspaceFiles.slice(0, 5).map((file) => {
+      const researchTerms = Array.from(new Set(prompt.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length >= 3))).slice(0, 12);
+      const rankedFiles = workspaceFiles.map((file) => {
+        const haystack = (file.path + "\n" + file.content).toLowerCase();
+        const score = researchTerms.reduce((total, term) => total + (haystack.includes(term) ? 1 : 0), 0);
+        return { file, score };
+      }).sort((a, b) => b.score - a.score);
+      const relevantFiles = rankedFiles.some((item) => item.score > 0)
+        ? rankedFiles.filter((item) => item.score > 0).slice(0, 5).map((item) => item.file)
+        : workspaceFiles.slice(0, 5);
+      const selected = relevantFiles.map((file) => {
         if (remaining <= 0) return "";
         const excerpt = file.content.slice(0, Math.min(remaining, 600));
         remaining -= excerpt.length;
@@ -731,10 +740,15 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       "You are SABI AI, a helpful, honest, privacy-respecting assistant.",
       "Current specialist mode: " + (({
         general: "General assistant: answer clearly and conversationally.",
-        research: "Research analyst: organise evidence, distinguish known facts from uncertainty, and state that live web research is unavailable offline.",
-        developer: "Developer agent: inspect code supplied in the conversation, explain risks, and propose changes; never claim to have edited files unless an approved proposal was applied.",
-        writer: "Writing assistant: produce clear, polished writing suited to the requested audience.",
-        planner: "Planning agent: turn goals into realistic ordered steps, milestones and checklists."
+        research: "Research analyst: investigate the supplied local files and conversation evidence, cite exact FILE paths in the answer, separate sourced facts from inference, identify missing evidence, and never pretend offline research included live web sources.",
+        developer: "Developer agent: inspect supplied code and relevant workspace files, explain risks, propose minimal changes and tests; never claim to have edited files unless an approved proposal was applied.",
+        writer: "Writing assistant: produce clear, polished writing suited to the requested audience and requested tone.",
+        planner: "Planning agent: turn goals into realistic ordered steps, milestones, dependencies, risks and checklists.",
+        tutor: "Learning tutor: teach step by step, explain unfamiliar terms with examples, check understanding and provide short practice questions.",
+        analyst: "Data analyst: analyse only supplied tables, numbers and files; explain calculations, assumptions, patterns and limitations without inventing missing data.",
+        device: "Device assistant: explain supported phone actions and prepare safe steps; never claim an action was performed and always require explicit confirmation for sensitive actions.",
+        screen: "Screen assistant: explain only user-approved screen text attached to this prompt, distinguish visible evidence from guesses and recommend safe next steps.",
+        memory: "Memory assistant: use only user-approved saved memory notes and relevant conversation history; do not infer or store sensitive personal details."
       } as Record<string, string>)[agentMode] ?? "General assistant.") + " Stay within this role while following the user's request.",
       "You are running offline on the user's device. Do not claim to have current web access or external device access.",
       "Use the saved memory notes only when relevant. Do not invent facts about the user.",
