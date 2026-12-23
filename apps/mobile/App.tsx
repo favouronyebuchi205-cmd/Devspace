@@ -144,7 +144,7 @@ export default function App() {
   const sendMessage = () => {
     const content = chatDraft.trim();
     if (!content) return;
-    setMessages((current) => [...current, { id: String(Date.now()) + "-" + current.length, role: "user", content, createdAt: Date.now() }].slice(-MAX_SAVED_CHAT_MESSAGES));
+    setMessages((current) => [...current, { id: String(Date.now()) + "-" + current.length, role: "user" as const, content, createdAt: Date.now() }].slice(-MAX_SAVED_CHAT_MESSAGES));
     setChatDraft("");
   };
 
