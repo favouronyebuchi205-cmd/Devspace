@@ -85,6 +85,20 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
   const executionTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selected = runnableFiles.find((file) => file.path === selectedPath) ?? runnableFiles[0];
 
+  const stopExecution = (reason = "Stopped by user.") => {
+    if (executionTimeout.current) clearTimeout(executionTimeout.current);
+    executionTimeout.current = null;
+    setDocument("");
+    setOutput((current) => [...current, reason].slice(-40));
+    onAudit?.("Sandbox execution stopped", reason);
+  };
+
+  useEffect(() => {
+    if (!permissionEnabled && document) {
+      stopExecution("Stopped: Run local code permission was revoked.");
+    }
+  }, [permissionEnabled, document]);
+
   useEffect(() => () => { if (executionTimeout.current) clearTimeout(executionTimeout.current); }, []);
 
   const run = () => {
@@ -112,14 +126,15 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
     onAudit?.(isHTML ? "Sandbox HTML preview started" : "Sandbox execution started", selected.path);
     setDocument(isHTML ? makeHTMLPreviewDocument(selected.content) : makeRunnerDocument(selected.content));
     setRunKey((value) => value + 1);
-    if (!isHTML) {
-      executionTimeout.current = setTimeout(() => {
-        setDocument("");
-        setOutput((current) => [...current, "Stopped: the 1-second execution window expired."] .slice(-40));
-        onAudit?.("Sandbox execution timed out", selected.path);
-        executionTimeout.current = null;
-      }, 1_000);
-    }
+    executionTimeout.current = setTimeout(() => {
+      setDocument("");
+      setOutput((current) => [...current, isHTML
+        ? "Preview stopped after the 30-second safety window."
+        : "Stopped: the 1-second execution window expired."
+      ].slice(-40));
+      onAudit?.("Sandbox execution timed out", selected.path);
+      executionTimeout.current = null;
+    }, isHTML ? 30_000 : 1_000);
   };
 
   const onMessage = (event: WebViewMessageEvent) => {
@@ -152,9 +167,14 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
               </TouchableOpacity>
             ))}
           </View>
-          <TouchableOpacity onPress={run} style={styles.runButton}>
-            <Text style={styles.runText}>{selected?.path.toLowerCase().endsWith(".html") ? "Preview selected HTML" : "Run selected JavaScript"}</Text>
-          </TouchableOpacity>
+          <View style={styles.actions}>
+            <TouchableOpacity onPress={run} disabled={!permissionEnabled} style={[styles.runButton, !permissionEnabled && styles.disabled]}>
+              <Text style={styles.runText}>{selected?.path.toLowerCase().endsWith(".html") ? "Preview selected HTML" : "Run selected JavaScript"}</Text>
+            </TouchableOpacity>
+            {document ? <TouchableOpacity onPress={() => stopExecution()} style={styles.stopButton}>
+              <Text style={styles.stopText}>Stop</Text>
+            </TouchableOpacity> : null}
+          </View>
         </>
       )}
       {document ? (
@@ -198,7 +218,11 @@ const styles = StyleSheet.create({
   fileChipActive: { borderColor: "#294A70", backgroundColor: "#EAF0F7" },
   fileText: { color: "#52647C", fontSize: 9 },
   fileTextActive: { color: "#203B60", fontWeight: "800" },
+  actions: { flexDirection: "row", alignItems: "center", gap: 8 },
   runButton: { alignSelf: "flex-start", backgroundColor: "#203B60", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, marginTop: 9 },
+  disabled: { opacity: 0.45 },
+  stopButton: { backgroundColor: "#F8EEEE", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, marginTop: 9 },
+  stopText: { color: "#A04B4B", fontSize: 9, fontWeight: "800" },
   runText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800" },
   webViewShell: { height: 2, width: 2, opacity: 0.01, overflow: "hidden" },
   webViewPreview: { height: 230, width: "100%", opacity: 1, borderWidth: 1, borderColor: "#DCE4ED", borderRadius: 8, backgroundColor: "#FFFFFF" },
