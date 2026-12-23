@@ -158,5 +158,10 @@ class SabiDeviceControlModule : Module() {\n  private var pendingContactPromise:
       if (text.isBlank() || text.length > 4000) throw Exception("Reply text is empty or too long.")
       SabiNotificationListenerService.sendReply(key, text)
     }
+
+    OnDestroy {
+      pendingContactPromise?.reject("E_MODULE_DESTROYED", "Contact picker was closed.", null)
+      pendingContactPromise = null
+    }
   }
 }
