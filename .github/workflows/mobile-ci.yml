@@ -45,7 +45,11 @@ jobs:
       - name: Generate Android native project
         run: npm exec --workspace @sabi/mobile -- expo prebuild --platform android --no-install
       - name: Build Android debug APK
-        run: cd apps/mobile/android && ./gradlew assembleDebug
+        run: |
+          cd apps/mobile/android
+          export PATH="$(dirname "$(command -v node)"):$PATH"
+          ./gradlew --stop || true
+          ./gradlew --no-daemon assembleDebug
       - name: Create Android build metadata and checksum
         run: |
           APK="apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
