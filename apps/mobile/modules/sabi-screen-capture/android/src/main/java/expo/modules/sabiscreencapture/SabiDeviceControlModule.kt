@@ -82,7 +82,7 @@ class SabiDeviceControlModule : Module() {
           "title" to item.title,
           "text" to item.text,
           "postedAt" to item.postedAt,
-          "canReply" to true
+          "canReply" to (item.key in SabiNotificationListenerService.replyableKeys())
         )
       }
     }
