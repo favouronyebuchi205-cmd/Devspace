@@ -219,7 +219,7 @@ export default function App() {
       setFiles(workspace.list());
       setNewFolderPath("");
       setFileQuery(folder + "/");
-      selectFile(file, true);
+      selectFile(file);
       setNotice("Created folder " + folder + ".");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not create folder.");
@@ -255,6 +255,10 @@ export default function App() {
     if (!selectedFolderPath) return;
     const folder = selectedFolderPath;
     const count = files.filter((file) => file.path.startsWith(folder + "/")).length;
+    if (hasUnsavedChanges && selectedPath.startsWith(folder + "/")) {
+      setNotice("Save or discard the current file edits before deleting this folder.");
+      return;
+    }
     if (count >= files.length) {
       setNotice("Create or keep at least one file outside this folder before deleting it.");
       return;
