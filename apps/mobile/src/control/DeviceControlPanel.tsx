@@ -139,8 +139,9 @@ export default function DeviceControlPanel({ permissionEnabled, onAudit }: { per
   };
 
   const handleVoiceCommand = (spoken: string) => {
+    if (!permissionEnabled || !enabled) { setMessage("Device-action permission was revoked before the command could run."); return; }
     const command = spoken.trim();
-    const normalized = command.toLowerCase();
+    const normalized = command.toLowerCase().replace(/[.,!?]+$/g, "").trim();
     if (!normalized) { setMessage("No voice command was recognized."); return; }
 
     const globalCommands: Record<string, { id: typeof ACTIONS[number]["id"]; label: string }> = {
@@ -183,7 +184,7 @@ export default function DeviceControlPanel({ permissionEnabled, onAudit }: { per
       return;
     }
     if (normalized.startsWith("call ")) {
-      const phone = command.slice(5).trim();
+      const phone = command.slice(5).trim().replace(/[^0-9+]/g, "");
       if (!/[0-9]/.test(phone)) { setMessage("Say “call contact” to choose a saved contact, or say “call” followed by a phone number."); return; }
       Alert.alert("Open dialer", `Open the dialer for ${phone}?`, [
         { text: "Cancel", style: "cancel" },
@@ -234,6 +235,10 @@ export default function DeviceControlPanel({ permissionEnabled, onAudit }: { per
     clearSpeechSessionOwner("device");
     setMessage("Device voice command listening stopped.");
   };
+
+  useEffect(() => {
+    if (!permissionEnabled && voiceCommandListening) stopVoiceCommand();
+  }, [permissionEnabled, voiceCommandListening]);
 
   const startVoiceCommand = async () => {
     if (!permissionEnabled || !enabled || voiceCommandListening) return;
@@ -292,12 +297,12 @@ export default function DeviceControlPanel({ permissionEnabled, onAudit }: { per
               </View>
               <Text style={styles.label}>Insert text into the currently focused field</Text>
               <TextInput value={text} onChangeText={setText} placeholder="Type text to insert…" multiline style={styles.input} />
-              <TouchableOpacity style={styles.insertButton} disabled={busy || !text.trim()} onPress={typeText}>
+              <TouchableOpacity style={styles.insertButton} disabled={busy || !text.trim()} onPress={() => typeText()}>
                 <Text style={styles.insertText}>Confirm and insert text</Text>
               </TouchableOpacity>
               <Text style={styles.label}>Open an installed app by package name</Text>
               <TextInput value={packageName} onChangeText={setPackageName} placeholder="e.g. com.whatsapp" autoCapitalize="none" style={styles.input} />
-              <TouchableOpacity style={styles.insertButton} disabled={busy || !packageName.trim()} onPress={launchApp}>
+              <TouchableOpacity style={styles.insertButton} disabled={busy || !packageName.trim()} onPress={() => launchApp()}>
                 <Text style={styles.insertText}>Confirm and open app</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.insertButton} disabled={busy} onPress={() => void chooseContact()}>
@@ -307,7 +312,7 @@ export default function DeviceControlPanel({ permissionEnabled, onAudit }: { per
               <View style={styles.coordinateRow}>
                 <TextInput value={tapX} onChangeText={setTapX} placeholder="X" keyboardType="numeric" style={[styles.input, styles.coordinateInput]} />
                 <TextInput value={tapY} onChangeText={setTapY} placeholder="Y" keyboardType="numeric" style={[styles.input, styles.coordinateInput]} />
-                <TouchableOpacity style={styles.insertButton} disabled={busy} onPress={tapPoint}>
+                <TouchableOpacity style={styles.insertButton} disabled={busy} onPress={() => tapPoint()}>
                   <Text style={styles.insertText}>Tap</Text>
                 </TouchableOpacity>
               </View>
