@@ -393,9 +393,24 @@ export default function App() {
           </TouchableOpacity>
         </View>
         <View style={styles.createRow}>
+          <TextInput value={newFolderPath} onChangeText={setNewFolderPath} placeholder="New folder, e.g. src/components" style={styles.pathInput} autoCapitalize="none" />
+          <TouchableOpacity style={styles.smallButton} onPress={createFolder}><Text style={styles.smallButtonText}>+ Folder</Text></TouchableOpacity>
+        </View>
+        <View style={styles.createRow}>
           <TextInput value={newFilePath} onChangeText={setNewFilePath} placeholder="New path, e.g. pages/home.html" style={styles.pathInput} autoCapitalize="none" />
           <TouchableOpacity style={styles.smallButton} onPress={createFile}><Text style={styles.smallButtonText}>+ Create</Text></TouchableOpacity>
         </View>
+        {folders.length ? <View style={styles.folderList}>
+          {folders.map((folder) => <TouchableOpacity key={folder} style={[styles.folderChip, selectedFolderPath === folder && styles.folderChipSelected]} onPress={() => { setSelectedFolderPath(folder); setRenameFolderPath(folder); setFileQuery(folder + "/"); }}>
+            <Text style={styles.folderChipText}>📁 {folder}</Text>
+          </TouchableOpacity>)}
+          {fileQuery ? <TouchableOpacity style={styles.folderChip} onPress={() => { setFileQuery(""); setSelectedFolderPath(""); setRenameFolderPath(""); }}><Text style={styles.folderChipText}>Show all</Text></TouchableOpacity> : null}
+        </View> : null}
+        {selectedFolderPath ? <View style={styles.createRow}>
+          <TextInput value={renameFolderPath} onChangeText={setRenameFolderPath} placeholder="Rename / move folder…" style={styles.pathInput} autoCapitalize="none" />
+          <TouchableOpacity style={styles.smallButton} onPress={renameSelectedFolder}><Text style={styles.smallButtonText}>Move</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.deleteButton} onPress={deleteSelectedFolder}><Text style={styles.deleteText}>Delete</Text></TouchableOpacity>
+        </View> : null}
         <View style={styles.fileList}>
           {files.filter((file) => file.path.toLowerCase().includes(fileQuery.trim().toLowerCase()) || file.content.toLowerCase().includes(fileQuery.trim().toLowerCase())).map((file) => (
             <TouchableOpacity key={file.path} onPress={() => selectFile(file)} style={[styles.fileRow, selectedPath === file.path && styles.fileSelected]}>
