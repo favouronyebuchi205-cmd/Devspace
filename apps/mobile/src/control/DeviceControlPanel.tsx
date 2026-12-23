@@ -16,7 +16,7 @@ const ACTIONS = [
   { id: "quick_settings" as const, label: "Quick settings" }
 ];
 
-export default function DeviceControlPanel() {
+export default function DeviceControlPanel({ permissionEnabled }: { permissionEnabled: boolean }) {
   const [enabled, setEnabled] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,6 +35,10 @@ export default function DeviceControlPanel() {
   }, [refresh]);
 
   const enable = async () => {
+    if (!permissionEnabled) {
+      setMessage("Enable Direct device control in SABI Privacy & Permissions first.");
+      return;
+    }
     try {
       await openAccessibilitySettings();
       setMessage("Enable “SABI AI device actions” in Android Accessibility settings, then return here.");
@@ -44,6 +48,10 @@ export default function DeviceControlPanel() {
   };
 
   const runAction = (action: typeof ACTIONS[number]["id"], label: string) => {
+    if (!permissionEnabled) {
+      setMessage("Enable Direct device control in SABI Privacy & Permissions first.");
+      return;
+    }
     Alert.alert("Confirm device action", `Allow SABI AI to perform “${label}” now?`, [
       { text: "Cancel", style: "cancel" },
       { text: "Confirm", onPress: () => {
@@ -74,6 +82,7 @@ export default function DeviceControlPanel() {
     <View style={styles.panel}>
       <Text style={styles.title}>DIRECT ANDROID DEVICE CONTROL</Text>
       <Text style={styles.description}>Requires you to enable SABI AI's Accessibility service in Android Settings. The service does not collect or store screen contents. Each action is separately confirmed in SABI AI.</Text>
+      {!permissionEnabled ? <Text style={styles.notice}>Enable Direct device control in SABI Privacy & Permissions before using these actions.</Text> : null}
       {Platform.OS !== "android" ? (
         <Text style={styles.notice}>iOS does not allow general control of other apps. Supported Shortcuts and App Intents will be added separately.</Text>
       ) : !isDeviceControlAvailable ? (
@@ -86,7 +95,7 @@ export default function DeviceControlPanel() {
               <Text style={styles.enableText}>{enabled ? "Settings" : "Enable"}</Text>
             </TouchableOpacity>
           </View>
-          {enabled ? (
+          {enabled && permissionEnabled ? (
             <>
               <View style={styles.actionGrid}>
                 {ACTIONS.map((action) => (
