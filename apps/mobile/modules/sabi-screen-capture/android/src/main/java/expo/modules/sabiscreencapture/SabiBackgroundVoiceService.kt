@@ -84,6 +84,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
       return
     }
     running = true
+    serviceActive = true
     waitingForCommand = false
     try {
       val power = getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -220,6 +221,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
 
   private fun stopVoiceService() {
     running = false
+    serviceActive = false
     waitingForCommand = false
     awaitingAppResponse = false
     handler.removeCallbacksAndMessages(null)
@@ -265,6 +267,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
 
   override fun onDestroy() {
     running = false
+    serviceActive = false
     handler.removeCallbacksAndMessages(null)
     try { recognizer?.destroy() } catch (_: Exception) {}
     try { tts?.shutdown() } catch (_: Exception) {}
@@ -274,6 +277,9 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
   }
 
   companion object {
+    @Volatile var serviceActive: Boolean = false
+      private set
+
     const val ACTION_START = "ai.sabi.assistant.voice.START"
     const val ACTION_STOP = "ai.sabi.assistant.voice.STOP"
     const val ACTION_SPEAK = "ai.sabi.assistant.voice.SPEAK"
