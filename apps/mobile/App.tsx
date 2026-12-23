@@ -258,7 +258,7 @@ export default function App() {
           <TouchableOpacity style={styles.smallButton} onPress={createFile}><Text style={styles.smallButtonText}>+ Create</Text></TouchableOpacity>
         </View>
         <View style={styles.fileList}>
-          {files.filter((file) => file.path.toLowerCase().includes(fileQuery.trim().toLowerCase())).map((file) => (
+          {files.filter((file) => file.path.toLowerCase().includes(fileQuery.trim().toLowerCase()) || file.content.toLowerCase().includes(fileQuery.trim().toLowerCase())).map((file) => (
             <TouchableOpacity key={file.path} onPress={() => selectFile(file)} style={[styles.fileRow, selectedPath === file.path && styles.fileSelected]}>
               <Text style={styles.fileIcon}>{file.path.endsWith(".html") ? "◇" : file.path.endsWith(".js") ? "JS" : "▤"}</Text>
               <Text style={[styles.fileName, selectedPath === file.path && styles.fileNameSelected]}>{file.path}</Text>
