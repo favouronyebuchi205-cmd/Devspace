@@ -73,8 +73,8 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
       stopSelf()
       return
     }
-    if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-      publishState("error", "Android speech recognition is unavailable.")
+    if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+      publishState("error", "Offline Android speech recognition is unavailable. Install an offline English speech pack in system settings.")
       stopVoiceService()
       return
     }
@@ -88,11 +88,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     if (!running || restarting) return
     try {
       recognizer?.destroy()
-      recognizer = if (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-        SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
-      } else {
-        SpeechRecognizer.createSpeechRecognizer(this)
-      }
+      recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
       recognizer?.setRecognitionListener(object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) { publishState("listening", if (waitingForCommand) "Listening for your command." else "Listening for Hey SABI AI.") }
         override fun onBeginningOfSpeech() {}
