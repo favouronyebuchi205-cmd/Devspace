@@ -92,8 +92,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     if (autoSpeakLoaded) void AsyncStorage.setItem(AUTO_SPEAK_KEY, String(autoSpeak)).catch(() => undefined);
   }, [autoSpeak, autoSpeakLoaded]);
 
-  useSpeechRecognitionEvent("start", () => { setRecognizing(true); setVoiceStatus(wakePhraseMode ? "Listening for “Hey SABI AI” in the foreground…" : "Listening on this device…"); });
-  useSpeechRecognitionEvent("end", () => { setRecognizing(false); setWakePhraseMode(false); });
+  useSpeechRecognitionEvent("start", () => { if (getSpeechSessionOwner() !== "assistant") return; setRecognizing(true); setVoiceStatus(wakePhraseMode ? "Listening for “Hey SABI AI” in the foreground…" : "Listening on this device…"); });
+  useSpeechRecognitionEvent("end", () => { if (getSpeechSessionOwner() !== "assistant") return; setRecognizing(false); setWakePhraseMode(false); clearSpeechSessionOwner("assistant"); });
   useSpeechRecognitionEvent("result", (event) => {
     const transcript = event.results[0]?.transcript;
     if (transcript && event.isFinal) {
