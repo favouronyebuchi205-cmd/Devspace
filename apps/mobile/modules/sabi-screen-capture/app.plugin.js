@@ -1,7 +1,29 @@
 const { withAndroidManifest, withAppBuildGradle } = require("expo/config-plugins");
 
-const withSabiScreenCapture = (config) =>
-  withAndroidManifest(config, (mod) => {
+const withSabiScreenCapture = (config) => {
+  config = withAppBuildGradle(config, (mod) => {
+    const lines = mod.modResults.contents.split("\n");
+    const rewritten = lines.map((line) => {
+      const trimmed = line.trim();
+      if (trimmed.startsWith("entryFile = file([")) {
+        return '  entryFile = file("../../../../node_modules/expo/AppEntry.js")';
+      }
+      if (trimmed.startsWith("reactNativeDir = new File([")) {
+        return '  reactNativeDir = file("../../../../node_modules/react-native")';
+      }
+      if (trimmed.startsWith("codegenDir = new File([")) {
+        return '  codegenDir = file("../../../../node_modules/@react-native/codegen")';
+      }
+      if (trimmed.startsWith("hermesCommand = new File([")) {
+        return '  hermesCommand = file("../../../../node_modules/react-native/sdks/hermesc/%OS-BIN%/hermesc").absolutePath';
+      }
+      return line;
+    });
+    mod.modResults.contents = rewritten.join("\n");
+    return mod;
+  });
+
+  return withAndroidManifest(config, (mod) => {
     const manifest = mod.modResults.manifest;
     const permissions = manifest["uses-permission"] ?? [];
     const required = [
@@ -31,5 +53,6 @@ const withSabiScreenCapture = (config) =>
     }
     return mod;
   });
+};
 
 module.exports = withSabiScreenCapture;
