@@ -29,6 +29,10 @@ export default function ScreenCapturePanel({ permissionEnabled }: Props) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!permissionEnabled && state === "active") void stopScreenCapture();
+  }, [permissionEnabled, state]);
+
   const start = async () => {
     if (!permissionEnabled) {
       Alert.alert("Permission required", "Enable Screen understanding consent in Privacy & Permissions first.");
