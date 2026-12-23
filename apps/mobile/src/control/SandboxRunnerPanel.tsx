@@ -95,9 +95,10 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
       setOutput(["Blocked: source exceeds the 32 KB runner limit."]);
       return;
     }
-    setOutput([`Running ${selected.path} in a sandboxed WebView frame…`]);
-    onAudit?.("Sandbox execution started", selected.path);
-    setDocument(makeRunnerDocument(selected.content));
+    const isHTML = selected.path.toLowerCase().endsWith(".html");
+    setOutput([isHTML ? `Previewing ${selected.path} in a sandboxed WebView frame…` : `Running ${selected.path} in a sandboxed WebView frame…`]);
+    onAudit?.(isHTML ? "Sandbox HTML preview started" : "Sandbox execution started", selected.path);
+    setDocument(isHTML ? makeHTMLPreviewDocument(selected.content) : makeRunnerDocument(selected.content));
     setRunKey((value) => value + 1);
   };
 
