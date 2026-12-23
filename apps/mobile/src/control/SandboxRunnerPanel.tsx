@@ -3,7 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
 
-type Props = { files: SandboxFile[]; permissionEnabled: boolean };
+type Props = { files: SandboxFile[]; permissionEnabled: boolean; onAudit?: (event: string, detail: string) => void };
 
 function utf8Length(value: string): number {
   let bytes = 0;
@@ -45,7 +45,7 @@ function makeRunnerDocument(source: string): string {
   <\\/script></body></html>`;
 }
 
-export default function SandboxRunnerPanel({ files, permissionEnabled }: Props) {
+export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }: Props) {
   const runnableFiles = useMemo(() => files.filter((file) => file.path.toLowerCase().endsWith(".js")), [files]);
   const [selectedPath, setSelectedPath] = useState("");
   const [document, setDocument] = useState("");
@@ -64,7 +64,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled }: Props) 
       setOutput(["Blocked: JavaScript source exceeds the 32 KB runner limit."]);
       return;
     }
-    setOutput([`Running ${selected.path} in a sandboxed WebView frame…`]);
+    setOutput([`Running ${selected.path} in a sandboxed WebView frame…`]);\n    onAudit?.("Sandbox execution started", selected.path);
     setDocument(makeRunnerDocument(selected.content));
     setRunKey((value) => value + 1);
   };
@@ -72,7 +72,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled }: Props) 
   const onMessage = (event: WebViewMessageEvent) => {
     try {
       const payload = JSON.parse(event.nativeEvent.data) as { type?: string; value?: string };
-      setOutput((current) => [...current, `[${payload.type ?? "output"}] ${String(payload.value ?? "")}`].slice(-40));
+      setOutput((current) => [...current, `[${payload.type ?? "output"}] ${String(payload.value ?? "")}`].slice(-40));\n      if (payload.type === "done" || payload.type === "error") onAudit?.("Sandbox execution " + payload.type, String(payload.value ?? "").slice(0, 120));
     } catch {
       setOutput((current) => [...current, "Runner returned an unreadable result."].slice(-40));
     }
@@ -116,7 +116,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled }: Props) 
             mixedContentMode="never"
             onShouldStartLoadWithRequest={(request) => request.url === "about:blank"}
             onMessage={onMessage}
-            onError={() => setOutput((current) => [...current, "Runner WebView failed to load."].slice(-40))}
+            onError={() => { setOutput((current) => [...current, "Runner WebView failed to load."].slice(-40)); onAudit?.("Sandbox execution failed", "Runner WebView failed to load"); }}
           />
         </View>
       ) : null}
