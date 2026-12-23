@@ -64,6 +64,8 @@ class SabiDeviceControlModule : Module() {
       }
     }
 
+    Function("isBackgroundVoiceActive") { SabiBackgroundVoiceService.serviceActive }
+
     AsyncFunction("startBackgroundVoice") {
       val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
       if (Build.VERSION.SDK_INT >= 23 &&
