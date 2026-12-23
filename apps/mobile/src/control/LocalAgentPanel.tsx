@@ -122,6 +122,9 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
       <Text style={styles.description}>Runs a real permission-gated agent plan using registered local tools. This first connected workflow searches DevSpace files only; it does not use the internet or control your device. More specialist tools can be registered without granting the agent unrestricted access.</Text>
       <TextInput value={goal} onChangeText={setGoal} placeholder="What should the research agent find?" style={styles.input} />
       <View style={styles.actions}>
+        <TouchableOpacity style={[styles.button, !permissionEnabled && styles.buttonDisabled]} disabled={!permissionEnabled} onPress={scanWorkspace}>
+          <Text style={styles.buttonText}>Scan workspace for risks</Text>
+        </TouchableOpacity>
         <TouchableOpacity style={[styles.button, (!permissionEnabled || busy) && styles.buttonDisabled]} disabled={!permissionEnabled || busy} onPress={() => void run()}>
           <Text style={styles.buttonText}>{busy ? "Agent running…" : "Run local research agent"}</Text>
         </TouchableOpacity>
