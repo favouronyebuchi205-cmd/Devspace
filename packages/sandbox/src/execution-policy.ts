@@ -49,10 +49,10 @@ export function preflightSandboxSource(
   if (sourceBytes === 0) return { accepted: false, reason: "Source is empty.", sourceBytes };
   if (sourceBytes > policy.maxSourceBytes) return { accepted: false, reason: "Source exceeds the sandbox size limit.", sourceBytes };
   const forbidden = [
-    { pattern: /\\b(?:import|export)\\s+(?:.*?\\s+from\\s+)?["']|\\bimport\\s*\\(/, reason: "Module loading is disabled in the isolated runtime." },
-    { pattern: /\\brequire\\s*\\(/, reason: "Native and host module loading is disabled." },
-    { pattern: /\\b(?:eval|Function)\\s*\\(/, reason: "Dynamic code construction is not allowed." },
-    { pattern: /\\b(?:process|globalThis|__dirname|__filename)\\b/, reason: "Host runtime globals are not available." }
+    { pattern: /\b(?:import|export)\s+(?:.*?\s+from\s+)?["']|\bimport\s*\(/, reason: "Module loading is disabled in the isolated runtime." },
+    { pattern: /\brequire\s*\(/, reason: "Native and host module loading is disabled." },
+    { pattern: /\b(?:eval|Function)\s*\(/, reason: "Dynamic code construction is not allowed." },
+    { pattern: /\b(?:process|globalThis|__dirname|__filename)\b/, reason: "Host runtime globals are not available." }
   ];
   for (const rule of forbidden) {
     if (rule.pattern.test(source)) return { accepted: false, reason: rule.reason, sourceBytes };
