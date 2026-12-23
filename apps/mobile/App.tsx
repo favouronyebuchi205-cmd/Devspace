@@ -227,7 +227,7 @@ export default function App() {
   };
 
   const renameSelectedFolder = () => {
-    const nextFolder = renameFolderPath.trim().replace(/^\\/+|\\/+$/g, "");
+    const nextFolder = renameFolderPath.trim().replace(/^\/+|\/+$/g, "");
     if (!selectedFolderPath || !nextFolder || nextFolder === selectedFolderPath) return;
     if (hasUnsavedChanges && selectedPath.startsWith(selectedFolderPath + "/")) {
       setNotice("Save or discard the current file edits before moving this folder.");
