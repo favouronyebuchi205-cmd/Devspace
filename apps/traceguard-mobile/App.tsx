@@ -11,13 +11,15 @@ const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabase
   auth: { storage: AsyncStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
 }) : null;
 
-type Device = { id: string; device_name: string; platform: string; status: string; model: string | null; last_seen_at: string | null };
+type Device = { id: string; owner_id: string; device_name: string; platform: string; status: string; model: string | null; last_seen_at: string | null };
+type Share = { id: string; device_id: string; recipient_email: string; status: string; expires_at: string };
 
 export default function App() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [userId, setUserId] = useState("");
   const [devices, setDevices] = useState<Device[]>([]);
+  const [shares, setShares] = useState<Share[]>([]);
   const [deviceName, setDeviceName] = useState("");
   const [selectedDevice, setSelectedDevice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,6 +52,8 @@ export default function App() {
     if (error) { setMessage(error.message); return; }
     const rows = (data ?? []) as Device[];
     setDevices(rows);
+    const { data: invitations } = await supabase.from("traceguard_device_shares").select("*").order("created_at", { ascending: false });
+    setShares((invitations ?? []) as Share[]);
     setSelectedDevice(current => current || rows[0]?.id || "");
   }
 
@@ -74,8 +78,20 @@ export default function App() {
     else { setDeviceName(""); setMessage("Device registered. Location is not collected until you tap Share current location."); await loadDevices(); }
   }
 
+  async function acceptInvitation(invitation: Share) {
+    if (!supabase || !userId) return;
+    setBusy(true);
+    const { error } = await supabase.from("traceguard_device_shares").update({ status: "accepted", recipient_user_id: userId, accepted_at: new Date().toISOString() }).eq("id", invitation.id);
+    if (!error) await supabase.from("traceguard_audit_events").insert({ actor_id: userId, device_id: invitation.device_id, action: "location_share_accepted", details: { source: "mobile" } });
+    setBusy(false);
+    setMessage(error ? error.message : "Invitation accepted. Shared device access is now active.");
+    await loadDevices();
+  }
+
   async function shareLocation() {
     if (!supabase || !userId || !selectedDevice) return;
+    const selected = devices.find(device => device.id === selectedDevice);
+    if (!selected || selected.owner_id !== userId) { setMessage("Only the device owner can submit a location update from this phone."); return; }
     setBusy(true);
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
@@ -114,7 +130,8 @@ export default function App() {
           <TouchableOpacity style={styles.primary} onPress={() => void sendSignInLink()} disabled={busy || !email.trim()}><Text style={styles.primaryText}>{busy ? "Sending…" : sent ? "Resend sign-in link" : "Email me a sign-in link"}</Text></TouchableOpacity>
         </> : <>
           <View style={styles.row}><Text style={styles.section}>MY REGISTERED DEVICES</Text><TouchableOpacity onPress={() => void signOut()}><Text style={styles.link}>Sign out</Text></TouchableOpacity></View>
-          {devices.map(device => <TouchableOpacity key={device.id} style={[styles.device, selectedDevice === device.id && styles.deviceSelected]} onPress={() => setSelectedDevice(device.id)}><Text style={styles.deviceName}>{device.device_name}</Text><Text style={styles.deviceMeta}>{device.platform.toUpperCase()} · {device.status}</Text></TouchableOpacity>)}
+          {devices.map(device => <TouchableOpacity key={device.id} style={[styles.device, selectedDevice === device.id && styles.deviceSelected]} onPress={() => setSelectedDevice(device.id)}><Text style={styles.deviceName}>{device.device_name}</Text><Text style={styles.deviceMeta}>{device.platform.toUpperCase()} · {device.status} · {device.owner_id === userId ? "OWNED" : "SHARED"}</Text></TouchableOpacity>)}
+          {shares.filter(invitation => invitation.status === "pending" && new Date(invitation.expires_at).getTime() > Date.now()).map(invitation => <View key={invitation.id} style={styles.permissionBox}><Text style={styles.permissionTitle}>Location invitation</Text><Text style={styles.body}>A device owner has invited this account to view a device location until {new Date(invitation.expires_at).toLocaleString()}.</Text><TouchableOpacity style={styles.secondary} onPress={() => void acceptInvitation(invitation)} disabled={busy}><Text style={styles.secondaryText}>Accept invitation</Text></TouchableOpacity></View>)}
           <TextInput style={styles.input} value={deviceName} onChangeText={setDeviceName} placeholder="New device name" placeholderTextColor="#71808e"/>
           <TouchableOpacity style={styles.secondary} onPress={() => void registerDevice()} disabled={busy || !deviceName.trim()}><Text style={styles.secondaryText}>Register this device</Text></TouchableOpacity>
           <View style={styles.permissionBox}><Text style={styles.permissionTitle}>Location access</Text><Text style={styles.body}>Only while using the app. Each location is sent after you tap the button below and approve the operating-system permission.</Text></View>
