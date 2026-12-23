@@ -170,7 +170,7 @@ export default function App() {
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>DEVSPACE WORKSPACE</Text>
           <Text style={styles.heading}>Build something useful.</Text>
-          <Text style={styles.body}>Your local project area is ready for basic file work. Files are stored locally on this device. This workspace does not execute project code.</Text>
+          <Text style={styles.body}>Your local project area stores files on this device. You can edit files and run small JavaScript scripts in the restricted DevSpace runner; broader project builds and hardened code isolation are still being developed.</Text>
           <View style={styles.stats}>
             <View><Text style={styles.statValue}>{files.length}</Text><Text style={styles.statLabel}>FILES</Text></View>
             <View><Text style={styles.statValue}>5 MB</Text><Text style={styles.statLabel}>PROJECT LIMIT</Text></View>
