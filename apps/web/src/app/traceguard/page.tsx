@@ -141,7 +141,21 @@ export default function TraceGuardPage() {
     finally { setBusy(false); }
   }
 
-  async function acceptShare(share: ShareItem) {\n    if (!userId || busy) return;\n    setBusy(true);\n    try {\n      const client = db();\n      const { error } = await client.from("traceguard_device_shares").update({ status: "accepted", recipient_user_id: userId, accepted_at: new Date().toISOString() }).eq("id", share.id);\n      if (error) throw error;\n      await client.from("traceguard_audit_events").insert({ actor_id: userId, device_id: share.device_id, action: "location_share_accepted", details: {} });\n      setNotice("Location sharing accepted. You can now view authorized updates for this device.");\n      await refresh();\n    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not accept invitation."); }\n    finally { setBusy(false); }\n  }\n\n  async function createShare(event: FormEvent) {
+  async function acceptShare(share: ShareItem) {
+    if (!userId || busy) return;
+    setBusy(true);
+    try {
+      const client = db();
+      const { error } = await client.from("traceguard_device_shares").update({ status: "accepted", recipient_user_id: userId, accepted_at: new Date().toISOString() }).eq("id", share.id);
+      if (error) throw error;
+      await client.from("traceguard_audit_events").insert({ actor_id: userId, device_id: share.device_id, action: "location_share_accepted", details: {} });
+      setNotice("Location sharing accepted. You can now view authorized updates for this device.");
+      await refresh();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not accept invitation."); }
+    finally { setBusy(false); }
+  }
+
+  async function createShare(event: FormEvent) {
     event.preventDefault();
     if (!shareDevice || !shareEmail.trim() || !userId || busy) return;
     setBusy(true);
