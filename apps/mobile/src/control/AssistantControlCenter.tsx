@@ -197,7 +197,7 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
       ))}
 
       <Text style={styles.section}>DIRECT DEVICE CONTROL</Text>
-      <DeviceControlPanel />
+      <DeviceControlPanel permissionEnabled={!!grants.device_actions} />
 
       <Text style={styles.section}>MESSAGING INTEGRATION</Text>
       <MessagingPanel permissionEnabled={!!grants.messaging} />
