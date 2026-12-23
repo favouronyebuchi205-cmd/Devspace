@@ -88,7 +88,7 @@ class SabiDeviceControlModule : Module() {
     }
 
     AsyncFunction("openApp") { packageName: String ->
-      if (!packageName.matches(Regex("^[A-Za-z][A-Za-z0-9_]*(\\\\.[A-Za-z][A-Za-z0-9_]*)+$"))) {
+      if (!packageName.matches(Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$"))) {
         throw Exception("Enter a valid Android package name.")
       }
       val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
