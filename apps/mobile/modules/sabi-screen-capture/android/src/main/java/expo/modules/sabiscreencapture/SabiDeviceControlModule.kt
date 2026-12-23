@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import android.text.TextUtils
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -43,13 +44,16 @@ class SabiDeviceControlModule : Module() {
       service.performSabiGlobalAction(action)
     }
 
-    AsyncFunction("tap") { x: Double, y: Double ->
-      val service = SabiAccessibilityService.active ?: throw Exception("Enable SABI AI Accessibility in Android Settings first.")
-      if (x < 0 || y < 0 || x > 100000 || y > 100000) throw Exception("Tap coordinates are outside the allowed range.")
-      val promise = kotlinx.coroutines.CompletableDeferred<Boolean>()
-      service.tapScreen(x.toFloat(), y.toFloat()) { promise.complete(it) }
-      promise.await()
-    }
+    AsyncFunction("tap") { x: Double, y: Double, promise: Promise ->
+      val service = SabiAccessibilityService.active
+      if (service == null) {
+        promise.reject("E_ACCESSIBILITY_DISABLED", "Enable SABI AI Accessibility in Android Settings first.", null)
+      } else if (x < 0 || y < 0 || x > 100000 || y > 100000) {
+        promise.reject("E_INVALID_COORDINATES", "Tap coordinates are outside the allowed range.", null)
+      } else {
+        service.tapScreen(x.toFloat(), y.toFloat()) { completed -> promise.resolve(completed) }
+      }
+    }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
 
     AsyncFunction("typeText") { value: String ->
       val service = SabiAccessibilityService.active ?: throw Exception("Enable SABI AI Accessibility in Android Settings first.")
