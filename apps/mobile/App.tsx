@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { LocalSandbox, SandboxFile } from "../../packages/sandbox/src";
 import { ChatMessage } from "../../packages/shared/src";
 import OfflineAISection from "./src/ai/OfflineAISection";
+import AssistantControlCenter from "./src/control/AssistantControlCenter";
 
 const STORAGE_KEY = "devspace.workspace.v1";
 const CHAT_KEY = "sabi.chat-history.v1";
@@ -26,6 +27,15 @@ export default function App() {
   const [chatDraft, setChatDraft] = useState("");
   const [memories, setMemories] = useState<string[]>([]);
   const [memoryDraft, setMemoryDraft] = useState("");
+  const [agentMode, setAgentMode] = useState("general");
+  const handleModeChange = useCallback((mode: string) => setAgentMode(mode), []);
+  const applyDevelopmentProposal = useCallback((path: string, content: string) => {
+    const updated = workspace.write(path, content);
+    setFiles(workspace.list());
+    setSelectedPath(updated.path);
+    setDraft(updated.content);
+    setNotice("Approved proposal applied to " + path + ".");
+  }, [workspace]);
 
   useEffect(() => {
     let active = true;
@@ -217,7 +227,8 @@ export default function App() {
           {memories.length > 0 ? <TouchableOpacity onPress={() => setMemories([])} style={styles.clearMemory}><Text style={styles.deleteText}>Clear all local memory</Text></TouchableOpacity> : null}
         </View>
 
-        <OfflineAISection messages={messages} setMessages={setMessages} memories={memories} />
+        <OfflineAISection messages={messages} setMessages={setMessages} memories={memories} agentMode={agentMode} />
+        <AssistantControlCenter files={files} onApplyProposal={applyDevelopmentProposal} onModeChange={handleModeChange} />
         <Text style={styles.footer}>DEVSPACE · LOCAL WORKSPACE PREVIEW</Text>
       </ScrollView>
     </SafeAreaView>
