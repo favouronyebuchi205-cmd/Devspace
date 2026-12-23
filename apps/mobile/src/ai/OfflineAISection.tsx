@@ -12,6 +12,7 @@ import { clearSpeechSessionOwner, getSpeechSessionOwner, setSpeechSessionOwner }
 import {
   addBackgroundVoiceCommandListener,
   addBackgroundVoiceStateListener,
+  resumeBackgroundVoice,
   speakBackgroundVoice,
   startBackgroundVoice,
   stopBackgroundVoice
@@ -696,6 +697,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     if (!context || loadedModelId !== activeModelId) {
       voiceReplyPendingRef.current = false;
       setError("Load the selected model before sending a message.");
+      if (backgroundVoiceActiveRef.current) void resumeBackgroundVoice().catch(() => undefined);
       return;
     }
     setDraft("");
@@ -793,14 +795,18 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         if (AppState.currentState === "active") {
           speakText(generatedText.trim());
         } else if (backgroundVoiceActiveRef.current) {
-          await speakBackgroundVoice(generatedText.trim()).catch((speechError) => {
+          await speakBackgroundVoice(generatedText.trim()).catch(async (speechError) => {
             setVoiceStatus(speechError instanceof Error ? speechError.message : "Background speech output failed.");
+            await resumeBackgroundVoice().catch(() => undefined);
           });
         }
         voiceReplyPendingRef.current = false;
+      } else if (backgroundVoiceActiveRef.current) {
+        await resumeBackgroundVoice().catch(() => undefined);
       }
     } catch (e) {
       voiceReplyPendingRef.current = false;
+      if (backgroundVoiceActiveRef.current) void resumeBackgroundVoice().catch(() => undefined);
       if (stopRequestedRef.current) {
         setStatus("Generation stopped · ready");
       } else {
