@@ -46,6 +46,7 @@ const MODELS: ModelDefinition[] = [
 ];
 
 const ACTIVE_MODEL_KEY = "sabi.ai.active-model.v1";
+const AUTO_SPEAK_KEY = "sabi.ai.auto-speak.v1";
 const modelDirectory = () => new Directory(Paths.document, "sabi-models");
 const modelFile = (model: ModelDefinition) => new File(modelDirectory(), model.filename);
 
@@ -71,10 +72,19 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [error, setError] = useState("");
   const [recognizing, setRecognizing] = useState(false);
   const [wakePhraseMode, setWakePhraseMode] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("Voice input uses on-device speech recognition when supported.");
   const contextRef = useRef<LlamaContext | null>(null);
   const stopRequestedRef = useRef(false);
   const activeModel = MODELS.find((item) => item.id === activeModelId) ?? MODELS[0];
+
+  useEffect(() => {
+    void AsyncStorage.getItem(AUTO_SPEAK_KEY).then((value) => setAutoSpeak(value === "true")).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    void AsyncStorage.setItem(AUTO_SPEAK_KEY, String(autoSpeak)).catch(() => undefined);
+  }, [autoSpeak]);
 
   useSpeechRecognitionEvent("start", () => { setRecognizing(true); setVoiceStatus(wakePhraseMode ? "Listening for “Hey SABI AI” in the foreground…" : "Listening on this device…"); });
   useSpeechRecognitionEvent("end", () => { setRecognizing(false); setWakePhraseMode(false); });
@@ -318,7 +328,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     const now = Date.now();
     const userMessage: ChatMessage = { id: String(now) + "-user", role: "user", content: prompt, createdAt: now };
     const assistantId = String(now) + "-assistant";
-    const assistantMessage: ChatMessage = { id: assistantId, role: "assistant", content: "", createdAt: now + 1 };
+    const assistantMessage: ChatMessage = { id: assistantId, role: "assistant", content: "", createdAt: now + 1 };\n    let generatedText = "";
     const history = [...messages, userMessage];
     setMessages([...history, assistantMessage]);
     setGenerating(true);
@@ -374,7 +384,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
           ));
         }
       );
-      setStatus(stopRequestedRef.current ? "Generation stopped · ready" : "Ready · running locally");
+      setStatus(stopRequestedRef.current ? "Generation stopped · ready" : "Ready · running locally");\n      if (autoSpeak && !stopRequestedRef.current && generatedText.trim()) Speech.speak(generatedText.trim(), { language: "en-US", rate: 0.95 });
     } catch (e) {
       if (stopRequestedRef.current) {
         setStatus("Generation stopped · ready");
@@ -470,6 +480,9 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       </View>
       {wakePhraseMode ? <Text style={styles.hint}>Foreground wake phrase mode is active. It stops when you leave the listening session; it does not run in the background.</Text> : null}
       <Text style={styles.hint}>{voiceStatus}</Text>
+      <TouchableOpacity onPress={() => setAutoSpeak((current) => !current)} style={styles.diagnosticButton}>
+        <Text style={styles.diagnosticButtonText}>Automatic voice replies: {autoSpeak ? "ON" : "OFF"}</Text>
+      </TouchableOpacity>
       <TouchableOpacity onPress={() => void send()} disabled={generating || !draft.trim()} style={[styles.primaryButton, styles.sendButton, (generating || !draft.trim()) && styles.disabled]}>
         <Text style={styles.primaryText}>{generating ? "Generating…" : "Send to offline AI"}</Text>
       </TouchableOpacity>
