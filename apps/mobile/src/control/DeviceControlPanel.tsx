@@ -293,6 +293,24 @@ export default function DeviceControlPanel({ permissionEnabled, messagingEnabled
     if (!permissionEnabled && voiceCommandListening) stopVoiceCommand();
   }, [permissionEnabled, voiceCommandListening]);
 
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState !== "active" && getSpeechSessionOwner() === "device") {
+        ExpoSpeechRecognitionModule.stop();
+        clearSpeechSessionOwner("device");
+        setVoiceCommandListening(false);
+        setMessage("Device voice listening stopped because SABI AI left the foreground.");
+      }
+    });
+    return () => {
+      subscription.remove();
+      if (getSpeechSessionOwner() === "device") {
+        ExpoSpeechRecognitionModule.stop();
+        clearSpeechSessionOwner("device");
+      }
+    };
+  }, []);
+
   const startVoiceCommand = async () => {
     if (getSpeechSessionOwner() !== null) { setMessage("Another voice session is active. Stop it before starting device commands."); return; }
     if (!permissionEnabled || !enabled || voiceCommandListening) return;
