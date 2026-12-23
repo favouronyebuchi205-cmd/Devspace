@@ -19,7 +19,7 @@ const ACTIONS = [
   { id: "quick_settings" as const, label: "Quick settings" }
 ];
 
-export default function DeviceControlPanel({ permissionEnabled }: { permissionEnabled: boolean }) {
+export default function DeviceControlPanel({ permissionEnabled, onAudit }: { permissionEnabled: boolean; onAudit?: (event: string, detail: string) => void }) {
   const [enabled, setEnabled] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -63,8 +63,8 @@ export default function DeviceControlPanel({ permissionEnabled }: { permissionEn
       { text: "Confirm", onPress: () => {
         setBusy(true);
         void performGlobalAction(action)
-          .then((ok) => setMessage(ok ? `${label} completed.` : `${label} was not available.`))
-          .catch((error) => setMessage(error instanceof Error ? error.message : "Action failed."))
+          .then((ok) => { setMessage(ok ? `${label} completed.` : `${label} was not available.`); onAudit?.("Device action", label + (ok ? " completed" : " unavailable")); })
+          .catch((error) => { const detail = error instanceof Error ? error.message : "Action failed."; setMessage(detail); onAudit?.("Device action failed", label + " · " + detail); })
           .finally(() => setBusy(false));
       } }
     ]);
@@ -95,7 +95,7 @@ export default function DeviceControlPanel({ permissionEnabled }: { permissionEn
       { text: "Open app", onPress: () => {
         setBusy(true);
         void openAppByPackage(packageName.trim())
-          .then(() => setMessage("Requested app opened."))
+          .then(() => { setMessage("Requested app opened."); onAudit?.("App launched", packageName.trim()); })
           .catch((error) => setMessage(error instanceof Error ? error.message : "Could not open app."))
           .finally(() => setBusy(false));
       } }
@@ -114,7 +114,7 @@ export default function DeviceControlPanel({ permissionEnabled }: { permissionEn
       { text: "Tap", onPress: () => {
         setBusy(true);
         void tapScreenPoint(x, y)
-          .then((ok) => setMessage(ok ? "Screen tap completed." : "Android did not complete the tap."))
+          .then((ok) => { setMessage(ok ? "Screen tap completed." : "Android did not complete the tap."); onAudit?.("Screen tap", ok ? "Confirmed tap completed" : "Tap was unavailable"); })
           .catch((error) => setMessage(error instanceof Error ? error.message : "Tap failed."))
           .finally(() => setBusy(false));
       } }
@@ -128,7 +128,7 @@ export default function DeviceControlPanel({ permissionEnabled }: { permissionEn
       { text: "Insert text", onPress: () => {
         setBusy(true);
         void typeIntoFocusedField(text)
-          .then((ok) => setMessage(ok ? "Text inserted into the focused field." : "No editable focused field was available."))
+          .then((ok) => { setMessage(ok ? "Text inserted into the focused field." : "No editable focused field was available."); onAudit?.("Text entry", ok ? "Text inserted into focused field (content not logged)" : "No editable field available"); })
           .catch((error) => setMessage(error instanceof Error ? error.message : "Text entry failed."))
           .finally(() => setBusy(false));
       } }
