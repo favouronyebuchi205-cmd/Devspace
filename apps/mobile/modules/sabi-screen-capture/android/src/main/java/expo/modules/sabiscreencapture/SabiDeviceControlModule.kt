@@ -16,6 +16,10 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 class SabiDeviceControlModule : Module() {
+  companion object {
+    private const val CONTACT_PICK_REQUEST = 7301
+  }
+
   private var pendingContactPromise: Promise? = null
   private var notificationReceiver: BroadcastReceiver? = null
   override fun definition() = ModuleDefinition {
