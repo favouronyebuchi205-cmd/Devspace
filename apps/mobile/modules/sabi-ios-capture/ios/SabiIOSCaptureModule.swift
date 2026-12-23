@@ -13,6 +13,30 @@ public final class SabiIOSCaptureModule: Module {
     Name("SabiIOSCapture")
     Events("onScreenText", "onCaptureState")
 
+    View(SabiBroadcastPickerView.self) {
+      Prop("preferredExtension") { (view, extensionId: String) in
+        view.preferredExtension = extensionId
+      }
+    }
+
+    Function("setBroadcastEnabled") { enabled: Bool in
+      guard let defaults = UserDefaults(suiteName: "group.ai.sabi.assistant") else { return false }
+      defaults.set(enabled, forKey: "sabi.broadcast.allowed")
+      if !enabled { defaults.set("", forKey: "sabi.broadcast.latestText") }
+      defaults.synchronize()
+      return true
+    }
+
+    Function("getBroadcastStatus") {
+      let defaults = UserDefaults(suiteName: "group.ai.sabi.assistant")
+      return [
+        "active": defaults?.bool(forKey: "sabi.broadcast.active") ?? false,
+        "text": defaults?.string(forKey: "sabi.broadcast.latestText") ?? "",
+        "updatedAt": defaults?.double(forKey: "sabi.broadcast.updatedAt") ?? 0,
+        "lastError": defaults?.string(forKey: "sabi.broadcast.lastError") ?? ""
+      ] as [String: Any]
+    }
+
     AsyncFunction("start") { (promise: Promise) in
       let recorder = RPScreenRecorder.shared()
       guard recorder.isAvailable else {
