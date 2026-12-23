@@ -87,7 +87,9 @@ export default function IOSScreenCapturePanel({ permissionEnabled, onText }: Pro
     <View style={styles.panel}>
       <Text style={styles.title}>IOS SCREEN UNDERSTANDING</Text>
       <Text style={styles.description}>Uses a user-started ReplayKit Broadcast Upload Extension for system-wide sharing and on-device Apple Vision OCR. An in-app ReplayKit fallback is also available. No screen frames are saved or uploaded; OCR text is held locally while sharing is active.</Text>
-      {!SabiBroadcastPicker ? (
+      {!permissionEnabled ? (
+        <Text style={styles.notice}>Enable Screen understanding consent in SABI AI before starting a system-wide broadcast.</Text>
+      ) : !SabiBroadcastPicker ? (
         <Text style={styles.notice}>System-wide sharing requires the custom iOS build with the ReplayKit Broadcast Extension. It cannot run in Expo Go or the simulator.</Text>
       ) : (
         <View style={styles.broadcastBlock}>
