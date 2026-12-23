@@ -7,6 +7,19 @@ type NativeDeviceControl = {
   performGlobalAction(action: "back" | "home" | "recents" | "notifications" | "quick_settings"): Promise<boolean>;
   tap(x: number, y: number): Promise<boolean>;
   typeText(value: string): Promise<boolean>;
+  openNotificationAccessSettings(): Promise<boolean>;
+  isNotificationAccessEnabled(): boolean;
+  getRecentMessageNotifications(): MessageNotification[];
+  replyToNotification(key: string, text: string): Promise<boolean>;
+};
+
+export type MessageNotification = {
+  key: string;
+  packageName: string;
+  title: string;
+  text: string;
+  postedAt: number;
+  canReply: boolean;
 };
 
 let native: NativeDeviceControl | null = null;
@@ -43,4 +56,23 @@ export async function typeIntoFocusedField(value: string): Promise<boolean> {
   if (!native) throw new Error("Direct device control is available only in the Android native build.");
   if (value.length > 4000) throw new Error("Text is too long.");
   return native.typeText(value);
+}
+
+export async function openNotificationAccessSettings(): Promise<boolean> {
+  if (!native) throw new Error("Notification access is available only in the Android native build.");
+  return native.openNotificationAccessSettings();
+}
+
+export function isNotificationAccessEnabled(): boolean {
+  return native?.isNotificationAccessEnabled() ?? false;
+}
+
+export function getRecentMessageNotifications(): MessageNotification[] {
+  return native?.getRecentMessageNotifications() ?? [];
+}
+
+export async function replyToNotification(key: string, text: string): Promise<boolean> {
+  if (!native) throw new Error("Notification replies are available only in the Android native build.");
+  if (!text.trim() || text.length > 4000) throw new Error("Reply text is empty or too long.");
+  return native.replyToNotification(key, text);
 }
