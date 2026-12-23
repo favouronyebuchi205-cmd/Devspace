@@ -2,6 +2,7 @@ import { Platform } from "react-native";
 import { EventEmitter, requireNativeModule } from "expo-modules-core";
 
 type NativeDeviceControl = {
+  isBackgroundVoiceActive(): boolean;
   startBackgroundVoice(): Promise<boolean>;
   stopBackgroundVoice(): Promise<boolean>;
   speakBackgroundVoice(text: string): Promise<boolean>;
@@ -58,6 +59,10 @@ export function addBackgroundVoiceCommandListener(listener: (command: string) =>
 
 export function addBackgroundVoiceStateListener(listener: (state: string, detail: string) => void) {
   return emitter?.addListener("onBackgroundVoiceState", (event) => listener(event.state, event.detail)) ?? { remove() {} };
+}
+
+export function isBackgroundVoiceActive(): boolean {
+  return native?.isBackgroundVoiceActive() ?? false;
 }
 
 export async function startBackgroundVoice(): Promise<boolean> {
