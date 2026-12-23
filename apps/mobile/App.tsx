@@ -79,11 +79,29 @@ export default function App() {
     void persist();
   }, [files, hydrated]);
 
-  useEffect(() => {\n    if (!hydrated) return;\n    void AsyncStorage.setItem(CHAT_KEY, JSON.stringify(messages)).catch(() => setNotice("Chat history could not be saved."));\n  }, [messages, hydrated]);
+  useEffect(() => {
+    if (!hydrated) return;
+    void AsyncStorage.setItem(CHAT_KEY, JSON.stringify(messages)).catch(() => setNotice("Chat history could not be saved."));
+  }, [messages, hydrated]);
 
-  useEffect(() => {\n    if (!hydrated) return;\n    void AsyncStorage.setItem(MEMORY_KEY, JSON.stringify(memories)).catch(() => setNotice("Local memory could not be saved."));\n  }, [memories, hydrated]);
+  useEffect(() => {
+    if (!hydrated) return;
+    void AsyncStorage.setItem(MEMORY_KEY, JSON.stringify(memories)).catch(() => setNotice("Local memory could not be saved."));
+  }, [memories, hydrated]);
 
-  const sendMessage = () => {\n    const content = chatDraft.trim();\n    if (!content) return;\n    setMessages((current) => [...current, { id: String(Date.now()) + "-" + current.length, role: "user", content, createdAt: Date.now() }]);\n    setChatDraft("");\n  };\n\n  const addMemory = () => {\n    const value = memoryDraft.trim();\n    if (!value) return;\n    setMemories((current) => [...current, value]);\n    setMemoryDraft("");\n  };
+  const sendMessage = () => {
+    const content = chatDraft.trim();
+    if (!content) return;
+    setMessages((current) => [...current, { id: String(Date.now()) + "-" + current.length, role: "user", content, createdAt: Date.now() }]);
+    setChatDraft("");
+  };
+
+  const addMemory = () => {
+    const value = memoryDraft.trim();
+    if (!value) return;
+    setMemories((current) => [...current, value]);
+    setMemoryDraft("");
+  };
 
   const selectFile = (file: SandboxFile) => {
     setSelectedPath(file.path);
@@ -264,7 +282,16 @@ const styles = StyleSheet.create({
   saveText: { color: "#FFFFFF", fontSize: 10, fontWeight: "700" },
   codeInput: { minHeight: 180, backgroundColor: "#F7F9FC", borderRadius: 10, padding: 12, color: "#30425A", fontSize: 12, lineHeight: 19, fontFamily: "monospace" },
   notice: { color: "#8793A5", fontSize: 9, marginTop: 9 },
-  featureCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 15, padding: 15, marginTop: 4, marginBottom: 15 },\n  emptyText: { color: "#9AA6B6", fontSize: 11, marginTop: 12 },\n  messageBubble: { backgroundColor: "#F4F7FB", borderRadius: 10, padding: 11, marginTop: 10 },\n  messageRole: { color: "#7B8CA4", fontSize: 8, fontWeight: "800", marginBottom: 5 },\n  messageText: { color: "#30425A", fontSize: 12, lineHeight: 18 },\n  chatInput: { minHeight: 65, backgroundColor: "#F7F9FC", borderRadius: 10, padding: 11, color: "#30425A", fontSize: 12, marginTop: 12, marginBottom: 10 },\n  memoryRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, borderBottomWidth: 1, borderBottomColor: "#EEF1F5", paddingVertical: 11 },\n  memoryText: { color: "#40516A", fontSize: 11, flex: 1 },\n  clearMemory: { alignSelf: "flex-start", paddingTop: 12 },\n  nextCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 15, padding: 15, marginTop: 4 },
+  featureCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 15, padding: 15, marginTop: 4, marginBottom: 15 },
+  emptyText: { color: "#9AA6B6", fontSize: 11, marginTop: 12 },
+  messageBubble: { backgroundColor: "#F4F7FB", borderRadius: 10, padding: 11, marginTop: 10 },
+  messageRole: { color: "#7B8CA4", fontSize: 8, fontWeight: "800", marginBottom: 5 },
+  messageText: { color: "#30425A", fontSize: 12, lineHeight: 18 },
+  chatInput: { minHeight: 65, backgroundColor: "#F7F9FC", borderRadius: 10, padding: 11, color: "#30425A", fontSize: 12, marginTop: 12, marginBottom: 10 },
+  memoryRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, borderBottomWidth: 1, borderBottomColor: "#EEF1F5", paddingVertical: 11 },
+  memoryText: { color: "#40516A", fontSize: 11, flex: 1 },
+  clearMemory: { alignSelf: "flex-start", paddingTop: 12 },
+  nextCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 15, padding: 15, marginTop: 4 },
   cardTitle: { color: "#263A55", fontSize: 13, fontWeight: "700", marginTop: 9 },
   cardDetail: { color: "#7C899B", fontSize: 11, lineHeight: 17, marginTop: 6 },
   footer: { color: "#A0AABA", fontSize: 8, letterSpacing: 1, textAlign: "center", marginTop: 22 }
