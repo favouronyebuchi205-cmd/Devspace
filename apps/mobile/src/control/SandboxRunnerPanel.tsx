@@ -176,7 +176,8 @@ const styles = StyleSheet.create({
   fileTextActive: { color: "#203B60", fontWeight: "800" },
   runButton: { alignSelf: "flex-start", backgroundColor: "#203B60", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, marginTop: 9 },
   runText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800" },
-  webViewShell: { height: 2, width: 2, opacity: 0.01, overflow: "hidden" },\n  webViewPreview: { height: 230, width: "100%", opacity: 1, borderWidth: 1, borderColor: "#DCE4ED", borderRadius: 8, backgroundColor: "#FFFFFF" },
+  webViewShell: { height: 2, width: 2, opacity: 0.01, overflow: "hidden" },
+  webViewPreview: { height: 230, width: "100%", opacity: 1, borderWidth: 1, borderColor: "#DCE4ED", borderRadius: 8, backgroundColor: "#FFFFFF" },
   output: { borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 8, backgroundColor: "#FFFFFF", padding: 8, marginTop: 9 },
   outputTitle: { color: "#8793A5", fontSize: 8, fontWeight: "800", marginBottom: 5 },
   outputLine: { color: "#30425A", fontSize: 9, lineHeight: 14, fontFamily: "monospace" }
