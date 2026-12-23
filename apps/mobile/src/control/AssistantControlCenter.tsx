@@ -7,6 +7,7 @@ import { capabilityStateLabel, getNativeCapabilities } from "../native/capabilit
 import ScreenCapturePanel from "./ScreenCapturePanel";
 import DeviceControlPanel from "./DeviceControlPanel";
 import MessagingPanel from "./MessagingPanel";
+import SandboxRunnerPanel from "./SandboxRunnerPanel";
 
 type Props = {
   files: SandboxFile[];
@@ -232,6 +233,9 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
           <Text style={styles.optionDetail}>{file.content.slice(0, 220).replace(/\n/g, " ")}</Text>
         </View>
       )) : <Text style={styles.optionDetail}>No matching local files found.</Text> : null}
+
+      <Text style={styles.section}>EXECUTABLE DEVSPACE SANDBOX</Text>
+      <SandboxRunnerPanel files={files} permissionEnabled={!!grants.run_local_code} />
 
       <Text style={styles.section}>SELF-DEVELOPMENT PROPOSALS</Text>
       <Text style={styles.optionDetail}>SABI can prepare a proposed file replacement. You must approve it before the app writes it into your workspace.</Text>
