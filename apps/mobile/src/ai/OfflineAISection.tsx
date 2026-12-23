@@ -7,6 +7,7 @@ import * as Speech from "expo-speech";
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-speech-recognition";
 import type { ChatMessage } from "../../../../packages/shared/src";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
+import { clearSpeechSessionOwner, getSpeechSessionOwner, setSpeechSessionOwner } from "../voice/speechSession";
 
 type ModelDefinition = {
   id: string;
@@ -95,6 +96,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   useSpeechRecognitionEvent("start", () => { if (getSpeechSessionOwner() !== "assistant") return; setRecognizing(true); setVoiceStatus(wakePhraseMode ? "Listening for “Hey SABI AI” in the foreground…" : "Listening on this device…"); });
   useSpeechRecognitionEvent("end", () => { if (getSpeechSessionOwner() !== "assistant") return; setRecognizing(false); setWakePhraseMode(false); clearSpeechSessionOwner("assistant"); });
   useSpeechRecognitionEvent("result", (event) => {
+    if (getSpeechSessionOwner() !== "assistant") return;
     const transcript = event.results[0]?.transcript;
     if (transcript && event.isFinal) {
       if (wakePhraseMode) {
@@ -116,9 +118,11 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     }
   });
   useSpeechRecognitionEvent("error", (event) => {
+    if (getSpeechSessionOwner() !== "assistant") return;
     setRecognizing(false);
     setWakePhraseMode(false);
     setVoiceStatus("Voice error: " + event.message + ". On-device recognition must be supported and its language pack installed.");
+    clearSpeechSessionOwner("assistant");
   });
 
   const downloadVoiceLanguage = async () => {
@@ -146,8 +150,10 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         setVoiceStatus("This device does not report on-device speech recognition support. Text chat remains available.");
         return;
       }
+      setSpeechSessionOwner("assistant");
       ExpoSpeechRecognitionModule.start({ lang: "en-US", interimResults: false, continuous: false, requiresOnDeviceRecognition: true, addsPunctuation: true });
     } catch (e) {
+      clearSpeechSessionOwner("assistant");
       setVoiceStatus(e instanceof Error ? e.message : "Could not start voice input.");
     }
   };
@@ -163,6 +169,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         setVoiceStatus("This device does not report offline speech recognition support.");
         return;
       }
+      setSpeechSessionOwner("assistant");
       setWakePhraseMode(true);
       setVoiceStatus("Listening for “Hey SABI AI” in the foreground. Keep SABI AI open; this is not background wake-word listening.");
       ExpoSpeechRecognitionModule.start({
@@ -174,12 +181,14 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       });
     } catch (e) {
       setWakePhraseMode(false);
+      clearSpeechSessionOwner("assistant");
       setVoiceStatus(e instanceof Error ? e.message : "Could not start foreground wake phrase mode.");
     }
   };
 
   const stopListening = () => {
     setWakePhraseMode(false);
+    clearSpeechSessionOwner("assistant");
     ExpoSpeechRecognitionModule.stop();
     setVoiceStatus("Voice listening stopped.");
   };
