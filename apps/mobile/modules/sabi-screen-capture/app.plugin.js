@@ -51,6 +51,27 @@ const withSabiScreenCapture = (config) => {
         }
       });
     }
+
+    const accessibilityName = "expo.modules.sabiscreencapture.SabiAccessibilityService";
+    if (!application.service.some((item) => item.$?.["android:name"] === accessibilityName)) {
+      application.service.push({
+        $: {
+          "android:name": accessibilityName,
+          "android:label": "SABI AI device actions",
+          "android:permission": "android.permission.BIND_ACCESSIBILITY_SERVICE",
+          "android:exported": "true"
+        },
+        "intent-filter": [{
+          action: [{ $: { "android:name": "android.accessibilityservice.AccessibilityService" } }]
+        }],
+        "meta-data": [{
+          $: {
+            "android:name": "android.accessibilityservice",
+            "android:resource": "@xml/sabi_accessibility_service_config"
+          }
+        }]
+      });
+    }
     return mod;
   });
 };
