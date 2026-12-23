@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { preflightSandboxSource, type SandboxFile } from "../../../../packages/sandbox/src";
@@ -82,7 +82,10 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
   const [document, setDocument] = useState("");
   const [runKey, setRunKey] = useState(0);
   const [output, setOutput] = useState<string[]>([]);
+  const executionTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selected = runnableFiles.find((file) => file.path === selectedPath) ?? runnableFiles[0];
+
+  useEffect(() => () => { if (executionTimeout.current) clearTimeout(executionTimeout.current); }, []);
 
   const run = () => {
     if (!permissionEnabled) {
@@ -104,17 +107,30 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
         return;
       }
     }
+    if (executionTimeout.current) clearTimeout(executionTimeout.current);
     setOutput([isHTML ? `Previewing ${selected.path} in a sandboxed WebView frame…` : `Running ${selected.path} in a sandboxed WebView frame…`]);
     onAudit?.(isHTML ? "Sandbox HTML preview started" : "Sandbox execution started", selected.path);
     setDocument(isHTML ? makeHTMLPreviewDocument(selected.content) : makeRunnerDocument(selected.content));
     setRunKey((value) => value + 1);
+    if (!isHTML) {
+      executionTimeout.current = setTimeout(() => {
+        setDocument("");
+        setOutput((current) => [...current, "Stopped: the 1-second execution window expired."] .slice(-40));
+        onAudit?.("Sandbox execution timed out", selected.path);
+        executionTimeout.current = null;
+      }, 1_000);
+    }
   };
 
   const onMessage = (event: WebViewMessageEvent) => {
     try {
       const payload = JSON.parse(event.nativeEvent.data) as { type?: string; value?: string };
-      setOutput((current) => [...current, `[${payload.type ?? "output"}] ${String(payload.value ?? "")}`].slice(-40));
-      if (payload.type === "done" || payload.type === "error") onAudit?.("Sandbox execution " + payload.type, selected?.path ?? "Workspace script");
+      setOutput((current) => [...current, `[${payload.type ?? "output"}] ${String(payload.value ?? "").slice(0, 4000)}`].slice(-40));
+      if (payload.type === "done" || payload.type === "error") {
+        if (executionTimeout.current) clearTimeout(executionTimeout.current);
+        executionTimeout.current = null;
+        onAudit?.("Sandbox execution " + payload.type, selected?.path ?? "Workspace script");
+      }
     } catch {
       setOutput((current) => [...current, "Runner returned an unreadable result."].slice(-40));
     }
