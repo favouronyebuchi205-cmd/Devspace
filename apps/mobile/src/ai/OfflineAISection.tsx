@@ -650,6 +650,9 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
           {message.role === "assistant" && message.content ? <TouchableOpacity onPress={() => Speech.speak(message.content, { language: "en-US", rate: 0.95 })} style={{ alignSelf: "flex-start", paddingTop: 7 }}><Text style={styles.diagnosticButtonText}>▶ Read aloud</Text></TouchableOpacity> : null}
         </View>
       ))}
+      {screenContext.trim() ? <TouchableOpacity onPress={() => setDraft("Please explain what is visible in my currently shared screen. Point out the important details and any next steps.")} style={styles.secondaryButton}>
+        <Text style={styles.secondaryText}>Ask about shared screen · OCR attached</Text>
+      </TouchableOpacity> : null}
       <TextInput value={draft} onChangeText={setDraft} placeholder="Message SABI AI offline…" multiline style={styles.input} />
       <View style={styles.buttonRow}>
         <TouchableOpacity disabled={recognizing || generating} onPress={() => void startVoiceInput()} style={styles.secondaryButton}>
