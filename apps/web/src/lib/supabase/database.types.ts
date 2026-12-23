@@ -419,6 +419,61 @@ export type Database = {
         }
         Relationships: []
       }
+      sabi_capability_requests: {
+        Row: {
+          capability_key: string
+          created_at: string
+          description: string
+          example_request: string
+          id: string
+          notification_read_at: string | null
+          result_summary: string | null
+          sandbox_feature_id: string | null
+          status: string
+          title: string
+          updated_at: string
+          user_feedback: string
+          user_id: string
+          worker_job_id: string | null
+          worker_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          capability_key: string
+          created_at?: string
+          description?: string
+          example_request?: string
+          id?: string
+          notification_read_at?: string | null
+          result_summary?: string | null
+          sandbox_feature_id?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          user_feedback?: string
+          user_id: string
+          worker_job_id?: string | null
+          worker_status?: string
+        }
+        Update: {
+          capability_key?: string
+          created_at?: string
+          description?: string
+          example_request?: string
+          id?: string
+          notification_read_at?: string | null
+          result_summary?: string | null
+          sandbox_feature_id?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          user_feedback?: string
+          user_id?: string
+          worker_job_id?: string | null
+          worker_status?: string
+        }
+        Relationships: []
+      }
       sabi_conversations: {
         Row: {
           created_at: string
@@ -443,6 +498,52 @@ export type Database = {
           id?: string
           title?: string
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      sabi_device_action_requests: {
+        Row: {
+          capability: string
+          completed_at: string | null
+          decided_at: string | null
+          details: NonNullable<Json>
+          expires_at: string
+          id: string
+          requested_at: string
+          result_summary: string | null
+          risk_level: string
+          status: string
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          capability: string
+          completed_at?: string | null
+          decided_at?: string | null
+          details?: NonNullable<Json>
+          expires_at?: string
+          id?: string
+          requested_at?: string
+          result_summary?: string | null
+          risk_level: string
+          status?: string
+          title: string
+          user_id: string
+        }
+        Update: {
+          capability?: string
+          completed_at?: string | null
+          decided_at?: string | null
+          details?: NonNullable<Json>
+          expires_at?: string
+          id?: string
+          requested_at?: string
+          result_summary?: string | null
+          risk_level?: string
+          status?: string
+          title?: string
           user_id?: string
         }
         Relationships: []
@@ -526,6 +627,245 @@ export type Database = {
           },
         ]
       }
+      sabi_notifications: {
+        Row: {
+          body: string
+          created_at: string
+          data: NonNullable<Json>
+          id: string
+          kind: string
+          read_at: string | null
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          created_at?: string
+          data?: NonNullable<Json>
+          id?: string
+          kind: string
+          read_at?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          data?: NonNullable<Json>
+          id?: string
+          kind?: string
+          read_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      sabi_privacy_preferences: {
+        Row: {
+          allow_model_improvement: boolean
+          consents: NonNullable<Json>
+          redact_personal_data_before_cloud: boolean
+          save_conversation_history: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          allow_model_improvement?: boolean
+          consents?: NonNullable<Json>
+          redact_personal_data_before_cloud?: boolean
+          save_conversation_history?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          allow_model_improvement?: boolean
+          consents?: NonNullable<Json>
+          redact_personal_data_before_cloud?: boolean
+          save_conversation_history?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      sabi_promotion_requests: {
+        Row: {
+          artifact_id: string | null
+          capability_request_id: string
+          created_at: string
+          id: string
+          reviewer_note: string
+          status: string
+          updated_at: string
+          user_approved_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          artifact_id?: string | null
+          capability_request_id: string
+          created_at?: string
+          id?: string
+          reviewer_note?: string
+          status?: string
+          updated_at?: string
+          user_approved_at?: string | null
+          user_id: string
+        }
+        Update: {
+          artifact_id?: string | null
+          capability_request_id?: string
+          created_at?: string
+          id?: string
+          reviewer_note?: string
+          status?: string
+          updated_at?: string
+          user_approved_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sabi_promotion_requests_artifact_id_fkey"
+            columns: ["artifact_id"]
+            isOneToOne: false
+            referencedRelation: "sabi_sandbox_artifacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sabi_promotion_requests_capability_request_id_fkey"
+            columns: ["capability_request_id"]
+            isOneToOne: false
+            referencedRelation: "sabi_capability_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sabi_sandbox_artifacts: {
+        Row: {
+          artifact_type: string
+          checksum_sha256: string | null
+          content_type: string
+          created_at: string
+          id: string
+          job_id: string | null
+          metadata: NonNullable<Json>
+          storage_path: string
+          user_id: string
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          artifact_type: string
+          checksum_sha256?: string | null
+          content_type?: string
+          created_at?: string
+          id?: string
+          job_id?: string | null
+          metadata?: NonNullable<Json>
+          storage_path: string
+          user_id: string
+          workspace_id?: string | null
+        }
+        Update: {
+          artifact_type?: string
+          checksum_sha256?: string | null
+          content_type?: string
+          created_at?: string
+          id?: string
+          job_id?: string | null
+          metadata?: NonNullable<Json>
+          storage_path?: string
+          user_id?: string
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sabi_sandbox_artifacts_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "sabi_sandbox_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sabi_sandbox_artifacts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "sabi_sandbox_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sabi_sandbox_jobs: {
+        Row: {
+          attempt_count: number
+          capability_request_id: string | null
+          completed_at: string | null
+          created_at: string
+          id: string
+          instructions: NonNullable<Json>
+          job_type: string
+          lease_expires_at: string | null
+          logs: string
+          result: NonNullable<Json>
+          runner_id: string | null
+          status: string
+          updated_at: string
+          user_id: string
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_count?: number
+          capability_request_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          instructions?: NonNullable<Json>
+          job_type?: string
+          lease_expires_at?: string | null
+          logs?: string
+          result?: NonNullable<Json>
+          runner_id?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+          workspace_id?: string | null
+        }
+        Update: {
+          attempt_count?: number
+          capability_request_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          instructions?: NonNullable<Json>
+          job_type?: string
+          lease_expires_at?: string | null
+          logs?: string
+          result?: NonNullable<Json>
+          runner_id?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sabi_sandbox_jobs_capability_request_id_fkey"
+            columns: ["capability_request_id"]
+            isOneToOne: false
+            referencedRelation: "sabi_capability_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sabi_sandbox_jobs_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "sabi_sandbox_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sabi_sandbox_workspaces: {
         Row: {
           created_at: string
@@ -559,6 +899,217 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      traceguard_audit_events: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          details: NonNullable<Json>
+          device_id: string | null
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          details?: NonNullable<Json>
+          device_id?: string | null
+          id?: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          device_id?: string | null
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "traceguard_audit_events_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "traceguard_devices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      traceguard_device_shares: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          device_id: string
+          expires_at: string
+          id: string
+          owner_id: string
+          recipient_email: string
+          recipient_user_id: string | null
+          revoked_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string
+          device_id: string
+          expires_at: string
+          id?: string
+          owner_id: string
+          recipient_email: string
+          recipient_user_id?: string | null
+          revoked_at?: string | null
+          status?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string
+          device_id?: string
+          expires_at?: string
+          id?: string
+          owner_id?: string
+          recipient_email?: string
+          recipient_user_id?: string | null
+          revoked_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "traceguard_device_shares_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "traceguard_devices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      traceguard_devices: {
+        Row: {
+          created_at: string
+          device_name: string
+          id: string
+          last_seen_at: string | null
+          model: string | null
+          owner_id: string
+          platform: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          device_name: string
+          id?: string
+          last_seen_at?: string | null
+          model?: string | null
+          owner_id: string
+          platform: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          device_name?: string
+          id?: string
+          last_seen_at?: string | null
+          model?: string | null
+          owner_id?: string
+          platform?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      traceguard_locations: {
+        Row: {
+          accuracy_m: number | null
+          captured_at: string
+          created_at: string
+          device_id: string
+          id: string
+          latitude: number
+          longitude: number
+          owner_id: string
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          accuracy_m?: number | null
+          captured_at?: string
+          created_at?: string
+          device_id: string
+          id?: string
+          latitude: number
+          longitude: number
+          owner_id: string
+          source?: string
+        }
+        Update: {
+          accuracy_m?: number | null
+          captured_at?: string
+          created_at?: string
+          device_id?: string
+          id?: string
+          latitude?: number
+          longitude?: number
+          owner_id?: string
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "traceguard_locations_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "traceguard_devices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      traceguard_recovery_cases: {
+        Row: {
+          created_at: string
+          description: string
+          device_id: string
+          id: string
+          incident_reference: string | null
+          owner_id: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string
+          device_id: string
+          id?: string
+          incident_reference?: string | null
+          owner_id: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          device_id?: string
+          id?: string
+          incident_reference?: string | null
+          owner_id?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "traceguard_recovery_cases_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "traceguard_devices"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       usage_events: {
         Row: {
