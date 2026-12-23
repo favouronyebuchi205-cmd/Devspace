@@ -32,7 +32,7 @@ export default function ScreenCapturePanel({ permissionEnabled, onText }: Props)
   }, [onText]);
 
   useEffect(() => {
-    if (!permissionEnabled && state === "active") void stopScreenCapture();
+    if (!permissionEnabled && (state === "active" || state === "starting")) void stopScreenCapture();
   }, [permissionEnabled, state]);
 
   const start = async () => {
