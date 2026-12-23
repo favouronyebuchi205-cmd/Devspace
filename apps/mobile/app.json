@@ -21,6 +21,7 @@
         }
       ],
       "./modules/sabi-screen-capture/app.plugin.js",
+      "./modules/sabi-ios-capture/app.plugin.js",
       [
         "expo-speech-recognition",
         {
