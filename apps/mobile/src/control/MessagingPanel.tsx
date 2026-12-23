@@ -6,6 +6,7 @@ import {
   isNotificationAccessEnabled,
   openNotificationAccessSettings,
   replyToNotification,
+  setMessagingProcessingEnabled,
   type MessageNotification
 } from "../../modules/sabi-screen-capture/src/SabiDeviceControl";
 
@@ -22,6 +23,11 @@ export default function MessagingPanel({ permissionEnabled }: Props) {
     setAccess(enabled);
     setItems(enabled ? getRecentMessageNotifications() : []);
   }, []);
+
+  useEffect(() => {
+    setMessagingProcessingEnabled(permissionEnabled && Platform.OS === "android");
+    if (!permissionEnabled) setItems([]);
+  }, [permissionEnabled]);
 
   useEffect(() => {
     refresh();
