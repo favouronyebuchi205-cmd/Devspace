@@ -7,7 +7,7 @@ import { Activity, AlertTriangle, ArrowUpRight, Bot, Check, Clock3, Crosshair, F
 import { createClient } from "@/lib/supabase/client";
 import styles from "./traceguard.module.css";
 
-type Device = { id: string; device_name: string; platform: string; model: string | null; status: string; last_seen_at: string | null; created_at: string };
+type Device = { id: string; owner_id: string; device_name: string; platform: string; model: string | null; status: string; last_seen_at: string | null; created_at: string };
 type CaseItem = { id: string; title: string; status: string; description: string; created_at: string; device_id: string };
 type LocationItem = { id: string; device_id: string; latitude: number; longitude: number; accuracy_m: number | null; captured_at: string };
 type ShareItem = { id: string; device_id: string; recipient_email: string; status: string; expires_at: string };
@@ -22,6 +22,7 @@ export default function TraceGuardPage() {
   const [locations, setLocations] = useState<LocationItem[]>([]);
   const [shares, setShares] = useState<ShareItem[]>([]);
   const [userId, setUserId] = useState("");
+  const [userEmail, setUserEmail] = useState("");
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,6 +46,7 @@ export default function TraceGuardPage() {
       const { data: auth } = await client.auth.getUser();
       if (!auth.user) { setNotice("Please sign in to use TraceGuard."); return; }
       setUserId(auth.user.id);
+      setUserEmail(auth.user.email ?? "");
       const [deviceResult, caseResult, shareResult] = await Promise.all([
         client.from("traceguard_devices").select("*").order("created_at", { ascending: false }),
         client.from("traceguard_recovery_cases").select("*").order("created_at", { ascending: false }),
@@ -139,7 +141,7 @@ export default function TraceGuardPage() {
     finally { setBusy(false); }
   }
 
-  async function createShare(event: FormEvent) {
+  async function acceptShare(share: ShareItem) {\n    if (!userId || busy) return;\n    setBusy(true);\n    try {\n      const client = db();\n      const { error } = await client.from("traceguard_device_shares").update({ status: "accepted", recipient_user_id: userId, accepted_at: new Date().toISOString() }).eq("id", share.id);\n      if (error) throw error;\n      await client.from("traceguard_audit_events").insert({ actor_id: userId, device_id: share.device_id, action: "location_share_accepted", details: {} });\n      setNotice("Location sharing accepted. You can now view authorized updates for this device.");\n      await refresh();\n    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not accept invitation."); }\n    finally { setBusy(false); }\n  }\n\n  async function createShare(event: FormEvent) {
     event.preventDefault();
     if (!shareDevice || !shareEmail.trim() || !userId || busy) return;
     setBusy(true);
@@ -223,7 +225,7 @@ export default function TraceGuardPage() {
           </div>}
           {section === "sharing" && <div className={styles.columns}>
             <section className={styles.panel}><div className={styles.panelHead}><div><h2>Invite someone to view a device</h2><p>Sharing is time-limited and requires recipient acceptance.</p></div></div><form className={styles.form} onSubmit={createShare}><label>Device<select value={shareDevice} onChange={event => setShareDevice(event.target.value)} required><option value="">Select device</option>{devices.map(device => <option key={device.id} value={device.id}>{device.device_name}</option>)}</select></label><label>Recipient email<input type="email" value={shareEmail} onChange={event => setShareEmail(event.target.value)} placeholder="person@example.com" required/></label><label>Sharing duration<select value={shareHours} onChange={event => setShareHours(event.target.value)}><option value="1">1 hour</option><option value="6">6 hours</option><option value="24">24 hours</option><option value="72">3 days</option><option value="168">7 days</option></select></label><button className={styles.primary} disabled={busy || !devices.length}><Users size={15}/> Create invitation</button></form><p className={styles.helper}>The invitation record is created in the database. Email delivery and recipient acceptance UI are follow-on integrations; no email is sent yet.</p></section>
-            <section className={styles.panel}><div className={styles.panelHead}><div><h2>Sharing permissions</h2><p>Review pending, accepted and revoked invitations.</p></div></div>{shares.length ? shares.map(share => <div className={styles.caseRow} key={share.id}><span className={styles.caseIcon}><Users size={16}/></span><span><b>{share.recipient_email}</b><small>{share.status} · expires {new Date(share.expires_at).toLocaleString()}</small></span></div>) : <Empty icon={<Users/>} title="No invitations" text="You have not shared a device yet."/>}</section>
+            <section className={styles.panel}><div className={styles.panelHead}><div><h2>Sharing permissions</h2><p>Review pending, accepted and revoked invitations.</p></div></div>{shares.length ? shares.map(share => <div className={styles.caseRow} key={share.id}><span className={styles.caseIcon}><Users size={16}/></span><span><b>{share.recipient_email}</b><small>{share.status} · expires {new Date(share.expires_at).toLocaleString()}</small>{share.status === "pending" && userEmail.toLowerCase() === share.recipient_email.toLowerCase() && <button className={styles.acceptShare} onClick={() => void acceptShare(share)} disabled={busy}>Accept invitation</button>}</span></div>) : <Empty icon={<Users/>} title="No invitations" text="You have not shared a device yet."/>}</section>
           </div>}
           {section === "intelligence" && <section className={styles.panel}><div className={styles.panelHead}><div><h2>Public IP & phone number intelligence</h2><p>Use lawful public metadata, not subscriber records or live location claims.</p></div></div><div className={styles.intelGrid}><div><Search/><b>Phone number checks</b><p>Planned: format validation, country code, line type where supported and public spam-risk signals.</p></div><div><Laptop/><b>IP intelligence</b><p>Planned: public IP ownership, ASN, ISP and approximate network region. IP geolocation is not precise GPS.</p></div></div><div className={styles.notice}><ShieldCheck size={16}/> No lookup will expose private subscriber identity, account records or a person's precise location.</div></section>}
           {section === "assistant" && <section className={styles.panel}><div className={styles.panelHead}><div><h2>TraceGuard AI investigator</h2><p>Ask for safe recovery guidance, evidence organization or explanations of public network metadata.</p></div><span className={styles.ownerTag}><Bot size={13}/> Online AI</span></div><form className={styles.askForm} onSubmit={askAssistant}><textarea value={question} onChange={event => setQuestion(event.target.value)} placeholder="How should I secure a missing Android phone? What should I include in a police report?" rows={3}/><button className={styles.primary} disabled={busy || !question.trim()}><Bot size={15}/> {busy ? "Thinking…" : "Ask TraceGuard AI"}</button></form>{answer && <div className={styles.answer}><b>TraceGuard AI</b><p>{answer}</p></div>}<p className={styles.helper}>Online AI requires explicit cloud-processing consent in your account privacy settings and a server-side provider key. Device coordinates are never sent to the AI assistant.</p></section>}
