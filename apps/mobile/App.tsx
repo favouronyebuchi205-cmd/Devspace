@@ -227,7 +227,7 @@ export default function App() {
           {memories.length > 0 ? <TouchableOpacity onPress={() => setMemories([])} style={styles.clearMemory}><Text style={styles.deleteText}>Clear all local memory</Text></TouchableOpacity> : null}
         </View>
 
-        <OfflineAISection messages={messages} setMessages={setMessages} memories={memories} agentMode={agentMode} />
+        <OfflineAISection messages={messages} setMessages={setMessages} memories={memories} agentMode={agentMode} workspaceFiles={files} />
         <AssistantControlCenter files={files} onApplyProposal={applyDevelopmentProposal} onModeChange={handleModeChange} />
         <Text style={styles.footer}>DEVSPACE · LOCAL WORKSPACE PREVIEW</Text>
       </ScrollView>
