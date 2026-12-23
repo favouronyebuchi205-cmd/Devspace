@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sabi_accessibility_service_description">Allows SABI AI to perform device actions only when you enable this service and confirm each action in the app. Screen content is not monitored or stored in the background.</string>
+</resources>
