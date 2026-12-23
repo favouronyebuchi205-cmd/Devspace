@@ -234,6 +234,24 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
         </View>
       ))}
 
+      <TouchableOpacity
+        style={styles.revokeAll}
+        onPress={() => Alert.alert(
+          "Revoke all SABI permissions?",
+          "This turns off every SABI permission in this app, including file access, messaging, screen understanding, device actions and local code execution. Android/iOS system permissions may also need to be revoked in system Settings.",
+          [
+            { text: "Cancel", style: "cancel" },
+            { text: "Revoke all", style: "destructive", onPress: () => {
+              setGrants({});
+              onWorkspaceReadPermissionChange?.(false);
+              record("All SABI permissions revoked", "Every in-app permission scope was disabled");
+            } }
+          ]
+        )}
+      >
+        <Text style={styles.revokeAllText}>Revoke all SABI permissions</Text>
+      </TouchableOpacity>
+
       <Text style={styles.section}>DIRECT DEVICE CONTROL</Text>
       <DeviceControlPanel permissionEnabled={!!grants.device_actions} messagingEnabled={!!grants.messaging} onAudit={record} />
 
@@ -348,5 +366,7 @@ const styles = StyleSheet.create({
   capabilityTitle: { color: "#30425A", fontSize: 10, fontWeight: "800", flex: 1 },
   capabilityState: { color: "#7C899B", fontSize: 8, fontWeight: "800" },
   capabilityNext: { color: "#5375A4", fontSize: 9, lineHeight: 14, marginTop: 6 },
-  clear: { alignSelf: "flex-start", paddingVertical: 10 }
+  clear: { alignSelf: "flex-start", paddingVertical: 10 },
+  revokeAll: { alignSelf: "flex-start", borderWidth: 1, borderColor: "#E3B9B9", backgroundColor: "#FFF8F8", borderRadius: 8, paddingHorizontal: 11, paddingVertical: 9, marginTop: 10 },
+  revokeAllText: { color: "#A04B4B", fontSize: 9, fontWeight: "800" }
 });
