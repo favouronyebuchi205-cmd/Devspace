@@ -15,7 +15,8 @@ import LocalAgentPanel from "./LocalAgentPanel";
 type Props = {
   files: SandboxFile[];
   onApplyProposal: (path: string, content: string) => void;
-  onModeChange: (mode: string) => void;\n  onScreenText: (text: string) => void;
+  onModeChange: (mode: string) => void;
+  onScreenText: (text: string) => void;
 };
 
 type LogEntry = { id: string; at: number; event: string; detail: string };
