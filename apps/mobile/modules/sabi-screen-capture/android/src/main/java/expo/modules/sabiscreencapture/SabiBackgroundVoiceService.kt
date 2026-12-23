@@ -34,6 +34,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
   private var waitingForCommand = false
   private var ttsReady = false
   private var restarting = false
+  private var consecutiveErrors = 0
 
   override fun onCreate() {
     super.onCreate()
@@ -74,8 +75,8 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
       return
     }
     if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-      publishState("error", "Offline Android speech recognition is unavailable. Install an offline English speech pack in system settings.")
       stopVoiceService()
+      publishState("error", "Offline Android speech recognition is unavailable. Install an offline English speech pack in system settings.")
       return
     }
     running = true
@@ -90,12 +91,20 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
       recognizer?.destroy()
       recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
       recognizer?.setRecognitionListener(object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) { publishState("listening", if (waitingForCommand) "Listening for your command." else "Listening for Hey SABI AI.") }
+        override fun onReadyForSpeech(params: Bundle?) { consecutiveErrors = 0; publishState("listening", if (waitingForCommand) "Listening for your command." else "Listening for Hey SABI AI.") }
         override fun onBeginningOfSpeech() {}
         override fun onRmsChanged(rmsdB: Float) {}
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() { scheduleRestart() }
-        override fun onError(error: Int) { scheduleRestart() }
+        override fun onError(error: Int) {
+          consecutiveErrors += 1
+          if (consecutiveErrors >= 5) {
+            stopVoiceService()
+            publishState("error", "Speech recognition repeatedly failed (code " + error + "). Check the offline language pack and microphone permission.")
+          } else {
+            scheduleRestart()
+          }
+        }
         override fun onResults(results: Bundle?) {
           val transcript = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
           if (transcript.isNotEmpty()) handleTranscript(transcript)
