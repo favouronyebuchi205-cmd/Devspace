@@ -241,6 +241,7 @@ export default function DeviceControlPanel({ permissionEnabled, onAudit }: { per
   }, [permissionEnabled, voiceCommandListening]);
 
   const startVoiceCommand = async () => {
+    if (getSpeechSessionOwner() !== null) { setMessage("Another voice session is active. Stop it before starting device commands."); return; }
     if (!permissionEnabled || !enabled || voiceCommandListening) return;
     try {
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
