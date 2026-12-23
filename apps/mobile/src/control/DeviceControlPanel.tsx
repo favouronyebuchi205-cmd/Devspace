@@ -191,7 +191,7 @@ export default function DeviceControlPanel({ permissionEnabled, messagingEnabled
       telegram: "org.telegram.messenger",
       "youtube": "com.google.android.youtube",
       chrome: "com.android.chrome",
-      messages: "com.google.android.apps.messaging"
+      messages: "com.google.android.apps.messaging",
       gmail: "com.google.android.gm",
       maps: "com.google.android.apps.maps",
       "play store": "com.android.vending",
