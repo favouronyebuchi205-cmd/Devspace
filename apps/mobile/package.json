@@ -18,7 +18,8 @@
     "expo-file-system": "~19.0.24",
     "llama.rn": "0.13.0",
     "expo-speech": "~14.0.8",
-    "expo-speech-recognition": "sdk-54"
+    "expo-speech-recognition": "sdk-54",
+    "react-native-webview": "13.15.0"
   },
   "devDependencies": {
     "@types/react": "~19.1.10",
