@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Directory, File, Paths } from "expo-file-system";
+import * as LegacyFileSystem from "expo-file-system/legacy";
 import { initLlama, type LlamaContext } from "llama.rn";
 import * as Speech from "expo-speech";
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-speech-recognition";
@@ -48,6 +49,9 @@ const MODELS: ModelDefinition[] = [
 
 const ACTIVE_MODEL_KEY = "sabi.ai.active-model.v1";
 const AUTO_SPEAK_KEY = "sabi.ai.auto-speak.v1";
+const MODEL_DOWNLOAD_KEY = "sabi.ai.model-download.v1";
+type ResumableDownload = ReturnType<typeof LegacyFileSystem.createDownloadResumable>;
+type SavedDownload = ReturnType<ResumableDownload["savable"]> & { modelId: string };
 const modelDirectory = () => new Directory(Paths.document, "sabi-models");
 const modelFile = (model: ModelDefinition) => new File(modelDirectory(), model.filename);
 
@@ -78,6 +82,10 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [voiceStatus, setVoiceStatus] = useState("Voice input uses on-device speech recognition when supported.");
   const contextRef = useRef<LlamaContext | null>(null);
   const stopRequestedRef = useRef(false);
+  const downloadTaskRef = useRef<ResumableDownload | null>(null);
+  const downloadModelIdRef = useRef<string | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState(0);
+  const [downloadPaused, setDownloadPaused] = useState(false);
   const activeModel = MODELS.find((item) => item.id === activeModelId) ?? MODELS[0];
 
   useEffect(() => {
@@ -276,33 +284,137 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     };
   }, [loadModel, refreshModels]);
 
+  const progressCallback = (progress: LegacyFileSystem.DownloadProgressData) => {
+    if (progress.totalBytesExpectedToWrite > 0) {
+      const percent = Math.min(100, Math.round((progress.totalBytesWritten / progress.totalBytesExpectedToWrite) * 100));
+      setDownloadProgress(percent);
+      setDownloadState(`Downloading ${activeModel.name}: ${percent}% · ${Math.round(progress.totalBytesWritten / 1024 / 1024)} MB of ${Math.round(progress.totalBytesExpectedToWrite / 1024 / 1024)} MB`);
+    }
+  };
+
+  const finishModelDownload = async (uri?: string) => {
+    const file = modelFile(activeModel);
+    if (!uri || !file.exists || file.size < 1_000_000) {
+      if (file.exists) file.delete();
+      throw new Error("The downloaded model is incomplete. Retry the download.");
+    }
+    await AsyncStorage.removeItem(MODEL_DOWNLOAD_KEY);
+    downloadTaskRef.current = null;
+    downloadModelIdRef.current = null;
+    setDownloadPaused(false);
+    setDownloadProgress(100);
+    refreshModels();
+    setDownloadState("Download complete. You can now load this model.");
+    setStatus("Model downloaded · not loaded");
+  };
+
+  const runModelDownload = async (task: ResumableDownload, model: ModelDefinition) => {
+    downloadTaskRef.current = task;
+    downloadModelIdRef.current = model.id;
+    setBusy(true);
+    setDownloadPaused(false);
+    setError("");
+    try {
+      const result = await task.downloadAsync();
+      if (result?.uri) {
+        await finishModelDownload(result.uri);
+      } else if (downloadTaskRef.current === task) {
+        setDownloadPaused(true);
+        setDownloadState("Download paused. Resume it when you're ready.");
+      }
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Download failed";
+      setError(message);
+      setDownloadState("Download interrupted. Use Resume to continue if a saved partial download is available.");
+      setBusy(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const downloadSelected = async () => {
-    if (modelFile(activeModel).exists) {
+    if (modelFile(activeModel).exists && modelFile(activeModel).size > 1_000_000) {
       refreshModels();
       setDownloadState("Already downloaded on this device.");
       return;
     }
     setBusy(true);
+    setDownloadProgress(0);
     setError("");
-    setDownloadState("Downloading " + activeModel.name + " (" + activeModel.sizeLabel + ")…");
     try {
       const directory = modelDirectory();
       if (!directory.exists) directory.create({ idempotent: true, intermediates: true });
-      const file = await File.downloadFileAsync(activeModel.url, directory);
-      if (!file.exists || file.size < 1000000) {
-        if (file.exists) file.delete();
-        throw new Error("The downloaded file is incomplete or invalid. Check your connection and try again.");
+      const savedRaw = await AsyncStorage.getItem(MODEL_DOWNLOAD_KEY);
+      let task: ResumableDownload;
+      if (savedRaw) {
+        const saved = JSON.parse(savedRaw) as SavedDownload;
+        if (saved.modelId === activeModel.id) {
+          task = new LegacyFileSystem.DownloadResumable(saved.url, saved.fileUri, saved.options, progressCallback, saved.resumeData);
+          setDownloadState("Resuming saved model download…");
+        } else {
+          await AsyncStorage.removeItem(MODEL_DOWNLOAD_KEY);
+          task = LegacyFileSystem.createDownloadResumable(activeModel.url, modelFile(activeModel).uri, {}, progressCallback, null);
+        }
+      } else {
+        task = LegacyFileSystem.createDownloadResumable(activeModel.url, modelFile(activeModel).uri, {}, progressCallback, null);
       }
-      refreshModels();
-      setDownloadState("Download complete. You can now load this model.");
-      setStatus("Model downloaded · not loaded");
+      await runModelDownload(task, activeModel);
     } catch (e) {
+      setBusy(false);
       const message = e instanceof Error ? e.message : "Download failed";
       setError(message);
       setDownloadState("Download failed.");
+    }
+  };
+
+  const pauseModelDownload = async () => {
+    const task = downloadTaskRef.current;
+    if (!task) return;
+    try {
+      const saved = await task.pauseAsync();
+      await AsyncStorage.setItem(MODEL_DOWNLOAD_KEY, JSON.stringify({ ...saved, modelId: downloadModelIdRef.current ?? activeModel.id }));
+      setDownloadPaused(true);
+      setDownloadState("Download paused and saved. It can resume after reopening the app.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not pause the download.");
     } finally {
       setBusy(false);
     }
+  };
+
+  const resumeModelDownload = async () => {
+    const savedRaw = await AsyncStorage.getItem(MODEL_DOWNLOAD_KEY);
+    if (!savedRaw) {
+      setDownloadPaused(false);
+      await downloadSelected();
+      return;
+    }
+    try {
+      const saved = JSON.parse(savedRaw) as SavedDownload;
+      const model = MODELS.find((item) => item.id === saved.modelId);
+      if (!model) throw new Error("Saved download refers to an unknown model.");
+      const task = new LegacyFileSystem.DownloadResumable(saved.url, saved.fileUri, saved.options, progressCallback, saved.resumeData);
+      await runModelDownload(task, model);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not resume the model download.");
+    }
+  };
+
+  const cancelModelDownload = async () => {
+    const task = downloadTaskRef.current;
+    try {
+      if (task) await task.cancelAsync();
+    } catch { /* Cancellation is best-effort; remove the partial file below. */ }
+    const modelId = downloadModelIdRef.current;
+    const model = MODELS.find((item) => item.id === modelId);
+    if (model && modelFile(model).exists) modelFile(model).delete();
+    await AsyncStorage.removeItem(MODEL_DOWNLOAD_KEY);
+    downloadTaskRef.current = null;
+    downloadModelIdRef.current = null;
+    setBusy(false);
+    setDownloadPaused(false);
+    setDownloadProgress(0);
+    setDownloadState("Download cancelled. The partial model file was removed.");
   };
 
   const removeSelected = async () => {
@@ -453,15 +565,21 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       })}
 
       <View style={styles.buttonRow}>
-        <TouchableOpacity disabled={busy} onPress={downloadSelected} style={styles.secondaryButton}>
-          <Text style={styles.secondaryText}>{busy ? "Please wait…" : "Download model"}</Text>
+        <TouchableOpacity disabled={busy} onPress={() => void downloadSelected()} style={styles.secondaryButton}>
+          <Text style={styles.secondaryText}>{downloadPaused ? "Download paused" : busy ? "Downloading…" : "Download model"}</Text>
         </TouchableOpacity>
         <TouchableOpacity disabled={busy || !modelFile(activeModel).exists} onPress={() => void loadModel(activeModel)} style={styles.primaryButton}>
           <Text style={styles.primaryText}>Load model</Text>
         </TouchableOpacity>
       </View>
       {busy ? <ActivityIndicator style={{ marginTop: 8 }} /> : null}
+      {busy ? <View style={styles.buttonRow}>
+        <TouchableOpacity onPress={() => void pauseModelDownload()} style={styles.secondaryButton}><Text style={styles.secondaryText}>Pause download</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => void cancelModelDownload()} style={styles.removeButton}><Text style={styles.removeText}>Cancel download</Text></TouchableOpacity>
+      </View> : null}
+      {downloadPaused ? <TouchableOpacity onPress={() => void resumeModelDownload()} style={styles.primaryButton}><Text style={styles.primaryText}>Resume download</Text></TouchableOpacity> : null}
       {downloadState ? <Text style={styles.hint}>{downloadState}</Text> : null}
+      {downloadProgress > 0 ? <Text style={styles.hint}>Download progress: {downloadProgress}%</Text> : null}
       <TouchableOpacity onPress={() => void removeSelected()} disabled={busy || !modelFile(activeModel).exists} style={styles.removeButton}>
         <Text style={styles.removeText}>Remove selected model from device</Text>
       </TouchableOpacity>
