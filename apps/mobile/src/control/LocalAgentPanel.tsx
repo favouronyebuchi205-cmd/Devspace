@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { runAgentPlan, type AgentTool, type AgentAuditEvent } from "../../../../packages/agent/src";
 import type { PermissionGrant } from "../../../../packages/shared/src";
@@ -14,6 +14,7 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState("");
   const [audit, setAudit] = useState<AgentAuditEvent[]>([]);
+  const abortRef = useRef<AbortController | null>(null);
 
   const searchTool = useMemo<AgentTool<SearchInput, SearchOutput>>(() => ({
     id: "workspace.search",
@@ -43,13 +44,20 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
     setBusy(true);
     setAudit([]);
     setResult("Agent is planning and executing a local workspace search…");
+    const terms = [...new Set(goal.split(/[,;]|\\band\\b/gi).map((part) => part.trim()).filter((part) => part.length >= 2))].slice(0, 4);
+    const queries = terms.length ? terms : [goal.trim()];
     const plan = {
       id: String(Date.now()),
       agentId: "research",
       goal: goal.trim(),
       createdAt: Date.now(),
-      steps: [{ id: "search-1", toolId: "workspace.search", input: { query: goal.trim() } }]
+      steps: [
+        { id: "list-files", toolId: "workspace.list", input: {} },
+        ...queries.map((query, index) => ({ id: "search-" + (index + 1), toolId: "workspace.search", input: { query } }))
+      ]
     };
+    const controller = new AbortController();
+    abortRef.current = controller;
     const grant: PermissionGrant = { scope: "read_files", granted: true, grantedAt: Date.now() };
     try {
       const events: AgentAuditEvent[] = [];
@@ -93,7 +101,7 @@ const styles = StyleSheet.create({
   button: { alignSelf: "flex-start", backgroundColor: "#203B60", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, marginTop: 8 },
   buttonDisabled: { opacity: 0.45 },
   buttonText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800" },
-  output: { color: "#30425A", fontSize: 9, lineHeight: 14, marginTop: 9, fontFamily: "monospace" },
+  actions: { flexDirection: "row", alignItems: "center", gap: 8 },\n  cancelButton: { borderWidth: 1, borderColor: "#D9A2A2", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, marginTop: 8 },\n  cancelText: { color: "#A04B4B", fontSize: 9, fontWeight: "800" },\n  output: { color: "#30425A", fontSize: 9, lineHeight: 14, marginTop: 9, fontFamily: "monospace" },
   audit: { borderTopWidth: 1, borderTopColor: "#E5EAF0", marginTop: 9, paddingTop: 8 },
   auditTitle: { color: "#8793A5", fontSize: 8, fontWeight: "800" },
   auditLine: { color: "#52647C", fontSize: 8, lineHeight: 13, marginTop: 4 }
