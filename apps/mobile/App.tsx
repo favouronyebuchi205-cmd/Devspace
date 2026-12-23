@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { LocalSandbox, SandboxFile } from "../../packages/sandbox/src";
 import { ChatMessage } from "../../packages/shared/src";
@@ -32,6 +32,8 @@ export default function App() {
   const [renamePath, setRenamePath] = useState("");
   const [agentMode, setAgentMode] = useState("general");
   const [screenContext, setScreenContext] = useState("");
+  const selectedFile = files.find((file) => file.path === selectedPath);
+  const hasUnsavedChanges = !!selectedFile && draft !== selectedFile.content;
   const handleModeChange = useCallback((mode: string) => setAgentMode(mode), []);
   const applyDevelopmentProposal = useCallback((path: string, content: string) => {
     const updated = workspace.write(path, content);
@@ -118,7 +120,19 @@ export default function App() {
     setMemoryDraft("");
   };
 
-  const selectFile = (file: SandboxFile) => {
+  const selectFile = (file: SandboxFile, force = false) => {
+    const current = files.find((item) => item.path === selectedPath);
+    if (!force && current && draft !== current.content) {
+      Alert.alert("Unsaved changes", "Save your changes before switching files, or discard them and continue.", [
+        { text: "Keep editing", style: "cancel" },
+        { text: "Discard and switch", style: "destructive", onPress: () => {
+          setSelectedPath(file.path);
+          setDraft(file.content);
+          setNotice("Editing " + file.path);
+        } }
+      ]);
+      return;
+    }
     setSelectedPath(file.path);
     setDraft(file.content);
     setNotice("Editing " + file.path);
@@ -138,13 +152,20 @@ export default function App() {
     const path = newFilePath.trim() || ("notes-" + (files.length + 1) + ".md");
     try {
       if (workspace.read(path)) throw new Error("A file with that path already exists.");
-      const file = workspace.write(path, path.toLowerCase().endsWith(".html")
-        ? "<!doctype html>\\n<html>\\n<head><meta charset=\\\"utf-8\\\"><meta name=\\\"viewport\\\" content=\\\"width=device-width,initial-scale=1\\\"><title>New page</title></head>\\n<body>\\n  <h1>Hello DevSpace</h1>\\n</body>\\n</html>"
-        : path.toLowerCase().endsWith(".js") ? 'console.log("Hello from DevSpace");'
-        : "# New file\\n\\nWrite your ideas here.");
+      const lowerPath = path.toLowerCase();
+      const initialContent = lowerPath.endsWith(".html")
+        ? "<!doctype html>\\n<html>\\n<head><meta charset=\\\"utf-8\\\"><meta name=\\\"viewport\\\" content=\\\"width=device-width,initial-scale=1\\\"><title>New page</title><link rel=\\\"stylesheet\\\" href=\\\"style.css\\\"></head>\\n<body>\\n  <h1>Hello DevSpace</h1>\\n  <script src=\\\"app.js\\\"></script>\\n</body>\\n</html>"
+        : lowerPath.endsWith(".css") ? "/* DevSpace stylesheet */\\nbody { font-family: system-ui, sans-serif; margin: 2rem; }\\n"
+        : lowerPath.endsWith(".js") ? 'console.log("Hello from DevSpace");\\n'
+        : lowerPath.endsWith(".ts") ? "export {};\\n"
+        : lowerPath.endsWith(".json") ? "{\\n  \\n}\\n"
+        : lowerPath.endsWith(".svg") ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#eef3fa"/><text x="160" y="95" text-anchor="middle" fill="#203b60">DevSpace</text></svg>'
+        : lowerPath.endsWith(".txt") ? ""
+        : "# New file\\n\\nWrite your ideas here.";
+      const file = workspace.write(path, initialContent);
       setFiles(workspace.list());
       setNewFilePath("");
-      selectFile(file);
+      selectFile(file, true);
       setNotice("Created " + path + " locally.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not create file.");
@@ -158,12 +179,12 @@ export default function App() {
       if (workspace.read(nextPath)) throw new Error("A file with that path already exists.");
       const current = workspace.read(selectedPath);
       if (!current) throw new Error("The selected file no longer exists.");
-      workspace.write(nextPath, current.content);
+      workspace.write(nextPath, draft);
       workspace.remove(selectedPath);
       const updated = workspace.list();
       setFiles(updated);
       setSelectedPath(nextPath);
-      setDraft(current.content);
+      setDraft(draft);
       setRenamePath("");
       setNotice("Renamed file to " + nextPath + ".");
     } catch (error) {
@@ -180,7 +201,7 @@ export default function App() {
     try {
       const copy = workspace.write(nextPath, current.content);
       setFiles(workspace.list());
-      selectFile(copy);
+      selectFile(copy, true);
       setNotice("Duplicated file to " + nextPath + ".");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not duplicate file.");
@@ -192,11 +213,16 @@ export default function App() {
       setNotice("Keep at least one file in your workspace.");
       return;
     }
-    workspace.remove(selectedPath);
-    const remaining = workspace.list();
-    setFiles(remaining);
-    selectFile(remaining[0]);
-    setNotice("Deleted " + selectedPath);
+    Alert.alert("Delete file?", "Delete " + selectedPath + " from this local workspace?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => {
+        workspace.remove(selectedPath);
+        const remaining = workspace.list();
+        setFiles(remaining);
+        selectFile(remaining[0], true);
+        setNotice("Deleted " + selectedPath);
+      } }
+    ]);
   };
 
   return (
@@ -244,7 +270,7 @@ export default function App() {
 
         <View style={styles.editor}>
           <View style={styles.editorHeader}>
-            <View style={{ flex: 1 }}><Text style={styles.editorTitle}>{selectedPath}</Text><Text style={styles.editorSub}>LOCAL EDITOR · {draft.length} CHARACTERS</Text></View>
+            <View style={{ flex: 1 }}><Text style={styles.editorTitle}>{selectedPath}{hasUnsavedChanges ? " · UNSAVED" : ""}</Text><Text style={styles.editorSub}>LOCAL EDITOR · {draft.length} CHARACTERS</Text></View>
             <View style={styles.actions}>
               <TouchableOpacity onPress={duplicateSelectedFile} style={styles.smallButton}><Text style={styles.smallButtonText}>Copy</Text></TouchableOpacity>
               <TouchableOpacity onPress={deleteFile} style={styles.deleteButton}><Text style={styles.deleteText}>Delete</Text></TouchableOpacity>
