@@ -9,9 +9,14 @@ type NativeDeviceControl = {
   typeText(value: string): Promise<boolean>;
 };
 
-const native = Platform.OS === "android"
-  ? requireNativeModule<NativeDeviceControl>("SabiDeviceControl")
-  : null;
+let native: NativeDeviceControl | null = null;
+if (Platform.OS === "android") {
+  try {
+    native = requireNativeModule<NativeDeviceControl>("SabiDeviceControl");
+  } catch {
+    // Expo Go and builds without the custom module remain safe and show unavailable UI.
+  }
+}
 
 export const isDeviceControlAvailable = Platform.OS === "android" && native !== null;
 
