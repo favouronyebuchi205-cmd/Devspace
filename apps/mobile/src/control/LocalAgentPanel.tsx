@@ -4,12 +4,12 @@ import { runAgentPlan, type AgentTool, type AgentAuditEvent } from "../../../../
 import type { PermissionGrant } from "../../../../packages/shared/src";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
 
-type Props = { files: SandboxFile[]; permissionEnabled: boolean };
+type Props = { files: SandboxFile[]; permissionEnabled: boolean; onAudit?: (event: string, detail: string) => void };
 
 type SearchInput = { query: string };
 type SearchOutput = { path: string; excerpt: string }[];
 
-export default function LocalAgentPanel({ files, permissionEnabled }: Props) {
+export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: Props) {
   const [goal, setGoal] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState("");
@@ -55,7 +55,7 @@ export default function LocalAgentPanel({ files, permissionEnabled }: Props) {
       const events: AgentAuditEvent[] = [];
       const results = await runAgentPlan(plan, [searchTool], {
         grants: [grant],
-        onAudit: (event) => events.push(event)
+        onAudit: (event) => { events.push(event); onAudit?.("Agent " + event.outcome, event.toolId + " · " + event.detail); }
       });
       setAudit(events);
       setResult(JSON.stringify(results, null, 2));
