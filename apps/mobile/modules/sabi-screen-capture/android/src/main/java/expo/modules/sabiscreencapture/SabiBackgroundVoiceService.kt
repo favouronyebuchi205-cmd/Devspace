@@ -123,17 +123,17 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() { scheduleRestart() }
         override fun onError(error: Int) {
+          if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+            // Silence and unmatched audio are normal during an always-listening wake session.
+            consecutiveErrors = 0
+            scheduleRestart()
+            return
+          }
           if (voiceLocaleTag.equals("en-NG", ignoreCase = true) && !didRecognitionFallback) {
             didRecognitionFallback = true
             voiceLocaleTag = "en-US"
             consecutiveErrors = 0
             publishState("language_fallback", "Offline en-NG recognition is unavailable on this phone. Switching speech input to en-US; Pidgin replies remain enabled.")
-            scheduleRestart()
-            return
-          }
-          if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-            // Silence and unmatched audio are normal during an always-listening wake session.
-            consecutiveErrors = 0
             scheduleRestart()
             return
           }
