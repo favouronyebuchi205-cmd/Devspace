@@ -6,9 +6,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
   private let appGroup = "group.ai.sabi.assistant"
   private let lock = NSLock()
   private var lastOCRAt: TimeInterval = 0
+  private var stoppedForRevocation = false
 
   override func broadcastStarted(withSetupInfo setupInfo: [String : NSObject]?) {
     let defaults = UserDefaults(suiteName: appGroup)
+    guard defaults?.bool(forKey: "sabi.broadcast.allowed") == true else {
+      finishBroadcastWithError(NSError(domain: "SABI.ScreenShare", code: 1, userInfo: [NSLocalizedDescriptionKey: "Screen sharing permission is disabled in SABI AI."]))
+      return
+    }
     defaults?.set(true, forKey: "sabi.broadcast.active")
     defaults?.set("", forKey: "sabi.broadcast.latestText")
     defaults?.set(Date().timeIntervalSince1970, forKey: "sabi.broadcast.startedAt")
@@ -17,6 +22,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
   override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
     guard sampleBufferType == .video else { return }
+    let defaults = UserDefaults(suiteName: appGroup)
+    guard defaults?.bool(forKey: "sabi.broadcast.allowed") == true else {
+      if !stoppedForRevocation {
+        stoppedForRevocation = true
+        finishBroadcastWithError(NSError(domain: "SABI.ScreenShare", code: 2, userInfo: [NSLocalizedDescriptionKey: "Screen sharing permission was revoked in SABI AI."]))
+      }
+      return
+    }
     let now = Date().timeIntervalSince1970
     lock.lock()
     let shouldProcess = now - lastOCRAt >= 1.5
@@ -35,7 +48,6 @@ final class SampleHandler: RPBroadcastSampleHandler {
         .joined(separator: "\n")
         .trimmingCharacters(in: .whitespacesAndNewlines)
       guard !text.isEmpty else { return }
-      let defaults = UserDefaults(suiteName: appGroup)
       defaults?.set(String(text.prefix(12000)), forKey: "sabi.broadcast.latestText")
       defaults?.set(now, forKey: "sabi.broadcast.updatedAt")
       defaults?.synchronize()
