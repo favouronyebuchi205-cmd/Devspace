@@ -21,7 +21,8 @@ export default function ScreenCapturePanel({ permissionEnabled, onText }: Props)
       if (event.state === "stopped") { setRecognizedText(""); onText?.(""); }
     });
     const textSubscription = addScreenTextListener((event) => {
-      setRecognizedText(event.text);\n      onText?.(event.text);
+      setRecognizedText(event.text);
+      onText?.(event.text);
     });
     return () => {
       stateSubscription.remove();
