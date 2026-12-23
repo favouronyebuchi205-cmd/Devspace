@@ -126,6 +126,16 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() { scheduleRestart() }
         override fun onError(error: Int) {
+          // Android 13+ reports unavailable language packs with codes 12/13.
+          if ((error == 12 || error == 13) && !voiceLocaleTag.equals("en-US", ignoreCase = true) && !didRecognitionFallback) {
+            val requestedLanguage = voiceLocaleTag
+            didRecognitionFallback = true
+            voiceLocaleTag = "en-US"
+            consecutiveErrors = 0
+            publishState("language_fallback", "Offline speech pack for $requestedLanguage is not installed or supported. Switched speech input to en-US; selected reply language is unchanged.")
+            scheduleRestart()
+            return
+          }
           if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
             // Silence and unmatched audio are normal during an always-listening wake session.
             consecutiveErrors = 0

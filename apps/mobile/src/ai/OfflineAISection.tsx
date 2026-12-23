@@ -298,6 +298,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     setRecognizing(false);
     const errorText = (String((event as unknown as { error?: string }).error ?? "") + " " + event.message).toLowerCase();
     const isSilenceError = /no[-_ ]speech|no[-_ ]match|speech[-_ ]timeout/.test(errorText);
+    const isLanguageUnavailable = /language.*(not supported|unavailable|not available)|unsupported.*language|language[-_ ]not[-_ ]supported|language[-_ ]unavailable/.test(errorText);
     const isPermissionError = /not[-_ ]allowed|permission|not permitted/.test(errorText);
     if (isSilenceError && (wakePhraseArmedRef.current || awaitingWakeCommandRef.current)) {
       setVoiceStatus("No speech detected. Still listening for Hey SABI AI…");
@@ -313,7 +314,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       }, 450);
       return;
     }
-    if (speechLocale !== "en-US" && !isSilenceError && !isPermissionError && (wakePhraseArmedRef.current || awaitingWakeCommandRef.current || autoSubmitVoiceRef.current || voiceTestRef.current)) {
+    if (speechLocale !== "en-US" && !isPermissionError && (isLanguageUnavailable || !isSilenceError) && (wakePhraseArmedRef.current || awaitingWakeCommandRef.current || autoSubmitVoiceRef.current || voiceTestRef.current)) {
       const keepContinuous = wakePhraseArmedRef.current || awaitingWakeCommandRef.current;
       ExpoSpeechRecognitionModule.stop();
       clearSpeechSessionOwner("assistant");
