@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Alert, Linking, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert, Linking, Platform, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
 import type { PermissionScope } from "../../../../packages/shared/src";
@@ -96,6 +96,22 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
 
   const record = (event: string, detail: string) => {
     setLogs((current) => [{ id: String(Date.now()) + Math.random().toString(16).slice(2), at: Date.now(), event, detail }, ...current].slice(0, 100));
+  };
+
+  const exportActivity = async () => {
+    try {
+      const report = {
+        format: "sabi-security-activity",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        permissions: Object.fromEntries(PERMISSIONS.map(({ scope }) => [scope, !!grants[scope]])),
+        events: logs.map(({ at, event, detail }) => ({ at: new Date(at).toISOString(), event, detail }))
+      };
+      await Share.share({ title: "SABI AI security activity", message: JSON.stringify(report, null, 2) });
+      record("Activity history exported", "Local security report shared by user");
+    } catch (error) {
+      record("Activity export failed", error instanceof Error ? error.message : "Unable to export activity");
+    }
   };
 
   const togglePermission = (scope: PermissionScope, enabled: boolean) => {
@@ -290,7 +306,7 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
           <Text style={styles.optionDetail}>{entry.detail} · {new Date(entry.at).toLocaleString()}</Text>
         </View>
       )) : <Text style={styles.optionDetail}>No activity recorded yet.</Text>}
-      <TouchableOpacity onPress={() => Alert.alert("Clear activity history?", "This only clears the local audit log.", [{ text: "Cancel", style: "cancel" }, { text: "Clear", style: "destructive", onPress: () => setLogs([]) }])} style={styles.clear}><Text style={styles.rejectText}>Clear activity history</Text></TouchableOpacity>
+      <View style={styles.actionRow}><TouchableOpacity onPress={() => void exportActivity()} style={styles.primary}><Text style={styles.primaryText}>Export security report</Text></TouchableOpacity><TouchableOpacity onPress={() => Alert.alert("Clear activity history?", "This only clears the local audit log.", [{ text: "Cancel", style: "cancel" }, { text: "Clear", style: "destructive", onPress: () => setLogs([]) }])} style={styles.clear}><Text style={styles.rejectText}>Clear history</Text></TouchableOpacity></View>
     </View>
   );
 }
