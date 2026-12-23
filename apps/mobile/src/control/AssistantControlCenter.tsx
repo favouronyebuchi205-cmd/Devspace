@@ -15,7 +15,7 @@ import LocalAgentPanel from "./LocalAgentPanel";
 type Props = {
   files: SandboxFile[];
   onApplyProposal: (path: string, content: string) => void;
-  onModeChange: (mode: string) => void;
+  onModeChange: (mode: string) => void;\n  onScreenText: (text: string) => void;
 };
 
 type LogEntry = { id: string; at: number; event: string; detail: string };
@@ -39,7 +39,7 @@ const AGENTS = [
   { id: "planner", name: "Planning agent", description: "Breaks goals into steps, checklists and milestones." }
 ];
 
-export default function AssistantControlCenter({ files, onApplyProposal, onModeChange }: Props) {
+export default function AssistantControlCenter({ files, onApplyProposal, onModeChange, onScreenText }: Props) {
   const [grants, setGrants] = useState<Partial<Record<PermissionScope, boolean>>>({});
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [proposals, setProposals] = useState<Proposal[]>([]);
@@ -213,7 +213,7 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
 
       <Text style={styles.section}>SCREEN ACCESS</Text>
       <Text style={styles.optionDetail}>Your screen-access preference is controlled above. Screen capture requires a separate Android system approval each time. Captured frames are processed locally for OCR and are not saved or uploaded by this feature.</Text>
-      {Platform.OS === "ios" ? <IOSScreenCapturePanel permissionEnabled={!!grants.screen_access} /> : <ScreenCapturePanel permissionEnabled={!!grants.screen_access} />}
+      {Platform.OS === "ios" ? <IOSScreenCapturePanel permissionEnabled={!!grants.screen_access} onText={onScreenText} /> : <ScreenCapturePanel permissionEnabled={!!grants.screen_access} onText={onScreenText} />}
 
       <Text style={styles.section}>IOS ASSISTANT INTEGRATION</Text>
       <SiriAssistantPanel />
