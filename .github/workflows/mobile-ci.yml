@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sabi-feature-validation-v2-${{ github.ref }}
+  group: sabi-feature-validation-v3-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
