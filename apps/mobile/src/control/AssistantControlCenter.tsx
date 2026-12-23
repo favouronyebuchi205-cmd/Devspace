@@ -60,10 +60,28 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
       if (raw) {
         try {
           const saved = JSON.parse(raw) as { grants?: Partial<Record<PermissionScope, boolean>>; logs?: LogEntry[]; proposals?: Proposal[]; mode?: string };
-          setGrants(saved.grants ?? {});
-          setLogs(saved.logs ?? []);
-          setProposals(saved.proposals ?? []);
-          if (saved.mode) { setMode(saved.mode); onModeChange(saved.mode); }
+          const safeGrants = Object.fromEntries(
+            Object.entries(saved.grants ?? {}).filter(([scope, value]) =>
+              PERMISSIONS.some((permission) => permission.scope === scope) && typeof value === "boolean"
+            )
+          ) as Partial<Record<PermissionScope, boolean>>;
+          const safeLogs = Array.isArray(saved.logs) ? saved.logs.filter((entry) =>
+            entry && typeof entry.id === "string" && Number.isFinite(entry.at) &&
+            typeof entry.event === "string" && typeof entry.detail === "string"
+          ).slice(0, 100) : [];
+          const safeProposals = Array.isArray(saved.proposals) ? saved.proposals.filter((proposal) =>
+            proposal && typeof proposal.id === "string" && typeof proposal.path === "string" &&
+            typeof proposal.content === "string" && typeof proposal.note === "string" &&
+            ["pending", "approved", "rejected", "applied"].includes(proposal.status) &&
+            Number.isFinite(proposal.createdAt)
+          ) : [];
+          setGrants(safeGrants);
+          setLogs(safeLogs);
+          setProposals(safeProposals);
+          if (saved.mode && AGENTS.some((agent) => agent.id === saved.mode)) {
+            setMode(saved.mode);
+            onModeChange(saved.mode);
+          }
         } catch { /* Keep safe defaults when local state is corrupt. */ }
       }
       setLoaded(true);
