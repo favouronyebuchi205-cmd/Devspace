@@ -19,6 +19,10 @@ on:
       - ".github/workflows/mobile-ci.yml"
   workflow_dispatch:
 
+concurrency:
+  group: mobile-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
