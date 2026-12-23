@@ -68,7 +68,6 @@ jobs:
           python -c "import plistlib; plistlib.load(open('apps/mobile/ios/SabiScreenBroadcast/Info.plist', 'rb')); plistlib.load(open('apps/mobile/ios/SabiScreenBroadcast/SabiScreenBroadcast.entitlements', 'rb'))"
 
   android-debug-build:
-    if: github.event_name == 'workflow_dispatch'
     needs: feature-validation
     runs-on: ubuntu-latest
     steps:
