@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "TraceGuard AI",
+    "slug": "traceguard-ai",
+    "scheme": "traceguard",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.devspace.traceguard",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "TraceGuard uses your location only when you tap Share current location to update your own registered device."
+      }
+    },
+    "android": {
+      "package": "com.devspace.traceguard"
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "TraceGuard uses your location only when you tap Share current location."
+        }
+      ]
+    ]
+  }
+}
