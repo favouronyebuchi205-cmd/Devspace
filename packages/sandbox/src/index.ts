@@ -13,7 +13,11 @@ export interface SandboxLimits {
 export const DEFAULT_SANDBOX_LIMITS: SandboxLimits = {
   maxFileBytes: 512_000,
   maxProjectBytes: 5_000_000,
-  allowedExtensions: [".html", ".css", ".js", ".jsx", ".ts", ".tsx", ".json", ".md", ".txt", ".svg"]
+  allowedExtensions: [
+    ".html", ".css", ".js", ".jsx", ".ts", ".tsx", ".json", ".md", ".mdx", ".txt", ".svg",
+    ".py", ".java", ".kt", ".swift", ".xml", ".yml", ".yaml", ".toml", ".sql", ".sh",
+    ".gradle", ".properties", ".csv", ".ini", ".config", ".gitignore", ".example"
+  ]
 };
 
 export function validateSandboxPath(path: string): boolean {
