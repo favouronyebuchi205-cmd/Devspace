@@ -12,7 +12,8 @@ import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-class SabiDeviceControlModule : Module() {\n  private var pendingContactPromise: Promise? = null
+class SabiDeviceControlModule : Module() {
+  private var pendingContactPromise: Promise? = null
   override fun definition() = ModuleDefinition {
     Name("SabiDeviceControl")
 
