@@ -22,8 +22,8 @@ export default function IOSScreenCapturePanel({ permissionEnabled, onText }: Pro
       if (event.state === "stopped") { setText(""); onText?.(""); }
     });
     const textSub = addIOSScreenTextListener((event) => { setText(event.text); onText?.(event.text); });
-    return () => { stateSub.remove(); textSub.remove(); };
-  }, []);
+    return () => { stateSub.remove(); textSub.remove(); onText?.(""); };
+  }, [onText]);
 
   const start = () => {
     if (!permissionEnabled) {
