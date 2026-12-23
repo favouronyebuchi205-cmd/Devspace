@@ -84,6 +84,10 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [autoSpeakLoaded, setAutoSpeakLoaded] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("Voice input uses on-device speech recognition when supported.");
+  const wakePhraseArmedRef = useRef(false);
+  const awaitingWakeCommandRef = useRef(false);
+  const autoSubmitVoiceRef = useRef(false);
+  const submitVoiceCommandRef = useRef<(value: string) => void>(() => undefined);
   const contextRef = useRef<LlamaContext | null>(null);
   const stopRequestedRef = useRef(false);
   const downloadTaskRef = useRef<ResumableDownload | null>(null);
@@ -106,28 +110,50 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   }, [autoSpeak, autoSpeakLoaded]);
 
   useSpeechRecognitionEvent("start", () => { if (getSpeechSessionOwner() !== "assistant") return; setRecognizing(true); setVoiceStatus(wakePhraseMode ? "Listening for “Hey SABI AI” in the foreground…" : "Listening on this device…"); });
-  useSpeechRecognitionEvent("end", () => { if (getSpeechSessionOwner() !== "assistant") return; setRecognizing(false); setWakePhraseMode(false); clearSpeechSessionOwner("assistant"); });
+  useSpeechRecognitionEvent("end", () => {
+    if (getSpeechSessionOwner() !== "assistant") return;
+    setRecognizing(false);
+    setWakePhraseMode(false);
+    wakePhraseArmedRef.current = false;
+    awaitingWakeCommandRef.current = false;
+    autoSubmitVoiceRef.current = false;
+    clearSpeechSessionOwner("assistant");
+  });
   useSpeechRecognitionEvent("result", (event) => {
     if (getSpeechSessionOwner() !== "assistant") return;
-    const transcript = event.results[0]?.transcript;
-    if (transcript && event.isFinal) {
-      if (wakePhraseMode) {
-        const phraseIndex = transcript.toLowerCase().indexOf("hey sabi ai");
-        if (phraseIndex < 0) {
-          setVoiceStatus("Listening for “Hey SABI AI” while the app stays open…");
-          return;
-        }
-        const command = transcript.slice(phraseIndex + "hey sabi ai".length).trim();
-        if (command) setDraft((current) => current.trim() ? current.trimEnd() + " " + command : command);
-        setWakePhraseMode(false);
-        setVoiceStatus(command
-          ? "Wake phrase detected. Review your command, then send it to Qwen."
-          : "Wake phrase detected. Speak your command now, then tap Stop listening.");
+    const transcript = event.results[0]?.transcript?.trim();
+    if (!transcript || !event.isFinal) return;
+    if (wakePhraseArmedRef.current) {
+      const phraseIndex = transcript.toLowerCase().indexOf("hey sabi ai");
+      if (phraseIndex < 0) {
+        setVoiceStatus("Listening for “Hey SABI AI” while the app stays open…");
         return;
       }
-      setDraft((current) => current.trim() ? current.trimEnd() + " " + transcript : transcript);
-      setVoiceStatus("Voice captured. Review the text, then send it to Qwen.");
+      const command = transcript.slice(phraseIndex + "hey sabi ai".length).trim();
+      wakePhraseArmedRef.current = false;
+      setWakePhraseMode(false);
+      if (command) {
+        setVoiceStatus("Wake phrase detected. Sending your command to the offline brain…");
+        submitVoiceCommandRef.current(command);
+      } else {
+        awaitingWakeCommandRef.current = true;
+        setVoiceStatus("Wake phrase detected. Listening for your command…");
+      }
+      return;
     }
+    if (awaitingWakeCommandRef.current) {
+      awaitingWakeCommandRef.current = false;
+      setVoiceStatus("Command captured. Sending it to the offline brain…");
+      submitVoiceCommandRef.current(transcript);
+      return;
+    }
+    if (autoSubmitVoiceRef.current) {
+      setVoiceStatus("Voice command captured. Sending it to the offline brain…");
+      submitVoiceCommandRef.current(transcript);
+      return;
+    }
+    setDraft((current) => current.trim() ? current.trimEnd() + " " + transcript : transcript);
+    setVoiceStatus("Voice captured. Review the text, then send it to Qwen.");
   });
   useSpeechRecognitionEvent("error", (event) => {
     if (getSpeechSessionOwner() !== "assistant") return;
@@ -146,6 +172,9 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       if (nextState !== "active" && getSpeechSessionOwner() === "assistant") {
         ExpoSpeechRecognitionModule.stop();
         clearSpeechSessionOwner("assistant");
+        wakePhraseArmedRef.current = false;
+        awaitingWakeCommandRef.current = false;
+        autoSubmitVoiceRef.current = false;
         setRecognizing(false);
         setWakePhraseMode(false);
         setVoiceStatus("Voice listening stopped because SABI AI left the foreground.");
@@ -158,6 +187,9 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         ExpoSpeechRecognitionModule.stop();
         clearSpeechSessionOwner("assistant");
       }
+      wakePhraseArmedRef.current = false;
+      awaitingWakeCommandRef.current = false;
+      autoSubmitVoiceRef.current = false;
     };
   }, []);
 
@@ -188,6 +220,9 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         return;
       }
       setSpeechSessionOwner("assistant");
+      autoSubmitVoiceRef.current = true;
+      wakePhraseArmedRef.current = false;
+      awaitingWakeCommandRef.current = false;
       ExpoSpeechRecognitionModule.start({ lang: "en-US", interimResults: false, continuous: false, requiresOnDeviceRecognition: true, addsPunctuation: true });
     } catch (e) {
       clearSpeechSessionOwner("assistant");
@@ -208,6 +243,9 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         return;
       }
       setSpeechSessionOwner("assistant");
+      autoSubmitVoiceRef.current = true;
+      awaitingWakeCommandRef.current = false;
+      wakePhraseArmedRef.current = true;
       setWakePhraseMode(true);
       setVoiceStatus("Listening for “Hey SABI AI” in the foreground. Keep SABI AI open; this is not background wake-word listening.");
       ExpoSpeechRecognitionModule.start({
@@ -225,6 +263,9 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   };
 
   const stopListening = () => {
+    wakePhraseArmedRef.current = false;
+    awaitingWakeCommandRef.current = false;
+    autoSubmitVoiceRef.current = false;
     setWakePhraseMode(false);
     clearSpeechSessionOwner("assistant");
     ExpoSpeechRecognitionModule.stop();
@@ -506,8 +547,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     ]);
   };
 
-  const send = async () => {
-    const prompt = draft.trim();
+  const send = async (overridePrompt?: string) => {
+    const prompt = (overridePrompt ?? draft).trim();
     const context = contextRef.current;
     if (!prompt || generating) return;
     if (!context || loadedModelId !== activeModelId) {
@@ -559,11 +600,21 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       workspaceContext,
       screenBlock
     ].join("\n\n");
-    const recent = history.slice(-6).map((item) => ({ role: item.role, content: item.content.slice(0, 800) }));
+    const recent = history.slice(-12).map((item) => ({ role: item.role, content: item.content.slice(0, 650) }));
+    const recallTerms = Array.from(new Set(prompt.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length >= 3)));
+    const recalled = messages
+      .map((item) => ({ item, score: recallTerms.reduce((total, term) => total + (item.content.toLowerCase().includes(term) ? 1 : 0), 0) }))
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score || b.item.createdAt - a.item.createdAt)
+      .slice(0, 4)
+      .map(({ item }) => ({ role: item.role, content: item.content.slice(0, 500) }));
+    const recallBlock = recalled.length
+      ? "Relevant earlier conversation recall (local chat history; use only when relevant):\\n" + recalled.map((item) => item.role.toUpperCase() + ": " + item.content).join("\\n")
+      : "No matching older conversation was found in local chat history.";
     try {
       await context.completion(
         {
-          messages: [{ role: "system", content: systemPrompt }, ...recent],
+          messages: [{ role: "system", content: systemPrompt + "\\n\\n" + recallBlock }, ...recent],
           n_predict: 180,
           temperature: 0.7,
           top_p: 0.9,
@@ -578,7 +629,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         }
       );
       setStatus(stopRequestedRef.current ? "Generation stopped · ready" : "Ready · running locally");
-      if (autoSpeak && !stopRequestedRef.current && generatedText.trim()) Speech.speak(generatedText.trim(), { language: "en-US", rate: 0.95 });
+      if (autoSpeak && !stopRequestedRef.current && generatedText.trim() && AppState.currentState === "active") Speech.speak(generatedText.trim(), { language: "en-US", rate: 0.95 });
     } catch (e) {
       if (stopRequestedRef.current) {
         setStatus("Generation stopped · ready");
@@ -595,6 +646,11 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     }
   };
 
+  submitVoiceCommandRef.current = (value: string) => {
+    setDraft(value);
+    setTimeout(() => { void send(value); }, 0);
+  };
+
   return (
     <View style={styles.card}>
       <View style={styles.titleRow}>
@@ -608,7 +664,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
           </Text>
         </View>
       </View>
-      <Text style={styles.description}>Choose a downloadable GGUF model. Once loaded, chat generation runs on this phone without an API key.</Text>
+      <Text style={styles.description}>Choose a downloadable GGUF model. Once loaded, chat generation runs on this phone without an API key. Voice commands are transcribed on-device and sent directly to this local model; recent and relevant saved chat history is recalled locally.</Text>
 
       <Text style={styles.label}>AVAILABLE MODEL</Text>
       {MODELS.map((model) => {
