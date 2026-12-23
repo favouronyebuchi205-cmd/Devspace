@@ -38,7 +38,12 @@ const AGENTS = [
   { id: "research", name: "Research analyst", description: "Organises local notes and explains what can be established offline." },
   { id: "developer", name: "Developer agent", description: "Reviews selected workspace code and proposes changes." },
   { id: "writer", name: "Writing assistant", description: "Drafts, rewrites and structures content." },
-  { id: "planner", name: "Planning agent", description: "Breaks goals into steps, checklists and milestones." }
+  { id: "planner", name: "Planning agent", description: "Breaks goals into steps, checklists and milestones." },
+  { id: "tutor", name: "Learning tutor", description: "Teaches a topic step by step, checks understanding and gives practice." },
+  { id: "analyst", name: "Data analyst", description: "Explains supplied tables, numbers, trends and assumptions." },
+  { id: "device", name: "Device assistant", description: "Plans phone actions and asks before any sensitive action." },
+  { id: "screen", name: "Screen assistant", description: "Explains user-approved screen text and suggests next steps." },
+  { id: "memory", name: "Memory assistant", description: "Uses only user-approved local memory and helps organise it." }
 ];
 
 export default function AssistantControlCenter({ files, onApplyProposal, onModeChange, onScreenText, onWorkspaceReadPermissionChange }: Props) {
