@@ -40,6 +40,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
   private var wakeLock: PowerManager.WakeLock? = null
   private var voiceLocaleTag = "en-US"
   private var didRecognitionFallback = false
+  private var pendingSpeech: Pair<String, String?>? = null
 
   override fun onCreate() {
     super.onCreate()
@@ -200,9 +201,8 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     try {
       recognizer?.cancel()
       if (!ttsReady) {
-        publishState("speech_unavailable", "The device text-to-speech engine is not ready.")
-        awaitingAppResponse = false
-        scheduleRestart()
+        pendingSpeech = Pair(value, languageTag)
+        publishState("speech_initializing", "Preparing the phone text-to-speech engine…")
         return
       }
       val languageResult = tts?.setLanguage(Locale.forLanguageTag(voiceLocaleTag)) ?: TextToSpeech.LANG_NOT_SUPPORTED
@@ -227,6 +227,16 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
         @Deprecated("Deprecated in Java")
         override fun onError(utteranceId: String?) { handler.post { awaitingAppResponse = false; if (running) startRecognizer() } }
       })
+      handler.post {
+        val queued = pendingSpeech
+        pendingSpeech = null
+        if (queued != null && running) speak(queued.first, queued.second)
+      }
+    } else {
+      pendingSpeech = null
+      awaitingAppResponse = false
+      publishState("speech_unavailable", "The phone text-to-speech engine could not initialize. Check its installed voice data.")
+      if (running) scheduleRestart()
     }
   }
 
@@ -241,6 +251,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     serviceActive = false
     waitingForCommand = false
     awaitingAppResponse = false
+    pendingSpeech = null
     handler.removeCallbacksAndMessages(null)
     try { recognizer?.cancel() } catch (_: Exception) {}
     try { recognizer?.destroy() } catch (_: Exception) {}
