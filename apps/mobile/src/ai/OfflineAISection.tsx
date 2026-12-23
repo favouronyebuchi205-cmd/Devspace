@@ -139,6 +139,10 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState !== "active") {
+        // Do not let spoken replies continue after SABI leaves the foreground.
+        void Speech.stop();
+      }
       if (nextState !== "active" && getSpeechSessionOwner() === "assistant") {
         ExpoSpeechRecognitionModule.stop();
         clearSpeechSessionOwner("assistant");
@@ -149,6 +153,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     });
     return () => {
       subscription.remove();
+      void Speech.stop();
       if (getSpeechSessionOwner() === "assistant") {
         ExpoSpeechRecognitionModule.stop();
         clearSpeechSessionOwner("assistant");
