@@ -178,8 +178,14 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
       }
       recognizer?.startListening(request)
     } catch (error: Exception) {
-      publishState("error", error.message ?: "Could not start on-device speech recognition.")
-      scheduleRestart()
+      consecutiveErrors += 1
+      if (consecutiveErrors >= 5) {
+        stopVoiceService()
+        publishState("error", error.message ?: "On-device speech recognition repeatedly failed to start.")
+      } else {
+        publishState("error", error.message ?: "Could not start on-device speech recognition.")
+        scheduleRestart()
+      }
     }
   }
 
@@ -236,7 +242,12 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
         tts?.language = Locale.US
         publishState("language_fallback", "The selected spoken voice is unavailable. Using the installed English voice; the assistant's selected-language wording is preserved.")
       }
-      tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "sabi-background-reply")
+      val speakResult = tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "sabi-background-reply")
+      if (speakResult == TextToSpeech.ERROR) {
+        awaitingAppResponse = false
+        publishState("speech_unavailable", "The installed text-to-speech engine rejected this reply. Check its voice data and default engine.")
+        scheduleRestart()
+      }
     } catch (error: Exception) {
       publishState("error", error.message ?: "Background speech output failed.")
       awaitingAppResponse = false
