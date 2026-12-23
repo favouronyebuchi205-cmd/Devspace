@@ -40,7 +40,8 @@ export default function MessagingPanel({ permissionEnabled, onAudit }: Props) {
   const enable = async () => {
     try {
       await openNotificationAccessSettings();
-      setStatus("Enable SABI AI message notifications in Android Settings, then return here.");\n      onAudit?.("Messaging access settings opened", "Android notification access requested");
+      setStatus("Enable SABI AI message notifications in Android Settings, then return here.");
+      onAudit?.("Messaging access settings opened", "Android notification access requested");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not open notification access settings.");
     }
@@ -58,7 +59,8 @@ export default function MessagingPanel({ permissionEnabled, onAudit }: Props) {
       { text: "Send reply", onPress: () => {
         void replyToNotification(item.key, draft)
           .then((ok) => {
-            setStatus(ok ? "Reply submitted to the messaging app." : "The messaging app did not accept this quick reply.");\n            onAudit?.(ok ? "Message reply submitted" : "Message reply failed", item.packageName + " · reply text not logged");
+            setStatus(ok ? "Reply submitted to the messaging app." : "The messaging app did not accept this quick reply.");
+            onAudit?.(ok ? "Message reply submitted" : "Message reply failed", item.packageName + " · reply text not logged");
             if (ok) setDrafts((current) => ({ ...current, [item.key]: "" }));
             refresh();
           })
