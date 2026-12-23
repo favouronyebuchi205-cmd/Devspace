@@ -30,17 +30,6 @@ const MODELS: ModelDefinition[] = [
     description: "Best first install for low-memory Android phones."
   },
   {
-    id: "smollm2-036b-q4",
-    name: "SmolLM2 360M Instruct",
-    family: "SmolLM2",
-    quantization: "Q4_K_M",
-    sizeLabel: "~271 MB",
-    filename: "SmolLM2-360M-Instruct-Q4_K_M.gguf",
-    url: "https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf",
-    recommended: false,
-    description: "Smaller Apache-2.0 model for very constrained devices; English-focused."
-  },
-  {
     id: "qwen25-05b-q2",
     name: "Qwen2.5 0.5B Instruct",
     family: "Qwen",
