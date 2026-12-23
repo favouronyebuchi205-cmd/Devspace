@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import android.text.TextUtils
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
@@ -58,6 +59,37 @@ class SabiDeviceControlModule : Module() {
     AsyncFunction("typeText") { value: String ->
       val service = SabiAccessibilityService.active ?: throw Exception("Enable SABI AI Accessibility in Android Settings first.")
       service.typeIntoFocusedField(value)
+    }
+
+    AsyncFunction("openNotificationAccessSettings") {
+      val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
+      context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      true
+    }
+
+    Function("isNotificationAccessEnabled") {
+      val context = appContext.reactContext ?: return@Function false
+      val expected = ComponentName(context, SabiNotificationListenerService::class.java).flattenToString()
+      val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return@Function false
+      enabled.split(":").any { it.equals(expected, ignoreCase = true) }
+    }
+
+    Function("getRecentMessageNotifications") {
+      SabiNotificationListenerService.snapshot().map { item ->
+        mapOf(
+          "key" to item.key,
+          "packageName" to item.packageName,
+          "title" to item.title,
+          "text" to item.text,
+          "postedAt" to item.postedAt,
+          "canReply" to true
+        )
+      }
+    }
+
+    AsyncFunction("replyToNotification") { key: String, text: String ->
+      if (text.isBlank() || text.length > 4000) throw Exception("Reply text is empty or too long.")
+      SabiNotificationListenerService.sendReply(key, text)
     }
   }
 }
