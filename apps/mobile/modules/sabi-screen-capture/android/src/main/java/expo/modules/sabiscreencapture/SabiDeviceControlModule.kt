@@ -1,0 +1,59 @@
+package expo.modules.sabiscreencapture
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import android.text.TextUtils
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+
+class SabiDeviceControlModule : Module() {
+  override fun definition() = ModuleDefinition {
+    Name("SabiDeviceControl")
+
+    AsyncFunction("openAccessibilitySettings") {
+      val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
+      val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      context.startActivity(intent)
+      true
+    }
+
+    Function("isAccessibilityEnabled") {
+      val context = appContext.reactContext ?: return@Function false
+      val expected = ComponentName(context, SabiAccessibilityService::class.java).flattenToString()
+      val enabled = Settings.Secure.getInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
+      if (!enabled) return@Function false
+      val services = Settings.Secure.getString(
+        context.contentResolver,
+        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+      ) ?: return@Function false
+      TextUtils.SimpleStringSplitter(':').run {
+        setString(services)
+        var found = false
+        while (hasNext()) {
+          if (next().equals(expected, ignoreCase = true)) found = true
+        }
+        found
+      }
+    }
+
+    AsyncFunction("performGlobalAction") { action: String ->
+      val service = SabiAccessibilityService.active ?: throw Exception("Enable SABI AI Accessibility in Android Settings first.")
+      service.performSabiGlobalAction(action)
+    }
+
+    AsyncFunction("tap") { x: Double, y: Double ->
+      val service = SabiAccessibilityService.active ?: throw Exception("Enable SABI AI Accessibility in Android Settings first.")
+      if (x < 0 || y < 0 || x > 100000 || y > 100000) throw Exception("Tap coordinates are outside the allowed range.")
+      val promise = kotlinx.coroutines.CompletableDeferred<Boolean>()
+      service.tapScreen(x.toFloat(), y.toFloat()) { promise.complete(it) }
+      promise.await()
+    }
+
+    AsyncFunction("typeText") { value: String ->
+      val service = SabiAccessibilityService.active ?: throw Exception("Enable SABI AI Accessibility in Android Settings first.")
+      service.typeIntoFocusedField(value)
+    }
+  }
+}
