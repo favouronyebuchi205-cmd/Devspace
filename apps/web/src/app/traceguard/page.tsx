@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Activity, AlertTriangle, ArrowUpRight, Bot, Check, Clock3, Crosshair, FileText, Laptop, LocateFixed, MapPin, Plus, RefreshCw, Search, ShieldCheck, Smartphone, Users, X } from "lucide-react";
+import { Activity, AlertTriangle, ArrowUpRight, Bot, Crosshair, FileText, Laptop, LocateFixed, MapPin, Plus, RefreshCw, Search, ShieldCheck, Smartphone, Users, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import styles from "./traceguard.module.css";
 
