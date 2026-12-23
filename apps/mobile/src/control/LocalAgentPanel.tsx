@@ -44,7 +44,7 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
     setBusy(true);
     setAudit([]);
     setResult("Agent is planning and executing a local workspace search…");
-    const terms = [...new Set(goal.split(/[,;]|\\band\\b/gi).map((part) => part.trim()).filter((part) => part.length >= 2))].slice(0, 4);
+    const terms = [...new Set(goal.split(/[,;]|\band\b/gi).map((part) => part.trim()).filter((part) => part.length >= 2))].slice(0, 4);
     const queries = terms.length ? terms : [goal.trim()];
     const plan = {
       id: String(Date.now()),
