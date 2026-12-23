@@ -39,15 +39,15 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
       return;
     }
     const rules: { pattern: RegExp; severity: "high" | "medium" | "info"; rule: string }[] = [
-      { pattern: /(?:api[_-]?key|client[_-]?secret|access[_-]?token)\\s*[:=]\\s*["'][^"']{8,}["']/i, severity: "high", rule: "Possible hard-coded credential" },
-      { pattern: /\\beval\\s*\\(|new\\s+Function\\s*\\(/, severity: "medium", rule: "Dynamic code execution" },
+      { pattern: /(?:api[_-]?key|client[_-]?secret|access[_-]?token)\s*[:=]\s*["'][^"']{8,}["']/i, severity: "high", rule: "Possible hard-coded credential" },
+      { pattern: /\beval\s*\(|new\s+Function\s*\(/, severity: "medium", rule: "Dynamic code execution" },
       { pattern: /dangerouslySetInnerHTML/, severity: "medium", rule: "Raw HTML injection sink" },
-      { pattern: /\\bfetch\\s*\\(/, severity: "info", rule: "Network request" },
-      { pattern: /\\b(TODO|FIXME)\\b/, severity: "info", rule: "Unfinished work marker" }
+      { pattern: /\bfetch\s*\(/, severity: "info", rule: "Network request" },
+      { pattern: /\b(TODO|FIXME)\b/, severity: "info", rule: "Unfinished work marker" }
     ];
     const findings: typeof scanFindings = [];
     for (const file of files) {
-      const lines = file.content.split("\\n");
+      const lines = file.content.split("\n");
       lines.forEach((line, index) => {
         for (const rule of rules) {
           if (rule.pattern.test(line)) {
