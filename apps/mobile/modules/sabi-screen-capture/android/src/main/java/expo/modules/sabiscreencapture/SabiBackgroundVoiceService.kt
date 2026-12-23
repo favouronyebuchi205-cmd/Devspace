@@ -112,7 +112,10 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
       recognizer?.destroy()
       recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
       recognizer?.setRecognitionListener(object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) { publishState("listening", if (waitingForCommand) "Listening for your command." else "Listening for Hey SABI AI.") }
+        override fun onReadyForSpeech(params: Bundle?) {
+          consecutiveErrors = 0
+          publishState("listening", if (waitingForCommand) "Listening for your command." else "Listening for Hey SABI AI.")
+        }
         override fun onBeginningOfSpeech() {}
         override fun onRmsChanged(rmsdB: Float) {}
         override fun onBufferReceived(buffer: ByteArray?) {}
@@ -123,6 +126,12 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
             voiceLocaleTag = "en-US"
             consecutiveErrors = 0
             publishState("language_fallback", "Offline en-NG recognition is unavailable on this phone. Switching speech input to en-US; Pidgin replies remain enabled.")
+            scheduleRestart()
+            return
+          }
+          if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+            // Silence and unmatched audio are normal during an always-listening wake session.
+            consecutiveErrors = 0
             scheduleRestart()
             return
           }
