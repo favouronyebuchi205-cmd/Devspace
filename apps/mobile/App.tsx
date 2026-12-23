@@ -30,8 +30,16 @@ export default function App() {
     let active = true;
     const restore = async () => {
       try {
-        const saved = await AsyncStorage.getItem(STORAGE_KEY);
+        const [saved, savedChats, savedMemories] = await Promise.all([AsyncStorage.getItem(STORAGE_KEY), AsyncStorage.getItem(CHAT_KEY), AsyncStorage.getItem(MEMORY_KEY)]);
         if (!active) return;
+        if (savedChats) {
+          const parsedChats: unknown = JSON.parse(savedChats);
+          if (Array.isArray(parsedChats)) setMessages(parsedChats as ChatMessage[]);
+        }
+        if (savedMemories) {
+          const parsedMemories: unknown = JSON.parse(savedMemories);
+          if (Array.isArray(parsedMemories) && parsedMemories.every((item) => typeof item === "string")) setMemories(parsedMemories as string[]);
+        }
         if (saved) {
           const parsed: unknown = JSON.parse(saved);
           if (Array.isArray(parsed)) {
@@ -69,7 +77,13 @@ export default function App() {
       }
     };
     void persist();
-  }, [files, hydrated]);\n\n  useEffect(() => {\n    if (!hydrated) return;\n    void AsyncStorage.setItem(CHAT_KEY, JSON.stringify(messages)).catch(() => setNotice("Chat history could not be saved."));\n  }, [messages, hydrated]);\n\n  useEffect(() => {\n    if (!hydrated) return;\n    void AsyncStorage.setItem(MEMORY_KEY, JSON.stringify(memories)).catch(() => setNotice("Local memory could not be saved."));\n  }, [memories, hydrated]);\n\n  const sendMessage = () => {\n    const content = chatDraft.trim();\n    if (!content) return;\n    setMessages((current) => [...current, { id: String(Date.now()) + "-" + current.length, role: "user", content, createdAt: Date.now() }]);\n    setChatDraft("");\n  };\n\n  const addMemory = () => {\n    const value = memoryDraft.trim();\n    if (!value) return;\n    setMemories((current) => [...current, value]);\n    setMemoryDraft("");\n  };
+  }, [files, hydrated]);
+
+  useEffect(() => {\n    if (!hydrated) return;\n    void AsyncStorage.setItem(CHAT_KEY, JSON.stringify(messages)).catch(() => setNotice("Chat history could not be saved."));\n  }, [messages, hydrated]);
+
+  useEffect(() => {\n    if (!hydrated) return;\n    void AsyncStorage.setItem(MEMORY_KEY, JSON.stringify(memories)).catch(() => setNotice("Local memory could not be saved."));\n  }, [memories, hydrated]);
+
+  const sendMessage = () => {\n    const content = chatDraft.trim();\n    if (!content) return;\n    setMessages((current) => [...current, { id: String(Date.now()) + "-" + current.length, role: "user", content, createdAt: Date.now() }]);\n    setChatDraft("");\n  };\n\n  const addMemory = () => {\n    const value = memoryDraft.trim();\n    if (!value) return;\n    setMemories((current) => [...current, value]);\n    setMemoryDraft("");\n  };
 
   const selectFile = (file: SandboxFile) => {
     setSelectedPath(file.path);
@@ -168,6 +182,36 @@ export default function App() {
             style={styles.codeInput}
           />
           <Text style={styles.notice}>{notice}</Text>
+        </View>
+
+        <View style={styles.featureCard}>
+          <Text style={styles.section}>SABI AI CONVERSATION HISTORY</Text>
+          <Text style={styles.cardDetail}>Messages are saved on this device. The offline AI model is not connected yet, so this section stores messages but does not generate AI replies.</Text>
+          {messages.length === 0 ? <Text style={styles.emptyText}>No saved messages yet.</Text> : messages.map((message) => (
+            <View key={message.id} style={styles.messageBubble}>
+              <Text style={styles.messageRole}>YOU · {new Date(message.createdAt).toLocaleString()}</Text>
+              <Text style={styles.messageText}>{message.content}</Text>
+            </View>
+          ))}
+          <TextInput value={chatDraft} onChangeText={setChatDraft} placeholder="Write a message to save..." multiline style={styles.chatInput} />
+          <View style={styles.sectionRow}>
+            <TouchableOpacity style={styles.saveButton} onPress={sendMessage}><Text style={styles.saveText}>Save message</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.deleteButton} onPress={() => setMessages([])}><Text style={styles.deleteText}>Clear history</Text></TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={styles.featureCard}>
+          <Text style={styles.section}>LOCAL MEMORY CONTROLS</Text>
+          <Text style={styles.cardDetail}>Add notes for SABI AI to use when its local model is connected. Notes remain on this device. Remove any note or clear all notes whenever you want.</Text>
+          <TextInput value={memoryDraft} onChangeText={setMemoryDraft} placeholder="Add a memory note..." multiline style={styles.chatInput} />
+          <TouchableOpacity style={styles.saveButton} onPress={addMemory}><Text style={styles.saveText}>+ Add memory</Text></TouchableOpacity>
+          {memories.length === 0 ? <Text style={styles.emptyText}>No local memory notes saved.</Text> : memories.map((memory, index) => (
+            <View key={String(index) + memory} style={styles.memoryRow}>
+              <Text style={styles.memoryText}>{memory}</Text>
+              <TouchableOpacity onPress={() => setMemories((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Text style={styles.deleteText}>Remove</Text></TouchableOpacity>
+            </View>
+          ))}
+          {memories.length > 0 ? <TouchableOpacity onPress={() => setMemories([])} style={styles.clearMemory}><Text style={styles.deleteText}>Clear all local memory</Text></TouchableOpacity> : null}
         </View>
 
         <View style={styles.nextCard}>
