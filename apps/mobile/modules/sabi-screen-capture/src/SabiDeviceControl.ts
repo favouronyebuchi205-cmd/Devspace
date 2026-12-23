@@ -5,6 +5,7 @@ type NativeDeviceControl = {
   startBackgroundVoice(): Promise<boolean>;
   stopBackgroundVoice(): Promise<boolean>;
   speakBackgroundVoice(text: string): Promise<boolean>;
+  resumeBackgroundVoice(): Promise<boolean>;
   openAccessibilitySettings(): Promise<boolean>;
   isAccessibilityEnabled(): boolean;
   performGlobalAction(action: "back" | "home" | "recents" | "notifications" | "quick_settings"): Promise<boolean>;
@@ -67,6 +68,11 @@ export async function startBackgroundVoice(): Promise<boolean> {
 export async function stopBackgroundVoice(): Promise<boolean> {
   if (!native) throw new Error("Background voice requires the installed Android native build.");
   return native.stopBackgroundVoice();
+}
+
+export async function resumeBackgroundVoice(): Promise<boolean> {
+  if (!native) throw new Error("Background voice requires the installed Android native build.");
+  return native.resumeBackgroundVoice();
 }
 
 export async function speakBackgroundVoice(text: string): Promise<boolean> {
