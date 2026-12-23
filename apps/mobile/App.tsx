@@ -36,6 +36,7 @@ export default function App() {
   const [agentMode, setAgentMode] = useState("general");
   const [screenContext, setScreenContext] = useState("");
   const selectedFile = files.find((file) => file.path === selectedPath);
+  const folders = Array.from(new Set(files.flatMap((file) => file.path.split("/").slice(0, -1).map((_, index, parts) => parts.slice(0, index + 1).join("/"))))).sort();
   const hasUnsavedChanges = !!selectedFile && draft !== selectedFile.content;
   const handleModeChange = useCallback((mode: string) => setAgentMode(mode), []);
   const applyDevelopmentProposal = useCallback((path: string, content: string) => {
@@ -426,6 +427,9 @@ const styles = StyleSheet.create({
   smallButtonText: { color: "#2F5687", fontSize: 11, fontWeight: "700" },
   fileSearch: { minHeight: 40, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 10, paddingHorizontal: 11, color: "#30425A", fontSize: 11, marginBottom: 8 },
   createRow: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 8 },
+  folderList: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 8 },
+  folderChip: { backgroundColor: "#EEF3FA", borderRadius: 8, paddingHorizontal: 9, paddingVertical: 7 },
+  folderChipText: { color: "#36577E", fontSize: 10, fontWeight: "700" },
   renameRow: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 10 },
   pathInput: { flex: 1, minHeight: 38, backgroundColor: "#F7F9FC", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 8, paddingHorizontal: 9, color: "#30425A", fontSize: 10 },
   fileList: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 14, padding: 6, marginBottom: 15 },
