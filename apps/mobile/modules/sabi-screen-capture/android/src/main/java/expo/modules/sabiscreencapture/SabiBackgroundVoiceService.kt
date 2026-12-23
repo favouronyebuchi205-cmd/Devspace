@@ -33,6 +33,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
   private var tts: TextToSpeech? = null
   private var running = false
   private var waitingForCommand = false
+  private var awaitingAppResponse = false
   private var ttsReady = false
   private var restarting = false
   private var consecutiveErrors = 0
@@ -48,6 +49,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     when (intent?.action) {
       ACTION_STOP -> stopVoiceService()
       ACTION_SPEAK -> speak(intent.getStringExtra(EXTRA_SPEAK_TEXT).orEmpty())
+      ACTION_RESUME -> resumeAfterResponse()
       ACTION_START -> startVoiceService()
       else -> if (!running) startVoiceService()
     }
@@ -99,7 +101,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
   }
 
   private fun startRecognizer() {
-    if (!running || restarting) return
+    if (!running || restarting || awaitingAppResponse) return
     try {
       recognizer?.destroy()
       recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
@@ -162,6 +164,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     val safe = command.trim().take(2000)
     if (safe.isEmpty()) return
     waitingForCommand = false
+    awaitingAppResponse = true
     sendBroadcast(Intent(ACTION_COMMAND).setPackage(packageName).putExtra(EXTRA_COMMAND, safe))
     publishState("command_received", "Command received. SABI is processing it on-device when the app runtime is available.")
   }
@@ -178,10 +181,12 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
   private fun speak(text: String) {
     val value = text.trim().take(2500)
     if (!running || value.isEmpty()) return
+    awaitingAppResponse = true
     try {
       recognizer?.cancel()
       if (!ttsReady) {
         publishState("speech_unavailable", "The device text-to-speech engine is not ready.")
+        awaitingAppResponse = false
         scheduleRestart()
         return
       }
@@ -189,6 +194,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
       tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "sabi-background-reply")
     } catch (error: Exception) {
       publishState("error", error.message ?: "Background speech output failed.")
+      awaitingAppResponse = false
       scheduleRestart()
     }
   }
@@ -198,16 +204,23 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     if (ttsReady) {
       tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
         override fun onStart(utteranceId: String?) {}
-        override fun onDone(utteranceId: String?) { handler.post { if (running) startRecognizer() } }
+        override fun onDone(utteranceId: String?) { handler.post { awaitingAppResponse = false; if (running) startRecognizer() } }
         @Deprecated("Deprecated in Java")
-        override fun onError(utteranceId: String?) { handler.post { if (running) startRecognizer() } }
+        override fun onError(utteranceId: String?) { handler.post { awaitingAppResponse = false; if (running) startRecognizer() } }
       })
     }
+  }
+
+  private fun resumeAfterResponse() {
+    if (!running) return
+    awaitingAppResponse = false
+    startRecognizer()
   }
 
   private fun stopVoiceService() {
     running = false
     waitingForCommand = false
+    awaitingAppResponse = false
     handler.removeCallbacksAndMessages(null)
     try { recognizer?.cancel() } catch (_: Exception) {}
     try { recognizer?.destroy() } catch (_: Exception) {}
@@ -263,6 +276,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     const val ACTION_START = "ai.sabi.assistant.voice.START"
     const val ACTION_STOP = "ai.sabi.assistant.voice.STOP"
     const val ACTION_SPEAK = "ai.sabi.assistant.voice.SPEAK"
+    const val ACTION_RESUME = "ai.sabi.assistant.voice.RESUME"
     const val ACTION_COMMAND = "ai.sabi.assistant.voice.COMMAND"
     const val ACTION_STATE = "ai.sabi.assistant.voice.STATE"
     const val EXTRA_COMMAND = "command"
