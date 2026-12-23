@@ -119,7 +119,6 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
       recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
       recognizer?.setRecognitionListener(object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
-          consecutiveErrors = 0
           publishState("listening", if (waitingForCommand) "Listening for your command." else "Listening for Hey SABI AI.")
         }
         override fun onBeginningOfSpeech() {}

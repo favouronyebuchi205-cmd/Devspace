@@ -240,9 +240,20 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       setRecognizing(false);
       setVoiceStatus("Microphone captured: “" + transcript.slice(0, 180) + "”. Testing spoken output…");
       Speech.speak("SABI AI voice test. Your microphone and speech recognition are responding.", {
-        language: speechLocale,
+        language: voiceLanguage,
         onDone: () => setVoiceStatus("Voice test complete: microphone input and speech output both responded."),
-        onError: () => setVoiceStatus("Microphone worked, but speech output failed. Check your phone's text-to-speech voice settings.")
+        onError: () => {
+          if (voiceLanguage !== "en-US") {
+            setVoiceStatus("The selected voice is unavailable. Retrying the spoken test with the installed English voice.");
+            Speech.speak("SABI AI voice test. Your microphone and speech recognition are responding.", {
+              language: "en-US",
+              onDone: () => setVoiceStatus("Voice test passed with English fallback. Selected-language wording remains enabled."),
+              onError: () => setVoiceStatus("Microphone worked, but the phone's English text-to-speech voice also failed.")
+            });
+          } else {
+            setVoiceStatus("Microphone worked, but speech output failed. Check your phone's text-to-speech voice settings.");
+          }
+        }
       });
       return;
     }
