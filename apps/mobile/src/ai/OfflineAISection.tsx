@@ -792,13 +792,13 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       );
       setStatus(stopRequestedRef.current ? "Generation stopped · ready" : "Ready · running locally");
       if ((autoSpeak || voiceReplyPendingRef.current) && !stopRequestedRef.current && generatedText.trim()) {
-        if (AppState.currentState === "active") {
-          speakText(generatedText.trim());
-        } else if (backgroundVoiceActiveRef.current) {
+        if (backgroundVoiceActiveRef.current) {
           await speakBackgroundVoice(generatedText.trim()).catch(async (speechError) => {
             setVoiceStatus(speechError instanceof Error ? speechError.message : "Background speech output failed.");
             await resumeBackgroundVoice().catch(() => undefined);
           });
+        } else if (AppState.currentState === "active") {
+          speakText(generatedText.trim());
         }
         voiceReplyPendingRef.current = false;
       } else if (backgroundVoiceActiveRef.current) {
