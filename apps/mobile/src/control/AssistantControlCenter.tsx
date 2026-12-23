@@ -4,6 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
 import type { PermissionScope } from "../../../../packages/shared/src";
 import { capabilityStateLabel, getNativeCapabilities } from "../native/capabilities";
+import ScreenCapturePanel from "./ScreenCapturePanel";
 
 type Props = {
   files: SandboxFile[];
@@ -198,7 +199,8 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
       <Text style={styles.optionDetail}>Platform: {Platform.OS}. Contact access, sending messages, launching arbitrary apps and background wake-word listening are not enabled by these shortcuts.</Text>
 
       <Text style={styles.section}>SCREEN ACCESS</Text>
-      <Text style={styles.optionDetail}>Your screen-access preference is controlled above. Live screen capture, screen sharing and OCR are not yet connected to a native capture service; no screen is being recorded by this control.</Text>
+      <Text style={styles.optionDetail}>Your screen-access preference is controlled above. Screen capture requires a separate Android system approval each time. Captured frames are processed locally for OCR and are not saved or uploaded by this feature.</Text>
+      <ScreenCapturePanel permissionEnabled={!!grants.screen_access} />
 
       <Text style={styles.section}>NATIVE CAPABILITY STATUS</Text>
       <Text style={styles.optionDetail}>These statuses reflect the actual integrations currently present in this build. OS restrictions are shown separately from missing implementation. No background microphone or screen capture is active.</Text>
