@@ -1,6 +1,53 @@
-const { withAndroidManifest, withAppBuildGradle, withGradleProperties } = require("expo/config-plugins");
+const { withAndroidManifest, withAppBuildGradle, withGradleProperties, withSettingsGradle } = require("expo/config-plugins");
 
 const withSabiScreenCapture = (config) => {
+  config = withSettingsGradle(config, (mod) => {
+    const current = mod.modResults.contents;
+    if (!current.includes('id("expo-autolinking-settings")') || !current.includes("expoAutolinking.useExpoModules()")) {
+      mod.modResults.contents = `pluginManagement {
+  def reactNativeGradlePlugin = new File(
+    providers.exec {
+      workingDir(rootDir)
+      commandLine("node", "--print", "require.resolve('@react-native/gradle-plugin/package.json', { paths: [require.resolve('react-native/package.json')] })")
+    }.standardOutput.asText.get().trim()
+  ).getParentFile().absolutePath
+  includeBuild(reactNativeGradlePlugin)
+
+  def expoPluginsPath = new File(
+    providers.exec {
+      workingDir(rootDir)
+      commandLine("node", "--print", "require.resolve('expo-modules-autolinking/package.json', { paths: [require.resolve('expo/package.json')] })")
+    }.standardOutput.asText.get().trim(),
+    "../android/expo-gradle-plugin"
+  ).absolutePath
+  includeBuild(expoPluginsPath)
+}
+
+plugins {
+  id("com.facebook.react.settings")
+  id("expo-autolinking-settings")
+}
+
+extensions.configure(com.facebook.react.ReactSettingsExtension) { ex ->
+  if (System.getenv('EXPO_USE_COMMUNITY_AUTOLINKING') == '1') {
+    ex.autolinkLibrariesFromCommand()
+  } else {
+    ex.autolinkLibrariesFromCommand(expoAutolinking.rnConfigCommand)
+  }
+}
+expoAutolinking.useExpoModules()
+
+rootProject.name = 'SABIAI'
+
+expoAutolinking.useExpoVersionCatalog()
+
+include ':app'
+includeBuild(expoAutolinking.reactNativeGradlePlugin)
+`;
+    }
+    return mod;
+  });
+
   config = withGradleProperties(config, (mod) => {
     const required = {
       RNLlama_compileSdkVersion: "36",
