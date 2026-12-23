@@ -192,6 +192,16 @@ export default function DeviceControlPanel({ permissionEnabled, messagingEnabled
       "youtube": "com.google.android.youtube",
       chrome: "com.android.chrome",
       messages: "com.google.android.apps.messaging"
+      gmail: "com.google.android.gm",
+      maps: "com.google.android.apps.maps",
+      "play store": "com.android.vending",
+      photos: "com.google.android.apps.photos",
+      gallery: "com.miui.gallery",
+      camera: "com.android.camera",
+      calculator: "com.google.android.calculator",
+      files: "com.google.android.documentsui",
+      clock: "com.google.android.deskclock",
+      calendar: "com.google.android.calendar"
     };
     if (normalized.startsWith("open ")) {
       const appName = normalized.slice(5).trim();
