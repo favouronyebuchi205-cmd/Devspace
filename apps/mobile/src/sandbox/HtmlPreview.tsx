@@ -12,15 +12,19 @@ function escapeClosingTag(source: string, tag: "style" | "script"): string {
 function resolveSibling(files: SandboxFile[], htmlPath: string, reference: string): SandboxFile | undefined {
   const clean = reference.split(/[?#]/)[0].replace(/^\.\//, "");
   if (!clean || clean.startsWith("/") || clean.includes("://")) return undefined;
-  const directory = htmlPath.includes("/") ? htmlPath.slice(0, htmlPath.lastIndexOf("/") + 1) : "";
-  const normalized = clean.split("/").reduce<string[]>((parts, segment) => {
-    if (!segment || segment === ".") return parts;
-    if (segment === "..") return [];
-    parts.push(segment);
-    return parts;
-  }, []);
-  const relative = directory + normalized.join("/");
-  return files.find((file) => file.path === relative) ?? files.find((file) => file.path === clean);
+  const baseSegments = htmlPath.includes("/") ? htmlPath.slice(0, htmlPath.lastIndexOf("/")).split("/") : [];
+  const normalized = [...baseSegments];
+  for (const segment of clean.split("/")) {
+    if (!segment || segment === ".") continue;
+    if (segment === "..") {
+      if (normalized.length === 0) return undefined;
+      normalized.pop();
+    } else {
+      normalized.push(segment);
+    }
+  }
+  const relative = normalized.join("/");
+  return files.find((file) => file.path === relative);
 }
 
 export function buildPreviewDocument(files: SandboxFile[], selectedPath: string): string {
