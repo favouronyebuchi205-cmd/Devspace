@@ -283,6 +283,24 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   useSpeechRecognitionEvent("error", (event) => {
     if (getSpeechSessionOwner() !== "assistant") return;
     setRecognizing(false);
+    if (speechLocale === "en-NG" && (wakePhraseArmedRef.current || awaitingWakeCommandRef.current || autoSubmitVoiceRef.current || voiceTestRef.current)) {
+      const keepContinuous = wakePhraseArmedRef.current || awaitingWakeCommandRef.current;
+      ExpoSpeechRecognitionModule.stop();
+      clearSpeechSessionOwner("assistant");
+      setSpeechLocaleOverride("en-US");
+      setVoiceStatus("The phone rejected offline en-NG recognition (" + event.message + "). Retrying with en-US; Nigerian Pidgin replies remain selected.");
+      setTimeout(() => {
+        if (AppState.currentState !== "active") return;
+        try {
+          setSpeechSessionOwner("assistant");
+          ExpoSpeechRecognitionModule.start({ lang: "en-US", interimResults: keepContinuous, continuous: keepContinuous, requiresOnDeviceRecognition: true, addsPunctuation: true });
+        } catch (retryError) {
+          clearSpeechSessionOwner("assistant");
+          setVoiceStatus(retryError instanceof Error ? retryError.message : "Could not restart speech recognition with the English fallback.");
+        }
+      }, 350);
+      return;
+    }
     if (voiceTestRef.current) {
       voiceTestRef.current = false;
       setVoiceStatus("Microphone test failed: " + event.message);
