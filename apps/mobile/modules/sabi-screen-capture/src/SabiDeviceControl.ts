@@ -7,6 +7,7 @@ type NativeDeviceControl = {
   performGlobalAction(action: "back" | "home" | "recents" | "notifications" | "quick_settings"): Promise<boolean>;
   tap(x: number, y: number): Promise<boolean>;
   typeText(value: string): Promise<boolean>;
+  openApp(packageName: string): Promise<boolean>;
   openNotificationAccessSettings(): Promise<boolean>;
   isNotificationAccessEnabled(): boolean;
   getRecentMessageNotifications(): MessageNotification[];
@@ -75,4 +76,12 @@ export async function replyToNotification(key: string, text: string): Promise<bo
   if (!native) throw new Error("Notification replies are available only in the Android native build.");
   if (!text.trim() || text.length > 4000) throw new Error("Reply text is empty or too long.");
   return native.replyToNotification(key, text);
+}
+
+export async function openAppByPackage(packageName: string): Promise<boolean> {
+  if (!native) throw new Error("App launching is available only in the Android native build.");
+  if (!/^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$/.test(packageName)) {
+    throw new Error("Enter a valid Android package name.");
+  }
+  return native.openApp(packageName);
 }
