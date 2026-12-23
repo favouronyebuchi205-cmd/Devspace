@@ -21,7 +21,7 @@ on:
 
 concurrency:
   group: sabi-feature-validation-v3-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
