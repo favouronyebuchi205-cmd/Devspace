@@ -13,8 +13,8 @@ const CHAT_KEY = "sabi.chat-history.v1";
 const MEMORY_KEY = "sabi.local-memory.v1";
 
 const starterFiles: SandboxFile[] = [
-  { path: "README.md", content: "# My DevSpace\\n\\nThis is your private local workspace. Start by editing this file.", updatedAt: Date.now() },
-  { path: "index.html", content: "<!doctype html>\\n<html>\\n  <head><title>My project</title></head>\\n  <body><h1>Hello DevSpace</h1></body>\\n</html>", updatedAt: Date.now() }
+  { path: "README.md", content: "# My DevSpace\n\nThis is your private local workspace. Start by editing this file.", updatedAt: Date.now() },
+  { path: "index.html", content: "<!doctype html>\n<html>\n  <head><title>My project</title></head>\n  <body><h1>Hello DevSpace</h1></body>\n</html>", updatedAt: Date.now() }
 ];
 
 export default function App() {
@@ -199,14 +199,14 @@ export default function App() {
       if (workspace.read(path)) throw new Error("A file with that path already exists.");
       const lowerPath = path.toLowerCase();
       const initialContent = lowerPath.endsWith(".html")
-        ? "<!doctype html>\\n<html>\\n<head><meta charset=\\\"utf-8\\\"><meta name=\\\"viewport\\\" content=\\\"width=device-width,initial-scale=1\\\"><title>New page</title><link rel=\\\"stylesheet\\\" href=\\\"style.css\\\"></head>\\n<body>\\n  <h1>Hello DevSpace</h1>\\n  <script src=\\\"app.js\\\"></script>\\n</body>\\n</html>"
-        : lowerPath.endsWith(".css") ? "/* DevSpace stylesheet */\\nbody { font-family: system-ui, sans-serif; margin: 2rem; }\\n"
-        : lowerPath.endsWith(".js") ? 'console.log("Hello from DevSpace");\\n'
-        : lowerPath.endsWith(".ts") ? "export {};\\n"
-        : lowerPath.endsWith(".json") ? "{\\n  \\n}\\n"
+        ? "<!doctype html>\n<html>\n<head><meta charset=\\"utf-8\\"><meta name=\\"viewport\\" content=\\"width=device-width,initial-scale=1\\"><title>New page</title><link rel=\\"stylesheet\\" href=\\"style.css\\"></head>\n<body>\n  <h1>Hello DevSpace</h1>\n  <script src=\\"app.js\\"></script>\n</body>\n</html>"
+        : lowerPath.endsWith(".css") ? "/* DevSpace stylesheet */\nbody { font-family: system-ui, sans-serif; margin: 2rem; }\n"
+        : lowerPath.endsWith(".js") ? 'console.log("Hello from DevSpace");\n'
+        : lowerPath.endsWith(".ts") ? "export {};\n"
+        : lowerPath.endsWith(".json") ? "{\n  \n}\n"
         : lowerPath.endsWith(".svg") ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#eef3fa"/><text x="160" y="95" text-anchor="middle" fill="#203b60">DevSpace</text></svg>'
         : lowerPath.endsWith(".txt") ? ""
-        : "# New file\\n\\nWrite your ideas here.";
+        : "# New file\n\nWrite your ideas here.";
       const file = workspace.write(path, initialContent);
       setFiles(workspace.list());
       setNewFilePath("");
