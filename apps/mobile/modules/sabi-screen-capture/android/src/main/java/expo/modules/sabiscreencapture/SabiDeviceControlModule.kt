@@ -1,16 +1,18 @@
 package expo.modules.sabiscreencapture
 
+import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import android.provider.ContactsContract
 import android.service.notification.NotificationListenerService
 import android.text.TextUtils
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-class SabiDeviceControlModule : Module() {
+class SabiDeviceControlModule : Module() {\n  private var pendingContactPromise: Promise? = null
   override fun definition() = ModuleDefinition {
     Name("SabiDeviceControl")
 
@@ -72,6 +74,51 @@ class SabiDeviceControlModule : Module() {
       context.startActivity(launchIntent)
       true
     }
+
+    AsyncFunction("pickContact") { promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null) {
+        promise.reject("E_NO_ACTIVITY", "Open SABI AI before selecting a contact.", null)
+      } else if (pendingContactPromise != null) {
+        promise.reject("E_PICKER_PENDING", "A contact picker is already open.", null)
+      } else {
+        pendingContactPromise = promise
+        val intent = Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
+        activity.startActivityForResult(intent, CONTACT_PICK_REQUEST)
+      }
+    }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
+
+    OnActivityResult { activity, payload ->
+      if (payload.requestCode != CONTACT_PICK_REQUEST) return@OnActivityResult
+      val promise = pendingContactPromise
+      pendingContactPromise = null
+      if (payload.resultCode != Activity.RESULT_OK || payload.data?.data == null) {
+        promise?.resolve(null)
+        return@OnActivityResult
+      }
+      val uri = payload.data?.data
+      val columns = arrayOf(
+        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+        ContactsContract.CommonDataKinds.Phone.NUMBER
+      )
+      val cursor = uri?.let { activity.contentResolver.query(it, columns, null, null, null) }
+      if (cursor == null) {
+        promise?.resolve(null)
+        return@OnActivityResult
+      }
+      cursor.use {
+        if (!it.moveToFirst()) {
+          promise?.resolve(null)
+          return@OnActivityResult
+        }
+        val nameIndex = it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+        val numberIndex = it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+        val name = if (nameIndex >= 0) it.getString(nameIndex) else ""
+        val number = if (numberIndex >= 0) it.getString(numberIndex) else ""
+        promise?.resolve(mapOf("name" to name, "phone" to number))
+      }
+    }
+
 
     AsyncFunction("openNotificationAccessSettings") {
       val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
