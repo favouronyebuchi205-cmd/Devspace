@@ -67,6 +67,29 @@ jobs:
           test -f apps/mobile/ios/SabiScreenBroadcast/SabiScreenBroadcast.entitlements
           python -c "import plistlib; plistlib.load(open('apps/mobile/ios/SabiScreenBroadcast/Info.plist', 'rb')); plistlib.load(open('apps/mobile/ios/SabiScreenBroadcast/SabiScreenBroadcast.entitlements', 'rb'))"
 
+
+  ios-simulator-build:
+    needs: feature-validation
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+      - name: Install dependencies and generate iOS project
+        run: |
+          npm install --no-audit --no-fund
+          npm exec --workspace @sabi/mobile -- expo prebuild --platform ios
+      - name: Build iOS app for simulator
+        run: |
+          PROJECT=$(find apps/mobile/ios -maxdepth 2 -name "*.xcodeproj" -print -quit)
+          test -n "$PROJECT"
+          xcodebuild -project "$PROJECT" -scheme "sabi-ai" -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
+      - name: Build ReplayKit broadcast extension for simulator
+        run: |
+          PROJECT=$(find apps/mobile/ios -maxdepth 2 -name "*.xcodeproj" -print -quit)
+          xcodebuild -project "$PROJECT" -target "SabiScreenBroadcast" -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
+
   android-debug-build:
     needs: feature-validation
     runs-on: ubuntu-latest
@@ -79,7 +102,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort | tail -n 1); fi
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Generate Android native project
