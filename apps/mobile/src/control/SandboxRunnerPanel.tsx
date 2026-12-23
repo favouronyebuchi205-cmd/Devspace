@@ -45,8 +45,39 @@ function makeRunnerDocument(source: string): string {
   <\\/script></body></html>`;
 }
 
+function makeHTMLPreviewDocument(source: string): string {
+  const policy = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  const bridge = `<script>
+    (() => {
+      const send = (type, value) => parent.postMessage({ type, value: String(value).slice(0, 4000) }, "*");
+      console.log = (...values) => send("log", values.map(String).join(" "));
+      console.info = (...values) => send("log", values.map(String).join(" "));
+      console.warn = (...values) => send("warn", values.map(String).join(" "));
+      console.error = (...values) => send("error", values.map(String).join(" "));
+      window.addEventListener("error", (event) => send("error", event.message || "HTML preview error"));
+    })();
+  <\\/script>`;
+  const security = `<meta http-equiv="Content-Security-Policy" content="${policy}">${bridge}`;
+  let child = source;
+  if (/<head[^>]*>/i.test(child)) {
+    child = child.replace(/<head[^>]*>/i, (match) => match + security);
+  } else if (/<html[^>]*>/i.test(child)) {
+    child = child.replace(/<html[^>]*>/i, (match) => match + "<head>" + security + "</head>");
+  } else {
+    child = "<!doctype html><html><head>" + security + "</head><body>" + child + "</body></html>";
+  }
+  const escapedChild = child.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"></head><body style="margin:0"><iframe id="runner" sandbox="allow-scripts" style="width:100%;height:100%;border:0" srcdoc="${escapedChild}"></iframe><script>
+    const frame = document.getElementById("runner");
+    window.addEventListener("message", (event) => {
+      if (event.source !== frame.contentWindow || !event.data || typeof event.data !== "object") return;
+      if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(event.data));
+    });
+  <\\/script></body></html>`;
+}
+
 export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }: Props) {
-  const runnableFiles = useMemo(() => files.filter((file) => file.path.toLowerCase().endsWith(".js")), [files]);
+  const runnableFiles = useMemo(() => files.filter((file) => /\\.(js|html)$/i.test(file.path)), [files]);
   const [selectedPath, setSelectedPath] = useState("");
   const [document, setDocument] = useState("");
   const [runKey, setRunKey] = useState(0);
@@ -61,7 +92,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
     if (!selected) return;
     const bytes = utf8Length(selected.content);
     if (bytes > 32 * 1024) {
-      setOutput(["Blocked: JavaScript source exceeds the 32 KB runner limit."]);
+      setOutput(["Blocked: source exceeds the 32 KB runner limit."]);
       return;
     }
     setOutput([`Running ${selected.path} in a sandboxed WebView frame…`]);
@@ -82,11 +113,11 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
 
   return (
     <View style={styles.panel}>
-      <Text style={styles.title}>DEVSPACE JAVASCRIPT RUNNER</Text>
-      <Text style={styles.description}>Runs JavaScript in a sandboxed WebView iframe with an opaque origin, no native bridge inside the frame, and a restrictive content-security policy that blocks network requests and external resources. It is not a substitute for OS-level isolation against hostile code; execution is limited to small local scripts.</Text>
+      <Text style={styles.title}>DEVSPACE SANDBOX RUNNER</Text>
+      <Text style={styles.description}>Runs JavaScript or previews HTML in a sandboxed WebView iframe with an opaque origin, no native bridge inside the frame, and a restrictive content-security policy that blocks network requests and external resources. It is not a substitute for OS-level isolation against hostile code; execution is limited to small local files.</Text>
       {!permissionEnabled ? <Text style={styles.notice}>Enable Run local code in Privacy & Permissions before executing a workspace script.</Text> : null}
       {runnableFiles.length === 0 ? (
-        <Text style={styles.notice}>Create or add a .js file to the workspace to run it here.</Text>
+        <Text style={styles.notice}>Create or add a .js file to run code or a .html file to preview a page.</Text>
       ) : (
         <>
           <View style={styles.fileList}>
@@ -97,12 +128,12 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
             ))}
           </View>
           <TouchableOpacity onPress={run} style={styles.runButton}>
-            <Text style={styles.runText}>Run selected JavaScript</Text>
+            <Text style={styles.runText}>{selected?.path.toLowerCase().endsWith(".html") ? "Preview selected HTML" : "Run selected JavaScript"}</Text>
           </TouchableOpacity>
         </>
       )}
       {document ? (
-        <View style={styles.webViewShell}>
+        <View style={[styles.webViewShell, selected?.path.toLowerCase().endsWith(".html") && styles.webViewPreview]}>
           <WebView
             key={runKey}
             source={{ html: document }}
@@ -116,7 +147,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
             allowUniversalAccessFromFileURLs={false}
             javaScriptCanOpenWindowsAutomatically={false}
             mixedContentMode="never"
-            onShouldStartLoadWithRequest={(request) => request.url === "about:blank"}
+            onShouldStartLoadWithRequest={(request) => request.url === "about:blank" || request.url === "about:srcdoc"}
             onMessage={onMessage}
             onError={() => { setOutput((current) => [...current, "Runner WebView failed to load."].slice(-40)); onAudit?.("Sandbox execution failed", "Runner WebView failed to load"); }}
           />
@@ -144,7 +175,7 @@ const styles = StyleSheet.create({
   fileTextActive: { color: "#203B60", fontWeight: "800" },
   runButton: { alignSelf: "flex-start", backgroundColor: "#203B60", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, marginTop: 9 },
   runText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800" },
-  webViewShell: { height: 2, width: 2, opacity: 0.01, overflow: "hidden" },
+  webViewShell: { height: 2, width: 2, opacity: 0.01, overflow: "hidden" },\n  webViewPreview: { height: 230, width: "100%", opacity: 1, borderWidth: 1, borderColor: "#DCE4ED", borderRadius: 8, backgroundColor: "#FFFFFF" },
   output: { borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 8, backgroundColor: "#FFFFFF", padding: 8, marginTop: 9 },
   outputTitle: { color: "#8793A5", fontSize: 8, fontWeight: "800", marginBottom: 5 },
   outputLine: { color: "#30425A", fontSize: 9, lineHeight: 14, fontFamily: "monospace" }
