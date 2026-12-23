@@ -1,6 +1,5 @@
 import ExpoModulesCore
 import AppIntents
-import UIKit
 
 @available(iOS 16.0, *)
 struct SabiOpenAssistantIntent: AppIntent {
@@ -44,16 +43,5 @@ public final class SabiIOSAssistantModule: Module {
       ]
     }
 
-    AsyncFunction("openSiriSettings") { (promise: Promise) in
-      guard let url = URL(string: UIApplication.openSettingsURLString) else {
-        promise.reject("E_SETTINGS_URL", "Could not open app settings.", nil)
-        return
-      }
-      DispatchQueue.main.async {
-        UIApplication.shared.open(url, options: [:]) { success in
-          promise.resolve(success)
-        }
-      }
-    }
   }
 }
