@@ -20,6 +20,7 @@
           "forceCxx20": true
         }
       ],
+      "./modules/sabi-screen-capture/app.plugin.js",
       [
         "expo-speech-recognition",
         {
