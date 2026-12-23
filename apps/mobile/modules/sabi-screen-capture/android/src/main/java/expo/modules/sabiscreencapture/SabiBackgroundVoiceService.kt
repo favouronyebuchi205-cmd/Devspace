@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.IBinder
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -35,6 +36,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
   private var ttsReady = false
   private var restarting = false
   private var consecutiveErrors = 0
+  private var wakeLock: PowerManager.WakeLock? = null
 
   override fun onCreate() {
     super.onCreate()
@@ -81,6 +83,17 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     }
     running = true
     waitingForCommand = false
+    try {
+      val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+      wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:SabiBackgroundVoice").apply {
+        setReferenceCounted(false)
+        acquire()
+      }
+    } catch (error: Exception) {
+      stopVoiceService()
+      publishState("error", error.message ?: "Could not keep the voice listener active while the screen is off.")
+      return
+    }
     startRecognizer()
     publishState("listening", "Say Hey SABI AI.")
   }
@@ -200,6 +213,8 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     try { recognizer?.destroy() } catch (_: Exception) {}
     recognizer = null
     try { tts?.stop() } catch (_: Exception) {}
+    try { wakeLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
+    wakeLock = null
     publishState("stopped", "Background wake listening stopped.")
     stopForeground(STOP_FOREGROUND_REMOVE)
     stopSelf()
@@ -239,6 +254,8 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     handler.removeCallbacksAndMessages(null)
     try { recognizer?.destroy() } catch (_: Exception) {}
     try { tts?.shutdown() } catch (_: Exception) {}
+    try { wakeLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
+    wakeLock = null
     super.onDestroy()
   }
 
