@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, AppState, Platform, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, AppState, PermissionsAndroid, Platform, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Directory, File, Paths } from "expo-file-system";
 import * as LegacyFileSystem from "expo-file-system/legacy";
@@ -9,6 +9,13 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-spe
 import type { ChatMessage } from "../../../../packages/shared/src";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
 import { clearSpeechSessionOwner, getSpeechSessionOwner, setSpeechSessionOwner } from "../voice/speechSession";
+import {
+  addBackgroundVoiceCommandListener,
+  addBackgroundVoiceStateListener,
+  speakBackgroundVoice,
+  startBackgroundVoice,
+  stopBackgroundVoice
+} from "../../modules/sabi-screen-capture/src/SabiDeviceControl";
 
 type ModelDefinition = {
   id: string;
@@ -86,6 +93,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [autoSpeakLoaded, setAutoSpeakLoaded] = useState(false);
   const [pidginMode, setPidginMode] = useState(false);
   const [pidginModeLoaded, setPidginModeLoaded] = useState(false);
+  const [backgroundVoiceActive, setBackgroundVoiceActive] = useState(false);
+  const backgroundVoiceActiveRef = useRef(false);
   const [voiceStatus, setVoiceStatus] = useState("Voice input uses on-device speech recognition when supported.");
   const wakePhraseArmedRef = useRef(false);
   const awaitingWakeCommandRef = useRef(false);
@@ -134,6 +143,30 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   useEffect(() => {
     if (pidginModeLoaded) void AsyncStorage.setItem(PIDGIN_MODE_KEY, String(pidginMode)).catch(() => undefined);
   }, [pidginMode, pidginModeLoaded]);
+
+  useEffect(() => {
+    const commandSubscription = addBackgroundVoiceCommandListener((command) => {
+      const value = command.trim();
+      if (!value) return;
+      setVoiceStatus("Background wake phrase detected. Sending command to the local model…");
+      voiceReplyPendingRef.current = true;
+      submitVoiceCommandRef.current(value);
+    });
+    const stateSubscription = addBackgroundVoiceStateListener((state, detail) => {
+      const active = state === "listening" || state === "awake" || state === "command_received" || state === "speech_unavailable";
+      backgroundVoiceActiveRef.current = active;
+      setBackgroundVoiceActive(active);
+      if (detail) setVoiceStatus("Background voice · " + detail);
+      if (state === "error" || state === "stopped") {
+        backgroundVoiceActiveRef.current = false;
+        setBackgroundVoiceActive(false);
+      }
+    });
+    return () => {
+      commandSubscription.remove();
+      stateSubscription.remove();
+    };
+  }, []);
 
   useSpeechRecognitionEvent("start", () => { if (getSpeechSessionOwner() !== "assistant") return; setRecognizing(true); setVoiceStatus(wakePhraseMode ? "Listening for “Hey SABI AI” in the foreground…" : "Listening on this device…"); });
   useSpeechRecognitionEvent("end", () => {
@@ -320,6 +353,54 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       setWakePhraseMode(false);
       clearSpeechSessionOwner("assistant");
       setVoiceStatus(e instanceof Error ? e.message : "Could not start foreground wake phrase mode.");
+    }
+  };
+
+  const startBackgroundVoiceMode = async () => {
+    if (Platform.OS !== "android") {
+      setVoiceStatus("Custom background wake-word listening is not supported by iOS. Use foreground voice mode or an iOS-supported system assistant entry point.");
+      return;
+    }
+    if (!contextRef.current || loadedModelId !== activeModelId) {
+      setVoiceStatus("Load the offline model before enabling background voice.");
+      return;
+    }
+    if (getSpeechSessionOwner() !== null) {
+      setVoiceStatus("Stop the current foreground voice session before enabling background listening.");
+      return;
+    }
+    try {
+      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!permission.granted) {
+        setVoiceStatus("Microphone and speech-recognition permissions are required.");
+        return;
+      }
+      if (Platform.Version >= 33) {
+        const notificationPermission = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+        if (notificationPermission !== PermissionsAndroid.RESULTS.GRANTED) {
+          setVoiceStatus("Allow SABI AI notifications so Android can show the required microphone-service indicator.");
+          return;
+        }
+      }
+      await startBackgroundVoice();
+      backgroundVoiceActiveRef.current = true;
+      setBackgroundVoiceActive(true);
+      setVoiceStatus("Android background wake service started. Keep its persistent notification visible; say Hey SABI AI.");
+    } catch (e) {
+      backgroundVoiceActiveRef.current = false;
+      setBackgroundVoiceActive(false);
+      setVoiceStatus(e instanceof Error ? e.message : "Could not start Android background voice.");
+    }
+  };
+
+  const stopBackgroundVoiceMode = async () => {
+    try {
+      await stopBackgroundVoice();
+      backgroundVoiceActiveRef.current = false;
+      setBackgroundVoiceActive(false);
+      setVoiceStatus("Background wake listening stopped.");
+    } catch (e) {
+      setVoiceStatus(e instanceof Error ? e.message : "Could not stop background voice.");
     }
   };
 
@@ -694,9 +775,15 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         }
       );
       setStatus(stopRequestedRef.current ? "Generation stopped · ready" : "Ready · running locally");
-      if ((autoSpeak || voiceReplyPendingRef.current) && !stopRequestedRef.current && generatedText.trim() && AppState.currentState === "active") {
+      if ((autoSpeak || voiceReplyPendingRef.current) && !stopRequestedRef.current && generatedText.trim()) {
+        if (AppState.currentState === "active") {
+          speakText(generatedText.trim());
+        } else if (backgroundVoiceActiveRef.current) {
+          await speakBackgroundVoice(generatedText.trim()).catch((speechError) => {
+            setVoiceStatus(speechError instanceof Error ? speechError.message : "Background speech output failed.");
+          });
+        }
         voiceReplyPendingRef.current = false;
-        speakText(generatedText.trim());
       }
     } catch (e) {
       voiceReplyPendingRef.current = false;
@@ -820,6 +907,17 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         </TouchableOpacity>
       </View>
       {wakePhraseMode ? <Text style={styles.hint}>Foreground wake phrase mode is active. Keep this app open and the screen active. It stops when you leave SABI AI; it does not run in the background.</Text> : null}
+      {Platform.OS === "android" ? (
+        <View style={styles.buttonRow}>
+          <TouchableOpacity disabled={generating || !contextRef.current || loadedModelId !== activeModelId || backgroundVoiceActive} onPress={() => void startBackgroundVoiceMode()} style={styles.secondaryButton}>
+            <Text style={styles.secondaryText}>{backgroundVoiceActive ? "Background wake active" : "Enable background wake"}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity disabled={!backgroundVoiceActive} onPress={() => void stopBackgroundVoiceMode()} style={styles.removeButton}>
+            <Text style={styles.removeText}>Stop background voice</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+      {backgroundVoiceActive ? <Text style={styles.hint}>Android microphone foreground service is active with a persistent notification. It can listen while the screen is off, subject to Android and manufacturer restrictions. Commands are passed to the local model while the app's runtime remains alive; this must be tested on your phone.</Text> : null}
       <Text style={styles.hint}>Voice commands are sent automatically to the loaded local model. SABI AI speaks the answer after a voice command. To use speech without internet, your phone must have offline English speech recognition and text-to-speech voices installed.</Text>
       <Text style={styles.hint}>{voiceStatus}</Text>
       <TouchableOpacity onPress={() => setPidginMode((current) => !current)} style={styles.diagnosticButton}>
