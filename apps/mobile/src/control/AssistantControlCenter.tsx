@@ -165,9 +165,9 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
 
   const matchingFiles = useMemo(() => {
     const query = researchQuery.trim().toLowerCase();
-    if (!query) return [];
+    if (!grants.read_files || !query) return [];
     return files.filter((file) => (file.path + "\n" + file.content).toLowerCase().includes(query)).slice(0, 8);
-  }, [files, researchQuery]);
+  }, [files, researchQuery, grants.read_files]);
 
   const createProposal = () => {
     if (!proposalPath.trim() || !proposalContent.trim()) {
@@ -272,7 +272,7 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
       <Text style={styles.section}>OFFLINE RESEARCH</Text>
       <Text style={styles.optionDetail}>Searches files already in your local DevSpace workspace. This is not internet research.</Text>
       <TextInput value={researchQuery} onChangeText={setResearchQuery} placeholder="Search local project files…" style={styles.input} />
-      {researchQuery.trim() ? matchingFiles.length ? matchingFiles.map((file) => (
+      {researchQuery.trim() && !grants.read_files ? <Text style={styles.optionDetail}>Enable Read workspace files in Privacy & Permissions to search local project content.</Text> : researchQuery.trim() ? matchingFiles.length ? matchingFiles.map((file) => (
         <View key={file.path} style={styles.result}>
           <Text style={styles.optionTitle}>{file.path}</Text>
           <Text style={styles.optionDetail}>{file.content.slice(0, 220).replace(/\n/g, " ")}</Text>
