@@ -1060,7 +1060,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       </TouchableOpacity> : null}
       <TextInput value={draft} onChangeText={setDraft} placeholder="Message SABI AI offline…" multiline style={styles.input} />
       <TouchableOpacity onPress={() => void downloadVoiceLanguage()} style={styles.diagnosticButton}>
-        <Text style={styles.diagnosticButtonText}>Prepare offline English speech recognition</Text>
+        <Text style={styles.diagnosticButtonText}>Prepare selected offline speech pack</Text>
       </TouchableOpacity>
       <TouchableOpacity onPress={() => void runVoiceHardwareTest()} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Test microphone + spoken output</Text>
@@ -1110,7 +1110,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       {generating ? <TouchableOpacity onPress={() => { stopRequestedRef.current = true; void contextRef.current?.stopCompletion(); setStatus("Stopping generation…"); }}><Text style={styles.removeText}>Stop generating · response streams token by token</Text></TouchableOpacity> : null}
       <TouchableOpacity onPress={() => void Speech.stop()} style={{ alignSelf: "flex-start", paddingVertical: 7 }}><Text style={styles.diagnosticButtonText}>Stop spoken response</Text></TouchableOpacity>
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      <Text style={styles.privacy}>Your prompt, saved chat history and selected memory notes stay on this device for local inference. Model downloads require internet; inference does not. Speech recognition is forced to on-device mode where supported. Offline spoken replies also require an English offline text-to-speech voice installed in your phone's system speech settings.</Text>
+      <Text style={styles.privacy}>Your prompt, saved chat history and selected memory notes stay on this device for local inference. Model downloads require internet; inference does not. Speech recognition is forced to on-device mode where supported. Offline spoken replies require a supported text-to-speech voice installed in your phone's system speech settings; Pidgin pronunciation remains best-effort until dedicated voice training.</Text>
     </View>
   );
 }
