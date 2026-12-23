@@ -82,6 +82,12 @@ class SabiDeviceControlModule : Module() {
       true
     }
 
+    AsyncFunction("resumeBackgroundVoice") {
+      val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
+      context.startService(Intent(context, SabiBackgroundVoiceService::class.java).setAction(SabiBackgroundVoiceService.ACTION_RESUME))
+      true
+    }
+
     AsyncFunction("speakBackgroundVoice") { text: String ->
       if (text.isBlank() || text.length > 2500) throw Exception("Speech text is empty or too long.")
       val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
