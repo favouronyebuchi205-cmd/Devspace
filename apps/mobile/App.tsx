@@ -6,6 +6,7 @@ import { LocalSandbox, SandboxFile } from "../../packages/sandbox/src";
 import { ChatMessage } from "../../packages/shared/src";
 import OfflineAISection from "./src/ai/OfflineAISection";
 import AssistantControlCenter from "./src/control/AssistantControlCenter";
+import HtmlPreview from "./src/sandbox/HtmlPreview";
 
 const STORAGE_KEY = "devspace.workspace.v1";
 const CHAT_KEY = "sabi.chat-history.v1";
@@ -293,6 +294,8 @@ export default function App() {
           />
           <Text style={styles.notice}>{notice}</Text>
         </View>
+
+        <HtmlPreview files={files} selectedPath={selectedPath} />
 
         <View style={styles.featureCard}>
           <Text style={styles.section}>LOCAL MEMORY CONTROLS</Text>
