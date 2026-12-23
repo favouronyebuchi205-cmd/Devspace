@@ -12,6 +12,7 @@ import { clearSpeechSessionOwner, getSpeechSessionOwner, setSpeechSessionOwner }
 import {
   addBackgroundVoiceCommandListener,
   addBackgroundVoiceStateListener,
+  isBackgroundVoiceActive,
   resumeBackgroundVoice,
   speakBackgroundVoice,
   startBackgroundVoice,
@@ -148,6 +149,9 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   }, [pidginMode, pidginModeLoaded]);
 
   useEffect(() => {
+    const alreadyActive = isBackgroundVoiceActive();
+    backgroundVoiceActiveRef.current = alreadyActive;
+    setBackgroundVoiceActive(alreadyActive);
     const commandSubscription = addBackgroundVoiceCommandListener((command) => {
       const value = command.trim();
       if (!value) return;
