@@ -20,6 +20,7 @@ data class SabiMessageNotification(
 class SabiNotificationListenerService : NotificationListenerService() {
   override fun onNotificationPosted(sbn: StatusBarNotification?) {
     if (sbn == null || sbn.packageName !in SUPPORTED_PACKAGES) return
+    if (!getSharedPreferences("sabi-control-centre", MODE_PRIVATE).getBoolean("messaging_enabled", false)) return
     val notification = sbn.notification ?: return
     val extras = notification.extras ?: return
     val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.take(160) ?: return
@@ -90,6 +91,10 @@ class SabiNotificationListenerService : NotificationListenerService() {
     fun isConnected(): Boolean = instance != null
     fun sendReply(key: String, text: String): Boolean = instance?.reply(key, text) ?: false
     fun replyableKeys(): Set<String> = synchronized(lock) { replyTargets.keys.toSet() }
+    fun clearCache() = synchronized(lock) {
+      messages.clear()
+      replyTargets.clear()
+    }
     @Volatile private var instance: SabiNotificationListenerService? = null
   }
 
