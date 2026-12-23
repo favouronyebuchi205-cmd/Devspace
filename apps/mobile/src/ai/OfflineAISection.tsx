@@ -328,7 +328,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     const now = Date.now();
     const userMessage: ChatMessage = { id: String(now) + "-user", role: "user", content: prompt, createdAt: now };
     const assistantId = String(now) + "-assistant";
-    const assistantMessage: ChatMessage = { id: assistantId, role: "assistant", content: "", createdAt: now + 1 };\n    let generatedText = "";
+    const assistantMessage: ChatMessage = { id: assistantId, role: "assistant", content: "", createdAt: now + 1 };
+    let generatedText = "";
     const history = [...messages, userMessage];
     setMessages([...history, assistantMessage]);
     setGenerating(true);
