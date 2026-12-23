@@ -997,6 +997,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         <TouchableOpacity onPress={() => void verifyConversationStorage()} style={styles.secondaryButton}>
           <Text style={styles.secondaryText}>Verify saved history</Text>
         </TouchableOpacity>
+      </View>
+      <View style={styles.buttonRow}>
         <TouchableOpacity disabled={!messages.length} onPress={() => void exportConversation()} style={styles.secondaryButton}>
           <Text style={styles.secondaryText}>Export conversation</Text>
         </TouchableOpacity>
