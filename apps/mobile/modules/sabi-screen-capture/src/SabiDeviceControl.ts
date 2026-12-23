@@ -8,6 +8,7 @@ type NativeDeviceControl = {
   tap(x: number, y: number): Promise<boolean>;
   typeText(value: string): Promise<boolean>;
   openApp(packageName: string): Promise<boolean>;
+  pickContact(): Promise<{ name: string; phone: string } | null>;
   openNotificationAccessSettings(): Promise<boolean>;
   setMessagingEnabled(enabled: boolean): boolean;
   isNotificationAccessEnabled(): boolean;
@@ -89,4 +90,9 @@ export async function openAppByPackage(packageName: string): Promise<boolean> {
 
 export function setMessagingProcessingEnabled(enabled: boolean): boolean {
   return native?.setMessagingEnabled(enabled) ?? false;
+}
+
+export async function pickAndroidContact(): Promise<{ name: string; phone: string } | null> {
+  if (!native) throw new Error("The system contact picker is available only in the Android native build.");
+  return native.pickContact();
 }
