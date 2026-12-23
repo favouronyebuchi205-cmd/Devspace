@@ -139,6 +139,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   };
 
   const startVoiceInput = async () => {
+    if (getSpeechSessionOwner() !== null) { setVoiceStatus("Another voice session is active. Stop it before starting assistant voice input."); return; }
     try {
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if (!permission.granted) {
@@ -159,6 +160,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   };
 
   const startWakePhraseMode = async () => {
+    if (getSpeechSessionOwner() !== null) { setVoiceStatus("Another voice session is active. Stop it before starting wake phrase mode."); return; }
     try {
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if (!permission.granted) {
