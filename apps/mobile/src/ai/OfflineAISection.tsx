@@ -214,6 +214,14 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     };
   }, []);
 
+  const speakText = (value: string) => {
+    const text = value.trim();
+    if (!text || AppState.currentState !== "active") return;
+    void Speech.stop().finally(() => {
+      if (AppState.currentState === "active") Speech.speak(text, { language: "en-US", rate: 0.95 });
+    });
+  };
+
   const downloadVoiceLanguage = async () => {
     if (Platform.OS !== "android") {
       setVoiceStatus("On iOS, on-device language availability is managed by the operating system settings.");
@@ -230,6 +238,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const startVoiceInput = async () => {
     if (getSpeechSessionOwner() !== null) { setVoiceStatus("Another voice session is active. Stop it before starting assistant voice input."); return; }
     try {
+      await Speech.stop();
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if (!permission.granted) {
         setVoiceStatus("Microphone or speech permission was not granted.");
@@ -263,6 +272,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         setVoiceStatus("This device does not report offline speech recognition support.");
         return;
       }
+      await Speech.stop();
       setSpeechSessionOwner("assistant");
       autoSubmitVoiceRef.current = true;
       awaitingWakeCommandRef.current = false;
@@ -653,7 +663,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       setStatus(stopRequestedRef.current ? "Generation stopped · ready" : "Ready · running locally");
       if ((autoSpeak || voiceReplyPendingRef.current) && !stopRequestedRef.current && generatedText.trim() && AppState.currentState === "active") {
         voiceReplyPendingRef.current = false;
-        Speech.speak(generatedText.trim(), { language: "en-US", rate: 0.95 });
+        speakText(generatedText.trim());
       }
     } catch (e) {
       voiceReplyPendingRef.current = false;
@@ -755,7 +765,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         <View key={message.id} style={[styles.bubble, message.role === "user" ? styles.userBubble : styles.aiBubble]}>
           <Text style={styles.role}>{message.role === "user" ? "YOU" : "SABI AI"}</Text>
           <Text style={styles.message}>{message.content || (generating && message.role === "assistant" ? "Thinking…" : "")}</Text>
-          {message.role === "assistant" && message.content ? <TouchableOpacity onPress={() => Speech.speak(message.content, { language: "en-US", rate: 0.95 })} style={{ alignSelf: "flex-start", paddingTop: 7 }}><Text style={styles.diagnosticButtonText}>▶ Read aloud</Text></TouchableOpacity> : null}
+          {message.role === "assistant" && message.content ? <TouchableOpacity onPress={() => speakText(message.content)} style={{ alignSelf: "flex-start", paddingTop: 7 }}><Text style={styles.diagnosticButtonText}>▶ Read aloud</Text></TouchableOpacity> : null}
         </View>
       ))}
       {screenContext.trim() ? <TouchableOpacity onPress={() => setDraft("Please explain what is visible in my currently shared screen. Point out the important details and any next steps.")} style={styles.secondaryButton}>
@@ -784,7 +794,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       {generating ? <TouchableOpacity onPress={() => { stopRequestedRef.current = true; void contextRef.current?.stopCompletion(); setStatus("Stopping generation…"); }}><Text style={styles.removeText}>Stop generating · response streams token by token</Text></TouchableOpacity> : null}
       <TouchableOpacity onPress={() => void Speech.stop()} style={{ alignSelf: "flex-start", paddingVertical: 7 }}><Text style={styles.diagnosticButtonText}>Stop spoken response</Text></TouchableOpacity>
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      <Text style={styles.privacy}>Your prompt and selected memory notes are sent to the local model on this device. Model downloads require internet; inference does not. Voice recognition is forced to on-device mode where the phone supports it; availability depends on installed language packs.</Text>
+      <Text style={styles.privacy}>Your prompt, saved chat history and selected memory notes stay on this device for local inference. Model downloads require internet; inference does not. Speech recognition is forced to on-device mode where supported. Offline spoken replies also require an English offline text-to-speech voice installed in your phone's system speech settings.</Text>
     </View>
   );
 }
