@@ -27,7 +27,7 @@ class SabiDeviceControlModule : Module() {
       if (context != null) {
         val receiver = object : BroadcastReceiver() {
           override fun onReceive(context: Context?, intent: Intent?) {
-            sendEvent("onMessageNotificationsUpdated")
+            this@SabiDeviceControlModule.sendEvent("onMessageNotificationsUpdated")
           }
         }
         notificationReceiver = receiver
