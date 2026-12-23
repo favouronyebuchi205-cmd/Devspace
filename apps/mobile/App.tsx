@@ -27,6 +27,9 @@ export default function App() {
   const [chatDraft, setChatDraft] = useState("");
   const [memories, setMemories] = useState<string[]>([]);
   const [memoryDraft, setMemoryDraft] = useState("");
+  const [fileQuery, setFileQuery] = useState("");
+  const [newFilePath, setNewFilePath] = useState("");
+  const [renamePath, setRenamePath] = useState("");
   const [agentMode, setAgentMode] = useState("general");
   const [screenContext, setScreenContext] = useState("");
   const handleModeChange = useCallback((mode: string) => setAgentMode(mode), []);
@@ -132,14 +135,55 @@ export default function App() {
   };
 
   const createFile = () => {
-    const path = "notes-" + (files.length + 1) + ".md";
+    const path = newFilePath.trim() || ("notes-" + (files.length + 1) + ".md");
     try {
-      const file = workspace.write(path, "# New note\\n\\nWrite your ideas here.");
+      if (workspace.read(path)) throw new Error("A file with that path already exists.");
+      const file = workspace.write(path, path.toLowerCase().endsWith(".html")
+        ? "<!doctype html>\\n<html>\\n<head><meta charset=\\\"utf-8\\\"><meta name=\\\"viewport\\\" content=\\\"width=device-width,initial-scale=1\\\"><title>New page</title></head>\\n<body>\\n  <h1>Hello DevSpace</h1>\\n</body>\\n</html>"
+        : path.toLowerCase().endsWith(".js") ? 'console.log("Hello from DevSpace");'
+        : "# New file\\n\\nWrite your ideas here.");
       setFiles(workspace.list());
+      setNewFilePath("");
       selectFile(file);
-      setNotice("Saving new file to this device...");
+      setNotice("Created " + path + " locally.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not create file.");
+    }
+  };
+
+  const renameSelectedFile = () => {
+    const nextPath = renamePath.trim();
+    if (!nextPath || nextPath === selectedPath) { setRenamePath(""); return; }
+    try {
+      if (workspace.read(nextPath)) throw new Error("A file with that path already exists.");
+      const current = workspace.read(selectedPath);
+      if (!current) throw new Error("The selected file no longer exists.");
+      workspace.write(nextPath, current.content);
+      workspace.remove(selectedPath);
+      const updated = workspace.list();
+      setFiles(updated);
+      setSelectedPath(nextPath);
+      setDraft(current.content);
+      setRenamePath("");
+      setNotice("Renamed file to " + nextPath + ".");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not rename file.");
+    }
+  };
+
+  const duplicateSelectedFile = () => {
+    if (!selectedPath) return;
+    const current = workspace.read(selectedPath);
+    if (!current) return;
+    const dot = selectedPath.lastIndexOf(".");
+    const nextPath = (dot > 0 ? selectedPath.slice(0, dot) : selectedPath) + "-copy" + (dot > 0 ? selectedPath.slice(dot) : ".txt");
+    try {
+      const copy = workspace.write(nextPath, current.content);
+      setFiles(workspace.list());
+      selectFile(copy);
+      setNotice("Duplicated file to " + nextPath + ".");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not duplicate file.");
     }
   };
 
@@ -180,26 +224,36 @@ export default function App() {
         </View>
 
         <View style={styles.sectionRow}>
-          <Text style={styles.section}>PROJECT FILES</Text>
-          <TouchableOpacity style={styles.smallButton} onPress={createFile}><Text style={styles.smallButtonText}>+ New file</Text></TouchableOpacity>
+          <Text style={styles.section}>PROJECT FILES · {files.length}</Text>
+        </View>
+        <TextInput value={fileQuery} onChangeText={setFileQuery} placeholder="Search files and folders…" style={styles.fileSearch} autoCapitalize="none" />
+        <View style={styles.createRow}>
+          <TextInput value={newFilePath} onChangeText={setNewFilePath} placeholder="New path, e.g. pages/home.html" style={styles.pathInput} autoCapitalize="none" />
+          <TouchableOpacity style={styles.smallButton} onPress={createFile}><Text style={styles.smallButtonText}>+ Create</Text></TouchableOpacity>
         </View>
         <View style={styles.fileList}>
-          {files.map((file) => (
+          {files.filter((file) => file.path.toLowerCase().includes(fileQuery.trim().toLowerCase())).map((file) => (
             <TouchableOpacity key={file.path} onPress={() => selectFile(file)} style={[styles.fileRow, selectedPath === file.path && styles.fileSelected]}>
-              <Text style={styles.fileIcon}>{file.path.endsWith(".html") ? "◇" : "▤"}</Text>
+              <Text style={styles.fileIcon}>{file.path.endsWith(".html") ? "◇" : file.path.endsWith(".js") ? "JS" : "▤"}</Text>
               <Text style={[styles.fileName, selectedPath === file.path && styles.fileNameSelected]}>{file.path}</Text>
               <Text style={styles.fileArrow}>›</Text>
             </TouchableOpacity>
           ))}
+          {files.filter((file) => file.path.toLowerCase().includes(fileQuery.trim().toLowerCase())).length === 0 ? <Text style={styles.emptyText}>No files match this search.</Text> : null}
         </View>
 
         <View style={styles.editor}>
           <View style={styles.editorHeader}>
-            <View><Text style={styles.editorTitle}>{selectedPath}</Text><Text style={styles.editorSub}>LOCAL EDITOR</Text></View>
+            <View style={{ flex: 1 }}><Text style={styles.editorTitle}>{selectedPath}</Text><Text style={styles.editorSub}>LOCAL EDITOR · {draft.length} CHARACTERS</Text></View>
             <View style={styles.actions}>
+              <TouchableOpacity onPress={duplicateSelectedFile} style={styles.smallButton}><Text style={styles.smallButtonText}>Copy</Text></TouchableOpacity>
               <TouchableOpacity onPress={deleteFile} style={styles.deleteButton}><Text style={styles.deleteText}>Delete</Text></TouchableOpacity>
               <TouchableOpacity onPress={saveFile} style={styles.saveButton}><Text style={styles.saveText}>Save</Text></TouchableOpacity>
             </View>
+          </View>
+          <View style={styles.renameRow}>
+            <TextInput value={renamePath} onChangeText={setRenamePath} placeholder="Rename / move path…" style={styles.pathInput} autoCapitalize="none" />
+            <TouchableOpacity onPress={renameSelectedFile} style={styles.smallButton}><Text style={styles.smallButtonText}>Rename</Text></TouchableOpacity>
           </View>
           <TextInput
             value={draft}
@@ -257,7 +311,7 @@ const styles = StyleSheet.create({
   section: { color: "#8793A5", fontSize: 9, fontWeight: "800", letterSpacing: 1.2 },
   smallButton: { backgroundColor: "#E9EFF8", borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 },
   smallButtonText: { color: "#2F5687", fontSize: 11, fontWeight: "700" },
-  fileList: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 14, padding: 6, marginBottom: 15 },
+  fileSearch: { minHeight: 40, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 10, paddingHorizontal: 11, color: "#30425A", fontSize: 11, marginBottom: 8 },\n  createRow: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 8 },\n  renameRow: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 10 },\n  pathInput: { flex: 1, minHeight: 38, backgroundColor: "#F7F9FC", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 8, paddingHorizontal: 9, color: "#30425A", fontSize: 10 },\n  fileList: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 14, padding: 6, marginBottom: 15 },
   fileRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 11, paddingVertical: 12, borderRadius: 9 },
   fileSelected: { backgroundColor: "#EEF3FA" },
   fileIcon: { color: "#6381A9", fontSize: 16, width: 25 },
