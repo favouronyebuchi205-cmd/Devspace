@@ -79,6 +79,14 @@ class SabiDeviceControlModule : Module() {
       true
     }
 
+    Function("setMessagingEnabled") { enabled: Boolean ->
+      val context = appContext.reactContext ?: return@Function false
+      context.getSharedPreferences("sabi-control-centre", Context.MODE_PRIVATE)
+        .edit().putBoolean("messaging_enabled", enabled).apply()
+      if (!enabled) SabiNotificationListenerService.clearCache()
+      true
+    }
+
     Function("isNotificationAccessEnabled") {
       val context = appContext.reactContext ?: return@Function false
       val expected = ComponentName(context, SabiNotificationListenerService::class.java).flattenToString()
