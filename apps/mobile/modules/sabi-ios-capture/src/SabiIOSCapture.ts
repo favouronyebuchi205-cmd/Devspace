@@ -1,5 +1,6 @@
 import { EventEmitter, requireNativeModule, requireNativeViewManager } from "expo-modules-core";
 import { Platform } from "react-native";
+import type { StyleProp, ViewStyle } from "react-native";
 
 export type IOSScreenTextEvent = { text: string; capturedAt: number };
 export type IOSCaptureStateEvent = { state: string; message?: string };
@@ -32,7 +33,7 @@ const emitter = native
 
 export const isIOSCaptureAvailable = Platform.OS === "ios" && native !== null && native.isAvailable();
 
-type BroadcastPickerProps = { preferredExtension: string; style?: object };
+type BroadcastPickerProps = { preferredExtension: string; style?: StyleProp<ViewStyle> };
 export const SabiBroadcastPicker = Platform.OS === "ios" && native
   ? requireNativeViewManager<BroadcastPickerProps>("SabiIOSCapture")
   : null;
