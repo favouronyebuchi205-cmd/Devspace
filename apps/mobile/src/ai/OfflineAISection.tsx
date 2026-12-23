@@ -96,6 +96,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [pidginModeLoaded, setPidginModeLoaded] = useState(false);
   const [backgroundVoiceActive, setBackgroundVoiceActive] = useState(false);
   const backgroundVoiceActiveRef = useRef(false);
+  const voiceTestRef = useRef(false);
   const [voiceStatus, setVoiceStatus] = useState("Voice input uses on-device speech recognition when supported.");
   const wakePhraseArmedRef = useRef(false);
   const awaitingWakeCommandRef = useRef(false);
@@ -173,6 +174,12 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   useSpeechRecognitionEvent("end", () => {
     if (getSpeechSessionOwner() !== "assistant") return;
     setRecognizing(false);
+    if (voiceTestRef.current) {
+      voiceTestRef.current = false;
+      clearSpeechSessionOwner("assistant");
+      setVoiceStatus("No speech was captured. Check microphone permission and try the voice test again.");
+      return;
+    }
     if ((wakePhraseArmedRef.current || awaitingWakeCommandRef.current) && AppState.currentState === "active") {
       setVoiceStatus("Wake listener briefly paused by the speech service. Reconnecting…");
       setTimeout(() => {
@@ -199,6 +206,19 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     if (getSpeechSessionOwner() !== "assistant") return;
     const transcript = event.results[event.results.length - 1]?.transcript?.trim();
     if (!transcript || !event.isFinal) return;
+    if (voiceTestRef.current) {
+      voiceTestRef.current = false;
+      ExpoSpeechRecognitionModule.stop();
+      clearSpeechSessionOwner("assistant");
+      setRecognizing(false);
+      setVoiceStatus("Microphone captured: “" + transcript.slice(0, 180) + "”. Testing spoken output…");
+      Speech.speak("SABI AI voice test. Your microphone and speech recognition are responding.", {
+        language: "en-US",
+        onDone: () => setVoiceStatus("Voice test complete: microphone input and speech output both responded."),
+        onError: () => setVoiceStatus("Microphone worked, but speech output failed. Check your phone's text-to-speech voice settings.")
+      });
+      return;
+    }
     if (wakePhraseArmedRef.current) {
       const wakeMatch = /hey\s+sabi\s+a\.?\s*i\.?/i.exec(transcript);
       const phraseIndex = wakeMatch?.index ?? -1;
@@ -238,6 +258,10 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   useSpeechRecognitionEvent("error", (event) => {
     if (getSpeechSessionOwner() !== "assistant") return;
     setRecognizing(false);
+    if (voiceTestRef.current) {
+      voiceTestRef.current = false;
+      setVoiceStatus("Microphone test failed: " + event.message);
+    }
     setWakePhraseMode(false);
     wakePhraseArmedRef.current = false;
     awaitingWakeCommandRef.current = false;
@@ -258,6 +282,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         wakePhraseArmedRef.current = false;
         awaitingWakeCommandRef.current = false;
         autoSubmitVoiceRef.current = false;
+        voiceTestRef.current = false;
         setRecognizing(false);
         setWakePhraseMode(false);
         setVoiceStatus("Voice listening stopped because SABI AI left the foreground.");
@@ -297,7 +322,45 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     }
   };
 
+  const runVoiceHardwareTest = async () => {
+    if (backgroundVoiceActiveRef.current) {
+      setVoiceStatus("Stop background wake listening before running the microphone test.");
+      return;
+    }
+    if (getSpeechSessionOwner() !== null) {
+      setVoiceStatus("Stop the current voice session before running the hardware test.");
+      return;
+    }
+    try {
+      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!permission.granted) {
+        setVoiceStatus("Microphone or speech-recognition permission was not granted.");
+        return;
+      }
+      if (!ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()) {
+        setVoiceStatus("This phone does not report offline speech-recognition support. Install an offline language pack or use text chat.");
+        return;
+      }
+      await Speech.stop();
+      setSpeechSessionOwner("assistant");
+      voiceTestRef.current = true;
+      setVoiceStatus("Microphone test started. Say: SABI microphone test.");
+      ExpoSpeechRecognitionModule.start({
+        lang: "en-US",
+        interimResults: false,
+        continuous: false,
+        requiresOnDeviceRecognition: true,
+        addsPunctuation: true
+      });
+    } catch (e) {
+      voiceTestRef.current = false;
+      clearSpeechSessionOwner("assistant");
+      setVoiceStatus(e instanceof Error ? e.message : "Could not start the microphone test.");
+    }
+  };
+
   const startVoiceInput = async () => {
+    if (backgroundVoiceActiveRef.current) { setVoiceStatus("Stop background wake listening before using foreground voice input."); return; }
     if (!contextRef.current || loadedModelId !== activeModelId) { setVoiceStatus("Load the selected offline model before starting voice chat."); return; }
     if (getSpeechSessionOwner() !== null) { setVoiceStatus("Another voice session is active. Stop it before starting assistant voice input."); return; }
     try {
@@ -324,6 +387,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   };
 
   const startWakePhraseMode = async () => {
+    if (backgroundVoiceActiveRef.current) { setVoiceStatus("Stop background wake listening before using foreground wake mode."); return; }
     if (!contextRef.current || loadedModelId !== activeModelId) { setVoiceStatus("Load the selected offline model before starting foreground wake phrase mode."); return; }
     if (getSpeechSessionOwner() !== null) { setVoiceStatus("Another voice session is active. Stop it before starting wake phrase mode."); return; }
     try {
@@ -406,6 +470,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   };
 
   const stopListening = () => {
+    voiceTestRef.current = false;
     wakePhraseArmedRef.current = false;
     awaitingWakeCommandRef.current = false;
     autoSubmitVoiceRef.current = false;
@@ -914,6 +979,9 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       <TextInput value={draft} onChangeText={setDraft} placeholder="Message SABI AI offline…" multiline style={styles.input} />
       <TouchableOpacity onPress={() => void downloadVoiceLanguage()} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Prepare offline English speech recognition</Text>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={() => void runVoiceHardwareTest()} style={styles.diagnosticButton}>
+        <Text style={styles.diagnosticButtonText}>Test microphone + spoken output</Text>
       </TouchableOpacity>
       <View style={styles.buttonRow}>
         <TouchableOpacity disabled={recognizing || generating} onPress={() => void startVoiceInput()} style={styles.secondaryButton}>
