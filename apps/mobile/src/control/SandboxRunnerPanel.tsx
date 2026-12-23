@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
-import type { SandboxFile } from "../../../../packages/sandbox/src";
+import { preflightSandboxSource, type SandboxFile } from "../../../../packages/sandbox/src";
 
 type Props = { files: SandboxFile[]; permissionEnabled: boolean; onAudit?: (event: string, detail: string) => void };
 
@@ -96,6 +96,14 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
       return;
     }
     const isHTML = selected.path.toLowerCase().endsWith(".html");
+    if (!isHTML) {
+      const preflight = preflightSandboxSource(selected.content);
+      if (!preflight.accepted) {
+        setOutput(["Blocked: " + (preflight.reason ?? "Source did not pass sandbox preflight.")]);
+        onAudit?.("Sandbox execution blocked", preflight.reason ?? "Preflight rejected source");
+        return;
+      }
+    }
     setOutput([isHTML ? `Previewing ${selected.path} in a sandboxed WebView frame…` : `Running ${selected.path} in a sandboxed WebView frame…`]);
     onAudit?.(isHTML ? "Sandbox HTML preview started" : "Sandbox execution started", selected.path);
     setDocument(isHTML ? makeHTMLPreviewDocument(selected.content) : makeRunnerDocument(selected.content));
