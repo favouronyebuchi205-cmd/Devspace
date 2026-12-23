@@ -15,7 +15,10 @@
     "ios:mobile": "npm run ios --workspace @devspace/mobile",
     "test:sandbox": "tsx --test packages/sandbox/test/*.test.ts",
     "typecheck:mobile": "npm run typecheck --workspace @devspace/mobile",
-    "test:agent": "tsx --test packages/agent/test/*.test.ts"
+    "test:agent": "tsx --test packages/agent/test/*.test.ts",
+    "dev:traceguard-mobile": "npm run start --workspace @traceguard/mobile",
+    "android:traceguard-mobile": "npm run android --workspace @traceguard/mobile",
+    "ios:traceguard-mobile": "npm run ios --workspace @traceguard/mobile"
   },
   "overrides": {
     "postcss": "8.5.35",
