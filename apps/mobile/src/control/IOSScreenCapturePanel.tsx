@@ -129,7 +129,9 @@ const styles = StyleSheet.create({
   startText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800" },
   stop: { backgroundColor: "#F8EEEE", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9 },
   stopText: { color: "#A04B4B", fontSize: 9, fontWeight: "800" },
-  broadcastBlock: { marginTop: 10, paddingTop: 9, borderTopWidth: 1, borderTopColor: "#E5EAF0" },\n  broadcastPicker: { width: 120, height: 44 },\n  transcript: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E9EDF2", borderRadius: 8, padding: 9, marginTop: 9 },
+  broadcastBlock: { marginTop: 10, paddingTop: 9, borderTopWidth: 1, borderTopColor: "#E5EAF0" },
+  broadcastPicker: { width: 120, height: 44 },
+  transcript: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E9EDF2", borderRadius: 8, padding: 9, marginTop: 9 },
   label: { color: "#8793A5", fontSize: 8, fontWeight: "800" },
   transcriptText: { color: "#30425A", fontSize: 10, lineHeight: 15, marginTop: 5 },
   error: { color: "#A04B4B", fontSize: 9, marginTop: 7 }
