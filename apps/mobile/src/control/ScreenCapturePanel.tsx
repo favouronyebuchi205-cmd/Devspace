@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Alert, PermissionsAndroid, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, AppState, PermissionsAndroid, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import {
   addCaptureStateListener,
   addScreenTextListener,
@@ -24,15 +24,28 @@ export default function ScreenCapturePanel({ permissionEnabled, onText }: Props)
       setRecognizedText(event.text);
       onText?.(event.text);
     });
+    const appStateSubscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState !== "active") {
+        setRecognizedText("");
+        onText?.("");
+        void stopScreenCapture();
+      }
+    });
     return () => {
       stateSubscription.remove();
       textSubscription.remove();
+      appStateSubscription.remove();
       onText?.("");
     };
   }, [onText]);
 
   useEffect(() => {
-    if (!permissionEnabled && (state === "active" || state === "starting")) void stopScreenCapture();
+    if (!permissionEnabled) {
+      setRecognizedText("");
+      setError("");
+      onText?.("");
+      if (state === "active" || state === "starting" || state === "requesting") void stopScreenCapture();
+    }
   }, [permissionEnabled, state]);
 
   const start = async () => {
