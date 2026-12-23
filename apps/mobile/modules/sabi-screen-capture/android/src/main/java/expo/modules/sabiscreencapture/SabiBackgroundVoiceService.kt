@@ -1,0 +1,253 @@
+package expo.modules.sabiscreencapture
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.IBinder
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import java.util.Locale
+
+/**
+ * User-started Android foreground microphone service.
+ * It detects the wake phrase locally and forwards the command to the app process.
+ * It does not bypass Android microphone permission or OEM battery restrictions.
+ */
+class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
+  private val handler = Handler(Looper.getMainLooper())
+  private var recognizer: SpeechRecognizer? = null
+  private var tts: TextToSpeech? = null
+  private var running = false
+  private var waitingForCommand = false
+  private var ttsReady = false
+  private var restarting = false
+
+  override fun onCreate() {
+    super.onCreate()
+    createChannel()
+    tts = TextToSpeech(this, this)
+  }
+
+  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    when (intent?.action) {
+      ACTION_STOP -> stopVoiceService()
+      ACTION_SPEAK -> speak(intent.getStringExtra(EXTRA_SPEAK_TEXT).orEmpty())
+      ACTION_START -> startVoiceService()
+      else -> if (!running) startVoiceService()
+    }
+    return START_NOT_STICKY
+  }
+
+  private fun startVoiceService() {
+    if (running) return
+    val notification = buildNotification()
+    try {
+      if (Build.VERSION.SDK_INT >= 34) {
+        ServiceCompat.startForeground(
+          this, NOTIFICATION_ID, notification,
+          android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        )
+      } else if (Build.VERSION.SDK_INT >= 30) {
+        ServiceCompat.startForeground(
+          this, NOTIFICATION_ID, notification,
+          android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        )
+      } else {
+        startForeground(NOTIFICATION_ID, notification)
+      }
+    } catch (error: Exception) {
+      publishState("error", error.message ?: "Android refused microphone foreground service.")
+      stopSelf()
+      return
+    }
+    if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+      publishState("error", "Android speech recognition is unavailable.")
+      stopVoiceService()
+      return
+    }
+    running = true
+    waitingForCommand = false
+    startRecognizer()
+    publishState("listening", "Say Hey SABI AI.")
+  }
+
+  private fun startRecognizer() {
+    if (!running || restarting) return
+    try {
+      recognizer?.destroy()
+      recognizer = if (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+        SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+      } else {
+        SpeechRecognizer.createSpeechRecognizer(this)
+      }
+      recognizer?.setRecognitionListener(object : RecognitionListener {
+        override fun onReadyForSpeech(params: Bundle?) { publishState("listening", if (waitingForCommand) "Listening for your command." else "Listening for Hey SABI AI.") }
+        override fun onBeginningOfSpeech() {}
+        override fun onRmsChanged(rmsdB: Float) {}
+        override fun onBufferReceived(buffer: ByteArray?) {}
+        override fun onEndOfSpeech() { scheduleRestart() }
+        override fun onError(error: Int) { scheduleRestart() }
+        override fun onResults(results: Bundle?) {
+          val transcript = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
+          if (transcript.isNotEmpty()) handleTranscript(transcript)
+          scheduleRestart()
+        }
+        override fun onPartialResults(partialResults: Bundle?) {}
+        override fun onEvent(eventType: Int, params: Bundle?) {}
+      })
+      val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "en-US")
+        putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+      }
+      recognizer?.startListening(request)
+    } catch (error: Exception) {
+      publishState("error", error.message ?: "Could not start on-device speech recognition.")
+      scheduleRestart()
+    }
+  }
+
+  private fun handleTranscript(transcript: String) {
+    val wake = Regex("hey\\s+sabi\\s+a\\.?\\s*i\\.?", RegexOption.IGNORE_CASE)
+    if (!waitingForCommand) {
+      val match = wake.find(transcript) ?: return
+      val trailing = transcript.substring(match.range.last + 1).trim()
+      if (trailing.isNotEmpty()) {
+        publishCommand(trailing)
+      } else {
+        waitingForCommand = true
+        publishState("awake", "Wake phrase detected. Listening for your command.")
+      }
+      return
+    }
+    waitingForCommand = false
+    publishCommand(transcript)
+  }
+
+  private fun publishCommand(command: String) {
+    val safe = command.trim().take(2000)
+    if (safe.isEmpty()) return
+    waitingForCommand = false
+    sendBroadcast(Intent(ACTION_COMMAND).setPackage(packageName).putExtra(EXTRA_COMMAND, safe))
+    publishState("command_received", "Command received. SABI is processing it on-device when the app runtime is available.")
+  }
+
+  private fun scheduleRestart() {
+    if (!running || restarting) return
+    restarting = true
+    handler.postDelayed({
+      restarting = false
+      if (running && tts?.isSpeaking != true) startRecognizer()
+    }, 650L)
+  }
+
+  private fun speak(text: String) {
+    val value = text.trim().take(2500)
+    if (!running || value.isEmpty()) return
+    try {
+      recognizer?.cancel()
+      if (!ttsReady) {
+        publishState("speech_unavailable", "The device text-to-speech engine is not ready.")
+        scheduleRestart()
+        return
+      }
+      tts?.language = Locale.US
+      tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "sabi-background-reply")
+    } catch (error: Exception) {
+      publishState("error", error.message ?: "Background speech output failed.")
+      scheduleRestart()
+    }
+  }
+
+  override fun onInit(status: Int) {
+    ttsReady = status == TextToSpeech.SUCCESS
+    if (ttsReady) {
+      tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+        override fun onStart(utteranceId: String?) {}
+        override fun onDone(utteranceId: String?) { handler.post { if (running) startRecognizer() } }
+        @Deprecated("Deprecated in Java")
+        override fun onError(utteranceId: String?) { handler.post { if (running) startRecognizer() } }
+      })
+    }
+  }
+
+  private fun stopVoiceService() {
+    running = false
+    waitingForCommand = false
+    handler.removeCallbacksAndMessages(null)
+    try { recognizer?.cancel() } catch (_: Exception) {}
+    try { recognizer?.destroy() } catch (_: Exception) {}
+    recognizer = null
+    try { tts?.stop() } catch (_: Exception) {}
+    publishState("stopped", "Background wake listening stopped.")
+    stopForeground(STOP_FOREGROUND_REMOVE)
+    stopSelf()
+  }
+
+  private fun publishState(state: String, detail: String) {
+    sendBroadcast(Intent(ACTION_STATE).setPackage(packageName)
+      .putExtra(EXTRA_STATE, state).putExtra(EXTRA_DETAIL, detail))
+  }
+
+  private fun createChannel() {
+    if (Build.VERSION.SDK_INT >= 26) {
+      getSystemService(NotificationManager::class.java).createNotificationChannel(
+        NotificationChannel(CHANNEL_ID, "SABI background voice", NotificationManager.IMPORTANCE_LOW)
+      )
+    }
+  }
+
+  private fun buildNotification(): Notification {
+    val stop = PendingIntent.getService(
+      this, 941, Intent(this, SabiBackgroundVoiceService::class.java).setAction(ACTION_STOP),
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    return NotificationCompat.Builder(this, CHANNEL_ID)
+      .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+      .setContentTitle("SABI AI voice assistant is active")
+      .setContentText("Listening for Hey SABI AI. Tap Stop to end microphone access.")
+      .setOngoing(true)
+      .addAction(android.R.drawable.ic_media_pause, "Stop listening", stop)
+      .build()
+  }
+
+  override fun onBind(intent: Intent?): IBinder? = null
+
+  override fun onDestroy() {
+    running = false
+    handler.removeCallbacksAndMessages(null)
+    try { recognizer?.destroy() } catch (_: Exception) {}
+    try { tts?.shutdown() } catch (_: Exception) {}
+    super.onDestroy()
+  }
+
+  companion object {
+    const val ACTION_START = "ai.sabi.assistant.voice.START"
+    const val ACTION_STOP = "ai.sabi.assistant.voice.STOP"
+    const val ACTION_SPEAK = "ai.sabi.assistant.voice.SPEAK"
+    const val ACTION_COMMAND = "ai.sabi.assistant.voice.COMMAND"
+    const val ACTION_STATE = "ai.sabi.assistant.voice.STATE"
+    const val EXTRA_COMMAND = "command"
+    const val EXTRA_STATE = "state"
+    const val EXTRA_DETAIL = "detail"
+    const val EXTRA_SPEAK_TEXT = "speakText"
+    private const val CHANNEL_ID = "sabi-background-voice"
+    private const val NOTIFICATION_ID = 9421
+  }
+}
