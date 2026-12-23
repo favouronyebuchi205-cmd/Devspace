@@ -40,8 +40,11 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
     }
     const rules: { pattern: RegExp; severity: "high" | "medium" | "info"; rule: string }[] = [
       { pattern: /(?:api[_-]?key|client[_-]?secret|access[_-]?token)\s*[:=]\s*["'][^"']{8,}["']/i, severity: "high", rule: "Possible hard-coded credential" },
+      { pattern: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/, severity: "high", rule: "Private key material" },
+      { pattern: /\b(?:password|passwd|secret)\s*[:=]\s*["'][^"']{6,}["']/i, severity: "high", rule: "Possible hard-coded password or secret" },
       { pattern: /\beval\s*\(|new\s+Function\s*\(/, severity: "medium", rule: "Dynamic code execution" },
       { pattern: /dangerouslySetInnerHTML/, severity: "medium", rule: "Raw HTML injection sink" },
+      { pattern: /\b(?:innerHTML|outerHTML)\s*=/, severity: "medium", rule: "Direct HTML injection sink" },
       { pattern: /\bfetch\s*\(/, severity: "info", rule: "Network request" },
       { pattern: /\b(TODO|FIXME)\b/, severity: "info", rule: "Unfinished work marker" }
     ];
