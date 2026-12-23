@@ -37,6 +37,7 @@ class ScreenCaptureService : Service() {
   private val processing = AtomicBoolean(false)
   private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
   private var lastTextAt = 0L
+  @Volatile private var stopping = false
 
   override fun onCreate() {
     super.onCreate()
@@ -53,6 +54,7 @@ class ScreenCaptureService : Service() {
 
   private fun startCapture(intent: Intent) {
     if (projection != null) return
+    stopping = false
     val notification = buildNotification()
     if (Build.VERSION.SDK_INT >= 29) {
       ServiceCompat.startForeground(this, NOTIFICATION_ID, notification,
@@ -153,6 +155,8 @@ class ScreenCaptureService : Service() {
   }
 
   private fun stopCapture() {
+    if (stopping) return
+    stopping = true
     try { virtualDisplay?.release() } catch (_: Exception) { }
     virtualDisplay = null
     try { imageReader?.close() } catch (_: Exception) { }
