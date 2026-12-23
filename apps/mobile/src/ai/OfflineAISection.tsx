@@ -706,7 +706,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     const assistantMessage: ChatMessage = { id: assistantId, role: "assistant", content: "", createdAt: now + 1 };
     let generatedText = "";
     const history = [...messages, userMessage];
-    setMessages([...history, assistantMessage]);
+    setMessages([...history, assistantMessage].slice(-2000));
     setGenerating(true);
     stopRequestedRef.current = false;
     setStatus("Generating locally…");
