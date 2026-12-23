@@ -265,7 +265,7 @@ export default function App() {
               <Text style={styles.fileArrow}>›</Text>
             </TouchableOpacity>
           ))}
-          {files.filter((file) => file.path.toLowerCase().includes(fileQuery.trim().toLowerCase())).length === 0 ? <Text style={styles.emptyText}>No files match this search.</Text> : null}
+          {files.filter((file) => file.path.toLowerCase().includes(fileQuery.trim().toLowerCase()) || file.content.toLowerCase().includes(fileQuery.trim().toLowerCase())).length === 0 ? <Text style={styles.emptyText}>No files match this search.</Text> : null}
         </View>
 
         <View style={styles.editor}>
