@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Directory, File, Paths } from "expo-file-system";
 import * as LegacyFileSystem from "expo-file-system/legacy";
@@ -453,6 +453,34 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     setStatus(loadedModelId === activeModel.id ? "Healthy · offline model loaded" : file.exists ? "Model downloaded · not loaded" : "No model available");
   };
 
+  const exportConversation = async () => {
+    if (!messages.length) {
+      setError("There is no conversation to export yet.");
+      return;
+    }
+    const transcript = messages.map((message) => {
+      const stamp = new Date(message.createdAt).toLocaleString();
+      return "[" + stamp + "] " + (message.role === "user" ? "YOU" : "SABI AI") + "\n" + message.content;
+    }).join("\n\n");
+    try {
+      await Share.share({ title: "SABI AI conversation", message: transcript });
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not export conversation.");
+    }
+  };
+
+  const clearConversation = () => {
+    Alert.alert("Clear conversation?", "This removes the locally saved SABI AI chat history from this device.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Clear chat", style: "destructive", onPress: () => {
+        setMessages([]);
+        setError("");
+        setStatus("Conversation cleared · offline model ready");
+      } }
+    ]);
+  };
+
   const send = async () => {
     const prompt = draft.trim();
     const context = contextRef.current;
@@ -605,6 +633,14 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       <View style={styles.chatHeader}>
         <Text style={styles.section}>SABI AI CHAT</Text>
         <Text style={styles.hint}>{messages.length} messages saved locally</Text>
+      </View>
+      <View style={styles.buttonRow}>
+        <TouchableOpacity disabled={!messages.length} onPress={() => void exportConversation()} style={styles.secondaryButton}>
+          <Text style={styles.secondaryText}>Export conversation</Text>
+        </TouchableOpacity>
+        <TouchableOpacity disabled={!messages.length || generating} onPress={clearConversation} style={styles.removeButton}>
+          <Text style={styles.removeText}>Clear chat history</Text>
+        </TouchableOpacity>
       </View>
       {messages.length === 0 ? <Text style={styles.empty}>Your offline conversation will appear here.</Text> : messages.slice(-12).map((message) => (
         <View key={message.id} style={[styles.bubble, message.role === "user" ? styles.userBubble : styles.aiBubble]}>
