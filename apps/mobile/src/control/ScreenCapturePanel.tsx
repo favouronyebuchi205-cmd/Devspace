@@ -8,9 +8,9 @@ import {
   stopScreenCapture
 } from "../../modules/sabi-screen-capture/src";
 
-type Props = { permissionEnabled: boolean };
+type Props = { permissionEnabled: boolean; onText?: (text: string) => void };
 
-export default function ScreenCapturePanel({ permissionEnabled }: Props) {
+export default function ScreenCapturePanel({ permissionEnabled, onText }: Props) {
   const [state, setState] = useState("stopped");
   const [recognizedText, setRecognizedText] = useState("");
   const [error, setError] = useState("");
@@ -18,16 +18,16 @@ export default function ScreenCapturePanel({ permissionEnabled }: Props) {
   useEffect(() => {
     const stateSubscription = addCaptureStateListener((event) => {
       setState(event.state);
-      if (event.state === "stopped") setRecognizedText("");
+      if (event.state === "stopped") { setRecognizedText(""); onText?.(""); }
     });
     const textSubscription = addScreenTextListener((event) => {
-      setRecognizedText(event.text);
+      setRecognizedText(event.text);\n      onText?.(event.text);
     });
     return () => {
       stateSubscription.remove();
       textSubscription.remove();
     };
-  }, []);
+  }, [onText]);
 
   useEffect(() => {
     if (!permissionEnabled && state === "active") void stopScreenCapture();
