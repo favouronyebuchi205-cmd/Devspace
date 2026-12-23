@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Alert, AppState, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import {
+  addMessageNotificationListener,
   getRecentMessageNotifications,
   isDeviceControlAvailable,
   isNotificationAccessEnabled,
@@ -31,10 +32,11 @@ export default function MessagingPanel({ permissionEnabled, onAudit }: Props) {
 
   useEffect(() => {
     refresh();
-    const sub = AppState.addEventListener("change", (state) => {
+    const appStateSub = AppState.addEventListener("change", (state) => {
       if (state === "active") refresh();
     });
-    return () => sub.remove();
+    const notificationSub = addMessageNotificationListener(refresh);
+    return () => { appStateSub.remove(); notificationSub.remove(); };
   }, [refresh]);
 
   const enable = async () => {
