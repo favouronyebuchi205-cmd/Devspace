@@ -23,7 +23,7 @@ const NativeModule = Platform.OS === "android"
 // emitter. The Kotlin module declares these two event names at runtime, so the
 // small adapter below supplies their concrete TypeScript listener signatures.
 const emitter = NativeModule
-  ? new EventEmitter(NativeModule as unknown as EventEmitter) as unknown as TypedCaptureEmitter
+  ? new EventEmitter(NativeModule as never) as unknown as TypedCaptureEmitter
   : null;
 
 export const isScreenCaptureAvailable = Platform.OS === "android" && NativeModule !== null;
