@@ -47,6 +47,7 @@ class SabiAccessibilityService : AccessibilityService() {
     val root = rootInActiveWindow ?: return false
     val focused: AccessibilityNodeInfo? = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
     return try {
+      if (focused?.isPassword == true) return false
       focused?.performAction(
         AccessibilityNodeInfo.ACTION_SET_TEXT,
         Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
