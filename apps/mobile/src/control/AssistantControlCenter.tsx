@@ -5,6 +5,7 @@ import type { SandboxFile } from "../../../../packages/sandbox/src";
 import type { PermissionScope } from "../../../../packages/shared/src";
 import { capabilityStateLabel, getNativeCapabilities } from "../native/capabilities";
 import ScreenCapturePanel from "./ScreenCapturePanel";
+import DeviceControlPanel from "./DeviceControlPanel";
 
 type Props = {
   files: SandboxFile[];
@@ -18,7 +19,7 @@ type Proposal = { id: string; path: string; content: string; note: string; statu
 const PERMISSIONS: { scope: PermissionScope; label: string; detail: string }[] = [
   { scope: "read_files", label: "Read workspace files", detail: "Allow SABI to inspect files you select for local assistance." },
   { scope: "write_files", label: "Write workspace files", detail: "Changes still require an individually approved development proposal." },
-  { scope: "device_actions", label: "Open device destinations", detail: "Allow approved shortcuts such as Android settings and the dialer." },
+  { scope: "device_actions", label: "Direct device control", detail: "Allow the Android Accessibility service and individually confirmed device actions." },
   { scope: "messaging", label: "Open message composer", detail: "Allow SABI to open your SMS composer. It will not send messages automatically." },
   { scope: "screen_access", label: "Screen understanding consent", detail: "Stores your consent preference. Live screen capture/sharing needs a separate native capture integration." },
   { scope: "run_local_code", label: "Run local code", detail: "Reserved for a future isolated runtime. The current workspace does not execute code." }
@@ -188,6 +189,9 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
           </TouchableOpacity>
         </View>
       ))}
+
+      <Text style={styles.section}>DIRECT DEVICE CONTROL</Text>
+      <DeviceControlPanel />
 
       <Text style={styles.section}>APPROVED DEVICE SHORTCUTS</Text>
       <Text style={styles.optionDetail}>These shortcuts open native destinations only after permission and confirmation. They do not read contacts, place calls, or send messages automatically.</Text>
