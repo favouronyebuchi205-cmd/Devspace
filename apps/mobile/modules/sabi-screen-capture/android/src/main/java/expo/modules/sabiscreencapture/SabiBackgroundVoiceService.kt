@@ -39,6 +39,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
   private var consecutiveErrors = 0
   private var wakeLock: PowerManager.WakeLock? = null
   private var voiceLocaleTag = "en-US"
+  private var ttsLocaleTag = "en-US"
   private var didRecognitionFallback = false
   private var pendingSpeech: Pair<String, String?>? = null
 
@@ -62,6 +63,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
   private fun startVoiceService(languageTag: String? = null) {
     if (running) return
     voiceLocaleTag = languageTag?.takeIf { it.matches(Regex("^en(-[A-Za-z]{2})?$")) } ?: "en-US"
+    ttsLocaleTag = voiceLocaleTag
     didRecognitionFallback = false
     val notification = buildNotification()
     try {
@@ -204,7 +206,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
 
   private fun speak(text: String, languageTag: String? = null) {
     val value = text.trim().take(2500)
-    languageTag?.takeIf { it.matches(Regex("^en(-[A-Za-z]{2})?$")) }?.let { voiceLocaleTag = it }
+    languageTag?.takeIf { it.matches(Regex("^en(-[A-Za-z]{2})?$")) }?.let { ttsLocaleTag = it }
     if (!running || value.isEmpty()) return
     awaitingAppResponse = true
     try {
@@ -214,8 +216,9 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
         publishState("speech_initializing", "Preparing the phone text-to-speech engine…")
         return
       }
-      val languageResult = tts?.setLanguage(Locale.forLanguageTag(voiceLocaleTag)) ?: TextToSpeech.LANG_NOT_SUPPORTED
+      val languageResult = tts?.setLanguage(Locale.forLanguageTag(ttsLocaleTag)) ?: TextToSpeech.LANG_NOT_SUPPORTED
       if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+        ttsLocaleTag = "en-US"
         tts?.language = Locale.US
         publishState("language_fallback", "The selected speech voice is unavailable. Using the installed English voice; Pidgin wording is preserved.")
       }
