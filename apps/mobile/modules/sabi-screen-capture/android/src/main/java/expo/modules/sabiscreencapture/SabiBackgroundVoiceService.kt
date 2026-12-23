@@ -278,7 +278,6 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
 
   companion object {
     @Volatile var serviceActive: Boolean = false
-      private set
 
     const val ACTION_START = "ai.sabi.assistant.voice.START"
     const val ACTION_STOP = "ai.sabi.assistant.voice.STOP"
