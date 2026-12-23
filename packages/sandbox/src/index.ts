@@ -118,8 +118,8 @@ export class LocalSandbox {
 
   /** Atomically move every file below a folder while preserving its relative paths. */
   renameFolder(sourceFolder: string, destinationFolder: string, now = Date.now()): SandboxFile[] {
-    const source = sourceFolder.replace(/\\/+$/g, "");
-    const destination = destinationFolder.replace(/\\/+$/g, "");
+    const source = sourceFolder.replace(/\/+$/g, "");
+    const destination = destinationFolder.replace(/\/+$/g, "");
     if (!validateSandboxPath(source) || !validateSandboxPath(destination)) throw new Error("Invalid folder path.");
     if (source === destination) return this.list().filter((file) => file.path.startsWith(source + "/"));
     if (destination.startsWith(source + "/")) throw new Error("A folder cannot be moved inside itself.");
@@ -147,7 +147,7 @@ export class LocalSandbox {
   }
 
   removeFolder(folderPath: string): number {
-    const folder = folderPath.replace(/\\/+$/g, "");
+    const folder = folderPath.replace(/\/+$/g, "");
     if (!validateSandboxPath(folder)) throw new Error("Invalid folder path.");
     const prefix = folder + "/";
     const paths = [...this.files.keys()].filter((path) => path.startsWith(prefix));
