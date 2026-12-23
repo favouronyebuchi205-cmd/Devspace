@@ -15,9 +15,14 @@ type TypedCaptureEmitter = {
   addListener(eventName: "onCaptureState", listener: (event: CaptureStateEvent) => void): { remove(): void };
 };
 
-const NativeModule = Platform.OS === "android"
-  ? requireNativeModule<NativeCaptureModule>("SabiScreenCapture")
-  : null;
+let NativeModule: NativeCaptureModule | null = null;
+if (Platform.OS === "android") {
+  try {
+    NativeModule = requireNativeModule<NativeCaptureModule>("SabiScreenCapture");
+  } catch {
+    // The module is absent in Expo Go and is enabled only in a custom native build.
+  }
+}
 
 // Expo's generic EventEmitter constructor types the native module as its base
 // emitter. The Kotlin module declares these two event names at runtime, so the
