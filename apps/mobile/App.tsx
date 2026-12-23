@@ -171,10 +171,21 @@ export default function App() {
   const importWorkspaceBackup = () => {
     try {
       const parsed: unknown = JSON.parse(backupDraft);
-      if (!parsed || typeof parsed !== "object" || !("files" in parsed) || !Array.isArray((parsed as { files: unknown }).files)) {
+      if (!parsed || typeof parsed !== "object") {
         throw new Error("This is not a valid DevSpace workspace backup.");
       }
-      const restored = new LocalSandbox((parsed as { files: SandboxFile[] }).files);
+      const backup = parsed as { format?: unknown; version?: unknown; files?: unknown };
+      if (backup.format !== "devspace-workspace" || backup.version !== 1 || !Array.isArray(backup.files)) {
+        throw new Error("Unsupported backup format or version. Export a fresh backup from DevSpace.");
+      }
+      const validFiles = backup.files.every((file) =>
+        !!file && typeof file === "object" &&
+        typeof (file as SandboxFile).path === "string" &&
+        typeof (file as SandboxFile).content === "string" &&
+        Number.isFinite((file as SandboxFile).updatedAt)
+      );
+      if (!validFiles) throw new Error("Backup contains an invalid file entry.");
+      const restored = new LocalSandbox(backup.files as SandboxFile[]);
       const restoredFiles = restored.list();
       if (!restoredFiles.length) throw new Error("The backup does not contain any files.");
       Alert.alert("Replace this workspace?", "Importing this backup replaces the files currently stored in this local workspace.", [
