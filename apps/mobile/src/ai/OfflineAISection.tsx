@@ -87,6 +87,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const wakePhraseArmedRef = useRef(false);
   const awaitingWakeCommandRef = useRef(false);
   const autoSubmitVoiceRef = useRef(false);
+  const voiceReplyPendingRef = useRef(false);
   const submitVoiceCommandRef = useRef<(value: string) => void>(() => undefined);
   const contextRef = useRef<LlamaContext | null>(null);
   const stopRequestedRef = useRef(false);
@@ -113,6 +114,22 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   useSpeechRecognitionEvent("end", () => {
     if (getSpeechSessionOwner() !== "assistant") return;
     setRecognizing(false);
+    if (wakePhraseArmedRef.current && AppState.currentState === "active") {
+      setVoiceStatus("Wake listener briefly paused by the speech service. Reconnecting…");
+      setTimeout(() => {
+        if (wakePhraseArmedRef.current && getSpeechSessionOwner() === "assistant" && AppState.currentState === "active") {
+          try {
+            ExpoSpeechRecognitionModule.start({ lang: "en-US", interimResults: true, continuous: true, requiresOnDeviceRecognition: true, addsPunctuation: true });
+          } catch {
+            setVoiceStatus("Wake listener could not restart. Tap Hey SABI AI to try again.");
+            wakePhraseArmedRef.current = false;
+            setWakePhraseMode(false);
+            clearSpeechSessionOwner("assistant");
+          }
+        }
+      }, 450);
+      return;
+    }
     setWakePhraseMode(false);
     wakePhraseArmedRef.current = false;
     awaitingWakeCommandRef.current = false;
@@ -121,7 +138,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   });
   useSpeechRecognitionEvent("result", (event) => {
     if (getSpeechSessionOwner() !== "assistant") return;
-    const transcript = event.results[0]?.transcript?.trim();
+    const transcript = event.results[event.results.length - 1]?.transcript?.trim();
     if (!transcript || !event.isFinal) return;
     if (wakePhraseArmedRef.current) {
       const phraseIndex = transcript.toLowerCase().indexOf("hey sabi ai");
@@ -159,6 +176,9 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     if (getSpeechSessionOwner() !== "assistant") return;
     setRecognizing(false);
     setWakePhraseMode(false);
+    wakePhraseArmedRef.current = false;
+    awaitingWakeCommandRef.current = false;
+    autoSubmitVoiceRef.current = false;
     setVoiceStatus("Voice error: " + event.message + ". On-device recognition must be supported and its language pack installed.");
     clearSpeechSessionOwner("assistant");
   });
@@ -629,8 +649,12 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         }
       );
       setStatus(stopRequestedRef.current ? "Generation stopped · ready" : "Ready · running locally");
-      if (autoSpeak && !stopRequestedRef.current && generatedText.trim() && AppState.currentState === "active") Speech.speak(generatedText.trim(), { language: "en-US", rate: 0.95 });
+      if ((autoSpeak || voiceReplyPendingRef.current) && !stopRequestedRef.current && generatedText.trim() && AppState.currentState === "active") {
+        voiceReplyPendingRef.current = false;
+        Speech.speak(generatedText.trim(), { language: "en-US", rate: 0.95 });
+      }
     } catch (e) {
+      voiceReplyPendingRef.current = false;
       if (stopRequestedRef.current) {
         setStatus("Generation stopped · ready");
       } else {
@@ -647,6 +671,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   };
 
   submitVoiceCommandRef.current = (value: string) => {
+    voiceReplyPendingRef.current = true;
     setDraft(value);
     setTimeout(() => { void send(value); }, 0);
   };
