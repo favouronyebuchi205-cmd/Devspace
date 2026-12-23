@@ -30,6 +30,7 @@ export default function App() {
   const [memoryDraft, setMemoryDraft] = useState("");
   const [fileQuery, setFileQuery] = useState("");
   const [newFilePath, setNewFilePath] = useState("");
+  const [newFolderPath, setNewFolderPath] = useState("");
   const [renamePath, setRenamePath] = useState("");
   const [backupDraft, setBackupDraft] = useState("");
   const [agentMode, setAgentMode] = useState("general");
@@ -201,6 +202,23 @@ export default function App() {
       ]);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not import workspace backup.");
+    }
+  };
+
+  const createFolder = () => {
+    const folder = newFolderPath.trim().replace(/^\\/+|\\/+$/g, "");
+    if (!folder) { setNotice("Enter a folder name or path."); return; }
+    try {
+      const markerPath = folder + "/README.md";
+      if (workspace.read(markerPath)) throw new Error("That folder already exists.");
+      const file = workspace.write(markerPath, "# " + folder.split("/").pop() + "\\n\\nFolder created in DevSpace.");
+      setFiles(workspace.list());
+      setNewFolderPath("");
+      setFileQuery(folder + "/");
+      selectFile(file, true);
+      setNotice("Created folder " + folder + ".");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not create folder.");
     }
   };
 
