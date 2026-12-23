@@ -4,6 +4,8 @@ import {
   isAccessibilityEnabled,
   isDeviceControlAvailable,
   openAccessibilitySettings,
+  openAppByPackage,
+  tapScreenPoint,
   performGlobalAction,
   typeIntoFocusedField
 } from "../../modules/sabi-screen-capture/src/SabiDeviceControl";
@@ -21,6 +23,9 @@ export default function DeviceControlPanel({ permissionEnabled }: { permissionEn
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [packageName, setPackageName] = useState("");
+  const [tapX, setTapX] = useState("");
+  const [tapY, setTapY] = useState("");
 
   const refresh = useCallback(() => {
     setEnabled(isDeviceControlAvailable && isAccessibilityEnabled());
@@ -59,6 +64,39 @@ export default function DeviceControlPanel({ permissionEnabled }: { permissionEn
         void performGlobalAction(action)
           .then((ok) => setMessage(ok ? `${label} completed.` : `${label} was not available.`))
           .catch((error) => setMessage(error instanceof Error ? error.message : "Action failed."))
+          .finally(() => setBusy(false));
+      } }
+    ]);
+  };
+
+  const launchApp = () => {
+    if (!permissionEnabled || !packageName.trim()) return;
+    Alert.alert("Confirm app launch", `Open the Android app with package name ${packageName.trim()}?`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Open app", onPress: () => {
+        setBusy(true);
+        void openAppByPackage(packageName.trim())
+          .then(() => setMessage("Requested app opened."))
+          .catch((error) => setMessage(error instanceof Error ? error.message : "Could not open app."))
+          .finally(() => setBusy(false));
+      } }
+    ]);
+  };
+
+  const tapPoint = () => {
+    const x = Number(tapX);
+    const y = Number(tapY);
+    if (!permissionEnabled || !Number.isFinite(x) || !Number.isFinite(y) || !tapX.trim() || !tapY.trim()) {
+      setMessage("Enter valid screen X and Y coordinates.");
+      return;
+    }
+    Alert.alert("Confirm screen tap", `Tap the screen at X ${x}, Y ${y}?`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Tap", onPress: () => {
+        setBusy(true);
+        void tapScreenPoint(x, y)
+          .then((ok) => setMessage(ok ? "Screen tap completed." : "Android did not complete the tap."))
+          .catch((error) => setMessage(error instanceof Error ? error.message : "Tap failed."))
           .finally(() => setBusy(false));
       } }
     ]);
@@ -109,6 +147,19 @@ export default function DeviceControlPanel({ permissionEnabled }: { permissionEn
               <TouchableOpacity style={styles.insertButton} disabled={busy || !text.trim()} onPress={typeText}>
                 <Text style={styles.insertText}>Confirm and insert text</Text>
               </TouchableOpacity>
+              <Text style={styles.label}>Open an installed app by package name</Text>
+              <TextInput value={packageName} onChangeText={setPackageName} placeholder="e.g. com.whatsapp" autoCapitalize="none" style={styles.input} />
+              <TouchableOpacity style={styles.insertButton} disabled={busy || !packageName.trim()} onPress={launchApp}>
+                <Text style={styles.insertText}>Confirm and open app</Text>
+              </TouchableOpacity>
+              <Text style={styles.label}>Tap a screen coordinate (pixels)</Text>
+              <View style={styles.coordinateRow}>
+                <TextInput value={tapX} onChangeText={setTapX} placeholder="X" keyboardType="numeric" style={[styles.input, styles.coordinateInput]} />
+                <TextInput value={tapY} onChangeText={setTapY} placeholder="Y" keyboardType="numeric" style={[styles.input, styles.coordinateInput]} />
+                <TouchableOpacity style={styles.insertButton} disabled={busy} onPress={tapPoint}>
+                  <Text style={styles.insertText}>Tap</Text>
+                </TouchableOpacity>
+              </View>
             </>
           ) : null}
         </>
@@ -132,6 +183,8 @@ const styles = StyleSheet.create({
   actionButton: { borderWidth: 1, borderColor: "#DCE4ED", borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: "#FFFFFF" },
   actionText: { color: "#30425A", fontSize: 9, fontWeight: "700" },
   label: { color: "#52647C", fontSize: 9, fontWeight: "700", marginTop: 12 },
+  coordinateRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  coordinateInput: { flex: 1 },
   input: { minHeight: 48, maxHeight: 100, borderWidth: 1, borderColor: "#E2E8EF", borderRadius: 8, padding: 9, color: "#30425A", backgroundColor: "#FFFFFF", fontSize: 10, marginTop: 6 },
   insertButton: { alignSelf: "flex-start", backgroundColor: "#203B60", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, marginTop: 7 },
   insertText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800" },
