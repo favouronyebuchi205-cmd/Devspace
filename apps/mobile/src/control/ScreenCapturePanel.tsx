@@ -27,6 +27,7 @@ export default function ScreenCapturePanel({ permissionEnabled, onText }: Props)
     return () => {
       stateSubscription.remove();
       textSubscription.remove();
+      onText?.("");
     };
   }, [onText]);
 
