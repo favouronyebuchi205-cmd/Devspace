@@ -10,6 +10,7 @@ import MessagingPanel from "./MessagingPanel";
 import SandboxRunnerPanel from "./SandboxRunnerPanel";
 import IOSScreenCapturePanel from "./IOSScreenCapturePanel";
 import SiriAssistantPanel from "./SiriAssistantPanel";
+import LocalAgentPanel from "./LocalAgentPanel";
 
 type Props = {
   files: SandboxFile[];
@@ -171,6 +172,7 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
       <Text style={styles.description}>Local controls are stored on this phone. Permissions can be revoked at any time. Sensitive actions always ask for confirmation.</Text>
 
       <Text style={styles.section}>SPECIALISED AGENTS</Text>
+      <LocalAgentPanel files={files} permissionEnabled={!!grants.read_files} />
       {AGENTS.map((agent) => (
         <TouchableOpacity key={agent.id} onPress={() => chooseMode(agent.id)} style={[styles.option, mode === agent.id && styles.selected]}>
           <View style={{ flex: 1 }}>
