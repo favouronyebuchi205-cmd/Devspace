@@ -17,6 +17,10 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/mobile-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   android:
@@ -38,13 +42,28 @@ jobs:
         run: npm exec --workspace @sabi/mobile -- expo prebuild --platform android --no-install
       - name: Build Android debug APK
         run: cd apps/mobile/android && ./gradlew assembleDebug
+      - name: Create Android build metadata and checksum
+        run: |
+          APK="apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
+          sha256sum "$APK" > "$APK.sha256"
+          {
+            echo "Product: SABI AI"
+            echo "Package: ai.sabi.assistant"
+            echo "Commit: $GITHUB_SHA"
+            echo "Build: Android debug APK"
+            echo "Built at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > apps/mobile/android/app/build/outputs/apk/debug/build-info.txt
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: sabi-android-debug
-          path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          name: sabi-android-debug-${{ github.sha }}
+          path: |
+            apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk.sha256
+            apps/mobile/android/app/build/outputs/apk/debug/build-info.txt
+          retention-days: 14
 
-  ios-prebuild:
+  ios-simulator:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
@@ -65,3 +84,23 @@ jobs:
           WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" | head -n 1)
           SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" 2>/dev/null | awk '/Schemes:/{getline; gsub(/^[ \t]+/, ""); print; exit}')
           xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -sdk iphonesimulator -configuration Debug -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          APP_PATH=$(find build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "*.app" -type d | head -n 1)
+          test -n "$APP_PATH"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$RUNNER_TEMP/sabi-ios-simulator.zip"
+          shasum -a 256 "$RUNNER_TEMP/sabi-ios-simulator.zip" > "$RUNNER_TEMP/sabi-ios-simulator.zip.sha256"
+          {
+            echo "Product: SABI AI"
+            echo "Bundle: ai.sabi.assistant"
+            echo "Commit: $GITHUB_SHA"
+            echo "Build: iOS Simulator (unsigned)"
+            echo "Built at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > "$RUNNER_TEMP/build-info.txt"
+      - name: Upload iOS simulator build
+        uses: actions/upload-artifact@v4
+        with:
+          name: sabi-ios-simulator-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/sabi-ios-simulator.zip
+            ${{ runner.temp }}/sabi-ios-simulator.zip.sha256
+            ${{ runner.temp }}/build-info.txt
+          retention-days: 14
