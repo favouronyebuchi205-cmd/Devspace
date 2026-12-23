@@ -1,0 +1,130 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, Alert, AppState, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import {
+  isAccessibilityEnabled,
+  isDeviceControlAvailable,
+  openAccessibilitySettings,
+  performGlobalAction,
+  typeIntoFocusedField
+} from "../../modules/sabi-screen-capture/src/SabiDeviceControl";
+
+const ACTIONS = [
+  { id: "back" as const, label: "Back" },
+  { id: "home" as const, label: "Home" },
+  { id: "recents" as const, label: "Recent apps" },
+  { id: "notifications" as const, label: "Notifications" },
+  { id: "quick_settings" as const, label: "Quick settings" }
+];
+
+export default function DeviceControlPanel() {
+  const [enabled, setEnabled] = useState(false);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const refresh = useCallback(() => {
+    setEnabled(isDeviceControlAvailable && isAccessibilityEnabled());
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") refresh();
+    });
+    return () => subscription.remove();
+  }, [refresh]);
+
+  const enable = async () => {
+    try {
+      await openAccessibilitySettings();
+      setMessage("Enable “SABI AI device actions” in Android Accessibility settings, then return here.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not open Accessibility settings.");
+    }
+  };
+
+  const runAction = (action: typeof ACTIONS[number]["id"], label: string) => {
+    Alert.alert("Confirm device action", `Allow SABI AI to perform “${label}” now?`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Confirm", onPress: () => {
+        setBusy(true);
+        void performGlobalAction(action)
+          .then((ok) => setMessage(ok ? `${label} completed.` : `${label} was not available.`))
+          .catch((error) => setMessage(error instanceof Error ? error.message : "Action failed."))
+          .finally(() => setBusy(false));
+      } }
+    ]);
+  };
+
+  const typeText = () => {
+    if (!text.trim()) return;
+    Alert.alert("Confirm text entry", "SABI AI will insert this text into the currently focused field in the app you are using. Check the destination before continuing.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Insert text", onPress: () => {
+        setBusy(true);
+        void typeIntoFocusedField(text)
+          .then((ok) => setMessage(ok ? "Text inserted into the focused field." : "No editable focused field was available."))
+          .catch((error) => setMessage(error instanceof Error ? error.message : "Text entry failed."))
+          .finally(() => setBusy(false));
+      } }
+    ]);
+  };
+
+  return (
+    <View style={styles.panel}>
+      <Text style={styles.title}>DIRECT ANDROID DEVICE CONTROL</Text>
+      <Text style={styles.description}>Requires you to enable SABI AI's Accessibility service in Android Settings. The service does not collect or store screen contents. Each action is separately confirmed in SABI AI.</Text>
+      {Platform.OS !== "android" ? (
+        <Text style={styles.notice}>iOS does not allow general control of other apps. Supported Shortcuts and App Intents will be added separately.</Text>
+      ) : !isDeviceControlAvailable ? (
+        <Text style={styles.notice}>The native device-control module is available in a custom SABI AI build, not Expo Go.</Text>
+      ) : (
+        <>
+          <View style={styles.statusRow}>
+            <Text style={styles.status}>{enabled ? "ACCESSIBILITY SERVICE ENABLED" : "ACCESSIBILITY SERVICE NOT ENABLED"}</Text>
+            <TouchableOpacity style={styles.enableButton} onPress={() => void enable()}>
+              <Text style={styles.enableText}>{enabled ? "Settings" : "Enable"}</Text>
+            </TouchableOpacity>
+          </View>
+          {enabled ? (
+            <>
+              <View style={styles.actionGrid}>
+                {ACTIONS.map((action) => (
+                  <TouchableOpacity key={action.id} style={styles.actionButton} disabled={busy} onPress={() => runAction(action.id, action.label)}>
+                    <Text style={styles.actionText}>{action.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <Text style={styles.label}>Insert text into the currently focused field</Text>
+              <TextInput value={text} onChangeText={setText} placeholder="Type text to insert…" multiline style={styles.input} />
+              <TouchableOpacity style={styles.insertButton} disabled={busy || !text.trim()} onPress={typeText}>
+                <Text style={styles.insertText}>Confirm and insert text</Text>
+              </TouchableOpacity>
+            </>
+          ) : null}
+        </>
+      )}
+      {busy ? <ActivityIndicator size="small" color="#294A70" /> : null}
+      {message ? <Text style={styles.message}>{message}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  panel: { borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 10, padding: 11, marginTop: 8, backgroundColor: "#F9FBFD" },
+  title: { color: "#52647C", fontSize: 9, fontWeight: "800", letterSpacing: 1 },
+  description: { color: "#8290A2", fontSize: 9, lineHeight: 14, marginTop: 6 },
+  notice: { color: "#946B36", fontSize: 9, lineHeight: 14, marginTop: 8 },
+  statusRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 9 },
+  status: { color: "#30425A", fontSize: 9, fontWeight: "800", flex: 1 },
+  enableButton: { backgroundColor: "#203B60", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  enableText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800" },
+  actionGrid: { flexDirection: "row", flexWrap: "wrap", gap: 7, marginTop: 10 },
+  actionButton: { borderWidth: 1, borderColor: "#DCE4ED", borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: "#FFFFFF" },
+  actionText: { color: "#30425A", fontSize: 9, fontWeight: "700" },
+  label: { color: "#52647C", fontSize: 9, fontWeight: "700", marginTop: 12 },
+  input: { minHeight: 48, maxHeight: 100, borderWidth: 1, borderColor: "#E2E8EF", borderRadius: 8, padding: 9, color: "#30425A", backgroundColor: "#FFFFFF", fontSize: 10, marginTop: 6 },
+  insertButton: { alignSelf: "flex-start", backgroundColor: "#203B60", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, marginTop: 7 },
+  insertText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800" },
+  message: { color: "#52647C", fontSize: 9, lineHeight: 14, marginTop: 8 }
+});
