@@ -18,8 +18,8 @@ struct SabiAssistantShortcuts: AppShortcutsProvider {
     AppShortcut(
       intent: SabiOpenAssistantIntent(),
       phrases: [
-        "Open assistant in \\.$applicationName",
-        "Start \\.$applicationName"
+        "Open assistant in \\(.applicationName)",
+        "Start \\(.applicationName)"
       ],
       shortTitle: "Open assistant",
       systemImageName: "sparkles"
