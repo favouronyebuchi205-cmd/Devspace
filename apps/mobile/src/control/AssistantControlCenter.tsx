@@ -6,6 +6,7 @@ import type { PermissionScope } from "../../../../packages/shared/src";
 import { capabilityStateLabel, getNativeCapabilities } from "../native/capabilities";
 import ScreenCapturePanel from "./ScreenCapturePanel";
 import DeviceControlPanel from "./DeviceControlPanel";
+import MessagingPanel from "./MessagingPanel";
 
 type Props = {
   files: SandboxFile[];
@@ -192,6 +193,9 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
 
       <Text style={styles.section}>DIRECT DEVICE CONTROL</Text>
       <DeviceControlPanel />
+
+      <Text style={styles.section}>MESSAGING INTEGRATION</Text>
+      <MessagingPanel permissionEnabled={!!grants.messaging} />
 
       <Text style={styles.section}>APPROVED DEVICE SHORTCUTS</Text>
       <Text style={styles.optionDetail}>These shortcuts open native destinations only after permission and confirmation. They do not read contacts, place calls, or send messages automatically.</Text>
