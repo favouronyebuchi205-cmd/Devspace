@@ -38,6 +38,22 @@ const withSabiScreenCapture = (config) => {
     }
     manifest["uses-permission"] = permissions;
 
+    manifest.queries = manifest.queries ?? [];
+    const hasLauncherQuery = manifest.queries.some((query) =>
+      query.intent?.some((intent) =>
+        intent.action?.some((item) => item.$?.["android:name"] === "android.intent.action.MAIN") &&
+        intent.category?.some((item) => item.$?.["android:name"] === "android.intent.category.LAUNCHER")
+      )
+    );
+    if (!hasLauncherQuery) {
+      manifest.queries.push({
+        intent: [{
+          action: [{ $: { "android:name": "android.intent.action.MAIN" } }],
+          category: [{ $: { "android:name": "android.intent.category.LAUNCHER" } }]
+        }]
+      });
+    }
+
     const application = manifest.application?.[0];
     if (!application) throw new Error("SABI screen capture requires an Android application manifest.");
     application.service = application.service ?? [];
