@@ -62,6 +62,7 @@ const ACTIVE_MODEL_KEY = "sabi.ai.active-model.v1";
 const AUTO_SPEAK_KEY = "sabi.ai.auto-speak.v1";
 const MODEL_DOWNLOAD_KEY = "sabi.ai.model-download.v1";
 const PIDGIN_MODE_KEY = "sabi.ai.pidgin-mode.v1";
+const CHAT_HISTORY_KEY = "sabi.chat-history.v2";
 type ResumableDownload = ReturnType<typeof LegacyFileSystem.createDownloadResumable>;
 type SavedDownload = ReturnType<ResumableDownload["savable"]> & { modelId: string };
 const modelDirectory = () => new Directory(Paths.document, "sabi-models");
@@ -727,6 +728,40 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     setStatus(loadedModelId === activeModel.id ? "Healthy · offline model loaded" : file.exists ? "Model downloaded · not loaded" : "No model available");
   };
 
+  const verifyConversationStorage = async () => {
+    try {
+      const raw = await AsyncStorage.getItem(CHAT_HISTORY_KEY);
+      if (!raw) {
+        if (!messages.length) {
+          setVoiceStatus("Conversation storage check: no saved chat exists yet. Send a message first.");
+          return;
+        }
+        throw new Error("The current conversation has not appeared in local storage yet.");
+      }
+      const parsed: unknown = JSON.parse(raw);
+      const stored = parsed && typeof parsed === "object" && Array.isArray((parsed as { messages?: unknown }).messages)
+        ? (parsed as { messages: unknown[] }).messages
+        : Array.isArray(parsed) ? parsed : [];
+      const valid = stored.filter((item): item is ChatMessage => {
+        if (!item || typeof item !== "object") return false;
+        const record = item as Partial<ChatMessage>;
+        return typeof record.id === "string" &&
+          (record.role === "user" || record.role === "assistant" || record.role === "system") &&
+          typeof record.content === "string" &&
+          typeof record.createdAt === "number" && Number.isFinite(record.createdAt);
+      });
+      if (valid.length !== stored.length) throw new Error("Saved history contains invalid records.");
+      const currentLast = messages[messages.length - 1];
+      const savedLast = valid[valid.length - 1];
+      if (currentLast && savedLast?.id !== currentLast.id) {
+        throw new Error("Saved history is behind the current conversation. Wait a moment and check again.");
+      }
+      setVoiceStatus("Local history read-back passed: " + valid.length + " valid messages are stored on this device. Close and reopen SABI AI to complete the restart-restoration test.");
+    } catch (e) {
+      setVoiceStatus("Conversation storage check failed: " + (e instanceof Error ? e.message : "Unknown storage error"));
+    }
+  };
+
   const exportConversation = async () => {
     if (!messages.length) {
       setError("There is no conversation to export yet.");
@@ -959,6 +994,9 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         <Text style={styles.hint}>{messages.length} messages saved locally</Text>
       </View>
       <View style={styles.buttonRow}>
+        <TouchableOpacity onPress={() => void verifyConversationStorage()} style={styles.secondaryButton}>
+          <Text style={styles.secondaryText}>Verify saved history</Text>
+        </TouchableOpacity>
         <TouchableOpacity disabled={!messages.length} onPress={() => void exportConversation()} style={styles.secondaryButton}>
           <Text style={styles.secondaryText}>Export conversation</Text>
         </TouchableOpacity>
