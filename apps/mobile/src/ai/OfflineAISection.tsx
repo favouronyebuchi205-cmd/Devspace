@@ -114,7 +114,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   useSpeechRecognitionEvent("end", () => {
     if (getSpeechSessionOwner() !== "assistant") return;
     setRecognizing(false);
-    if (wakePhraseArmedRef.current && AppState.currentState === "active") {
+    if ((wakePhraseArmedRef.current || awaitingWakeCommandRef.current) && AppState.currentState === "active") {
       setVoiceStatus("Wake listener briefly paused by the speech service. Reconnecting…");
       setTimeout(() => {
         if (wakePhraseArmedRef.current && getSpeechSessionOwner() === "assistant" && AppState.currentState === "active") {
@@ -141,12 +141,13 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     const transcript = event.results[event.results.length - 1]?.transcript?.trim();
     if (!transcript || !event.isFinal) return;
     if (wakePhraseArmedRef.current) {
-      const phraseIndex = transcript.toLowerCase().indexOf("hey sabi ai");
-      if (phraseIndex < 0) {
+      const wakeMatch = /hey\\s+sabi\\s+a\\.?\\s*i\\.?/i.exec(transcript);
+      const phraseIndex = wakeMatch?.index ?? -1;
+      if (phraseIndex < 0 || !wakeMatch) {
         setVoiceStatus("Listening for “Hey SABI AI” while the app stays open…");
         return;
       }
-      const command = transcript.slice(phraseIndex + "hey sabi ai".length).trim();
+      const command = transcript.slice(phraseIndex + wakeMatch[0].length).trim();
       wakePhraseArmedRef.current = false;
       setWakePhraseMode(false);
       if (command) {
@@ -570,8 +571,9 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const send = async (overridePrompt?: string) => {
     const prompt = (overridePrompt ?? draft).trim();
     const context = contextRef.current;
-    if (!prompt || generating) return;
+    if (!prompt || generating) { voiceReplyPendingRef.current = false; return; }
     if (!context || loadedModelId !== activeModelId) {
+      voiceReplyPendingRef.current = false;
       setError("Load the selected model before sending a message.");
       return;
     }
