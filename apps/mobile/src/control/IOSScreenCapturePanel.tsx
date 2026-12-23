@@ -8,9 +8,9 @@ import {
   stopIOSScreenCapture
 } from "../../modules/sabi-ios-capture/src/SabiIOSCapture";
 
-type Props = { permissionEnabled: boolean };
+type Props = { permissionEnabled: boolean; onText?: (text: string) => void };
 
-export default function IOSScreenCapturePanel({ permissionEnabled }: Props) {
+export default function IOSScreenCapturePanel({ permissionEnabled, onText }: Props) {
   const [state, setState] = useState("stopped");
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -19,9 +19,9 @@ export default function IOSScreenCapturePanel({ permissionEnabled }: Props) {
     const stateSub = addIOSCaptureStateListener((event) => {
       setState(event.state);
       if (event.message) setError(event.message);
-      if (event.state === "stopped") setText("");
+      if (event.state === "stopped") { setText(""); onText?.(""); }
     });
-    const textSub = addIOSScreenTextListener((event) => setText(event.text));
+    const textSub = addIOSScreenTextListener((event) => { setText(event.text); onText?.(event.text); });
     return () => { stateSub.remove(); textSub.remove(); };
   }, []);
 
