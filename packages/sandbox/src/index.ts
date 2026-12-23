@@ -21,15 +21,14 @@ export const DEFAULT_SANDBOX_LIMITS: SandboxLimits = {
 };
 
 export function validateSandboxPath(path: string): boolean {
-  if (!path || path.length > 240 || path.includes("\\\\") || path.startsWith("/") || path.includes("\\0")) return false;
-  if (/[<>:"|?*\\u0000-\\u001f]/.test(path)) return false;
+  if (!path || path.length > 240 || path.includes("\\") || path.startsWith("/") || path.includes("\0")) return false;
+  if (/[<>:"|?*\u0000-\u001f]/.test(path)) return false;
   const segments = path.split("/");
   return segments.every((segment) =>
     segment.length > 0 && segment.length <= 100 && segment !== "." && segment !== ".." &&
     !segment.endsWith(".") && !segment.endsWith(" ")
   );
-}
-export function validateSandboxFile(file: SandboxFile, limits = DEFAULT_SANDBOX_LIMITS): string | null {
+}export function validateSandboxFile(file: SandboxFile, limits = DEFAULT_SANDBOX_LIMITS): string | null {
   if (!validateSandboxPath(file.path)) return "Invalid or unsafe file path.";
   const extension = file.path.includes(".") ? "." + file.path.split(".").pop()!.toLowerCase() : "";
   if (!limits.allowedExtensions.includes(extension)) return "File type is not allowed.";
