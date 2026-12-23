@@ -28,7 +28,9 @@ export function validateSandboxPath(path: string): boolean {
     segment.length > 0 && segment.length <= 100 && segment !== "." && segment !== ".." &&
     !segment.endsWith(".") && !segment.endsWith(" ")
   );
-}export function validateSandboxFile(file: SandboxFile, limits = DEFAULT_SANDBOX_LIMITS): string | null {
+}
+
+export function validateSandboxFile(file: SandboxFile, limits = DEFAULT_SANDBOX_LIMITS): string | null {
   if (!validateSandboxPath(file.path)) return "Invalid or unsafe file path.";
   const extension = file.path.includes(".") ? "." + file.path.split(".").pop()!.toLowerCase() : "";
   if (!limits.allowedExtensions.includes(extension)) return "File type is not allowed.";
