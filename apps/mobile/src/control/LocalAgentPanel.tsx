@@ -72,8 +72,9 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
     const grant: PermissionGrant = { scope: "read_files", granted: true, grantedAt: Date.now() };
     try {
       const events: AgentAuditEvent[] = [];
-      const results = await runAgentPlan(plan, [searchTool], {
+      const results = await runAgentPlan(plan, [listTool, searchTool], {
         grants: [grant],
+        signal: controller.signal,
         onAudit: (event) => { events.push(event); onAudit?.("Agent " + event.outcome, event.toolId + " · " + event.detail); }
       });
       setAudit(events);
@@ -81,6 +82,7 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
     } catch (error) {
       setResult(error instanceof Error ? error.message : "Local agent run failed.");
     } finally {
+      abortRef.current = null;
       setBusy(false);
     }
   };
