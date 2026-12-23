@@ -173,7 +173,7 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
       <Text style={styles.description}>Local controls are stored on this phone. Permissions can be revoked at any time. Sensitive actions always ask for confirmation.</Text>
 
       <Text style={styles.section}>SPECIALISED AGENTS</Text>
-      <LocalAgentPanel files={files} permissionEnabled={!!grants.read_files} />
+      <LocalAgentPanel files={files} permissionEnabled={!!grants.read_files} onAudit={record} />
       {AGENTS.map((agent) => (
         <TouchableOpacity key={agent.id} onPress={() => chooseMode(agent.id)} style={[styles.option, mode === agent.id && styles.selected]}>
           <View style={{ flex: 1 }}>
