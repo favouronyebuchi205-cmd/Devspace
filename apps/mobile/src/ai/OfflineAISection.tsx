@@ -391,7 +391,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
           ));
         }
       );
-      setStatus(stopRequestedRef.current ? "Generation stopped · ready" : "Ready · running locally");\n      if (autoSpeak && !stopRequestedRef.current && generatedText.trim()) Speech.speak(generatedText.trim(), { language: "en-US", rate: 0.95 });
+      setStatus(stopRequestedRef.current ? "Generation stopped · ready" : "Ready · running locally");
+      if (autoSpeak && !stopRequestedRef.current && generatedText.trim()) Speech.speak(generatedText.trim(), { language: "en-US", rate: 0.95 });
     } catch (e) {
       if (stopRequestedRef.current) {
         setStatus("Generation stopped · ready");
@@ -493,7 +494,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       <TouchableOpacity onPress={() => void send()} disabled={generating || !draft.trim()} style={[styles.primaryButton, styles.sendButton, (generating || !draft.trim()) && styles.disabled]}>
         <Text style={styles.primaryText}>{generating ? "Generating…" : "Send to offline AI"}</Text>
       </TouchableOpacity>
-      {generating ? <TouchableOpacity onPress={() => { stopRequestedRef.current = true; void contextRef.current?.stopCompletion(); setStatus("Stopping generation…"); }}><Text style={styles.removeText}>Stop generating · response streams token by token</Text></TouchableOpacity> : null}\n      <TouchableOpacity onPress={() => void Speech.stop()} style={{ alignSelf: "flex-start", paddingVertical: 7 }}><Text style={styles.diagnosticButtonText}>Stop spoken response</Text></TouchableOpacity>
+      {generating ? <TouchableOpacity onPress={() => { stopRequestedRef.current = true; void contextRef.current?.stopCompletion(); setStatus("Stopping generation…"); }}><Text style={styles.removeText}>Stop generating · response streams token by token</Text></TouchableOpacity> : null}
+      <TouchableOpacity onPress={() => void Speech.stop()} style={{ alignSelf: "flex-start", paddingVertical: 7 }}><Text style={styles.diagnosticButtonText}>Stop spoken response</Text></TouchableOpacity>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Text style={styles.privacy}>Your prompt and selected memory notes are sent to the local model on this device. Model downloads require internet; inference does not. Voice recognition is forced to on-device mode where the phone supports it; availability depends on installed language packs.</Text>
     </View>
