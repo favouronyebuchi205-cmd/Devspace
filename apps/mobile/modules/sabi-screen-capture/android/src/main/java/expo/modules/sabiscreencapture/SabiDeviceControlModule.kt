@@ -1,6 +1,9 @@
 package expo.modules.sabiscreencapture
 
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.os.Build
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -14,8 +17,28 @@ import expo.modules.kotlin.modules.ModuleDefinition
 
 class SabiDeviceControlModule : Module() {
   private var pendingContactPromise: Promise? = null
+  private var notificationReceiver: BroadcastReceiver? = null
   override fun definition() = ModuleDefinition {
     Name("SabiDeviceControl")
+    Events("onMessageNotificationsUpdated")
+
+    OnCreate {
+      val context = appContext.reactContext
+      if (context != null) {
+        val receiver = object : BroadcastReceiver() {
+          override fun onReceive(context: Context?, intent: Intent?) {
+            sendEvent("onMessageNotificationsUpdated")
+          }
+        }
+        notificationReceiver = receiver
+        val filter = IntentFilter(SabiNotificationListenerService.ACTION_UPDATED)
+        if (Build.VERSION.SDK_INT >= 33) {
+          context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+          context.registerReceiver(receiver, filter)
+        }
+      }
+    }
 
     AsyncFunction("openAccessibilitySettings") {
       val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
@@ -163,6 +186,11 @@ class SabiDeviceControlModule : Module() {
     OnDestroy {
       pendingContactPromise?.reject("E_MODULE_DESTROYED", "Contact picker was closed.", null)
       pendingContactPromise = null
+      val context = appContext.reactContext
+      notificationReceiver?.let { receiver ->
+        try { context?.unregisterReceiver(receiver) } catch (_: Exception) { }
+      }
+      notificationReceiver = null
     }
   }
 }
