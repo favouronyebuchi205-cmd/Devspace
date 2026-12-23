@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, AppState, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, AppState, Linking, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import {
   isAccessibilityEnabled,
   isDeviceControlAvailable,
   openAccessibilitySettings,
   openAppByPackage,
+  pickAndroidContact,
   tapScreenPoint,
   performGlobalAction,
   typeIntoFocusedField
@@ -67,6 +68,24 @@ export default function DeviceControlPanel({ permissionEnabled }: { permissionEn
           .finally(() => setBusy(false));
       } }
     ]);
+  };
+
+  const chooseContact = async () => {
+    if (!permissionEnabled) return;
+    try {
+      const contact = await pickAndroidContact();
+      if (!contact?.phone) return;
+      Alert.alert("Call contact", `Open the dialer for ${contact.name} at ${contact.phone}?`, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Open dialer", onPress: () => {
+          void Linking.openURL("tel:" + encodeURIComponent(contact.phone))
+            .then(() => setMessage("Dialer opened for " + contact.name + "."))
+            .catch(() => setMessage("Could not open the dialer."));
+        } }
+      ]);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not open the contact picker.");
+    }
   };
 
   const launchApp = () => {
@@ -151,6 +170,9 @@ export default function DeviceControlPanel({ permissionEnabled }: { permissionEn
               <TextInput value={packageName} onChangeText={setPackageName} placeholder="e.g. com.whatsapp" autoCapitalize="none" style={styles.input} />
               <TouchableOpacity style={styles.insertButton} disabled={busy || !packageName.trim()} onPress={launchApp}>
                 <Text style={styles.insertText}>Confirm and open app</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.insertButton} disabled={busy} onPress={() => void chooseContact()}>
+                <Text style={styles.insertText}>Choose contact and open dialer</Text>
               </TouchableOpacity>
               <Text style={styles.label}>Tap a screen coordinate (pixels)</Text>
               <View style={styles.coordinateRow}>
