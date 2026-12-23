@@ -350,7 +350,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       "Use the saved memory notes only when relevant. Do not invent facts about the user.",
       "If a request requires online information, explain that internet research is unavailable in offline mode.",
       memoryBlock,
-      workspaceContext
+      workspaceContext,
+      screenBlock
     ].join("\n\n");
     const recent = history.slice(-6).map((item) => ({ role: item.role, content: item.content.slice(0, 800) }));
     try {
