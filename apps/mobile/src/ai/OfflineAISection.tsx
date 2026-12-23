@@ -72,19 +72,24 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [error, setError] = useState("");
   const [recognizing, setRecognizing] = useState(false);
   const [wakePhraseMode, setWakePhraseMode] = useState(false);
-  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(false);\n  const [autoSpeakLoaded, setAutoSpeakLoaded] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("Voice input uses on-device speech recognition when supported.");
   const contextRef = useRef<LlamaContext | null>(null);
   const stopRequestedRef = useRef(false);
   const activeModel = MODELS.find((item) => item.id === activeModelId) ?? MODELS[0];
 
   useEffect(() => {
-    void AsyncStorage.getItem(AUTO_SPEAK_KEY).then((value) => setAutoSpeak(value === "true")).catch(() => undefined);
+    let active = true;
+    void AsyncStorage.getItem(AUTO_SPEAK_KEY)
+      .then((value) => { if (active) setAutoSpeak(value === "true"); })
+      .catch(() => undefined)
+      .finally(() => { if (active) setAutoSpeakLoaded(true); });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
-    void AsyncStorage.setItem(AUTO_SPEAK_KEY, String(autoSpeak)).catch(() => undefined);
-  }, [autoSpeak]);
+    if (autoSpeakLoaded) void AsyncStorage.setItem(AUTO_SPEAK_KEY, String(autoSpeak)).catch(() => undefined);
+  }, [autoSpeak, autoSpeakLoaded]);
 
   useSpeechRecognitionEvent("start", () => { setRecognizing(true); setVoiceStatus(wakePhraseMode ? "Listening for “Hey SABI AI” in the foreground…" : "Listening on this device…"); });
   useSpeechRecognitionEvent("end", () => { setRecognizing(false); setWakePhraseMode(false); });
