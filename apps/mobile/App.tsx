@@ -9,7 +9,33 @@ import AssistantControlCenter from "./src/control/AssistantControlCenter";
 import HtmlPreview from "./src/sandbox/HtmlPreview";
 
 const STORAGE_KEY = "devspace.workspace.v1";
-const CHAT_KEY = "sabi.chat-history.v1";
+const CHAT_KEY = "sabi.chat-history.v2";
+const LEGACY_CHAT_KEY = "sabi.chat-history.v1";
+const MAX_SAVED_CHAT_MESSAGES = 2000;
+
+function isChatMessage(value: unknown): value is ChatMessage {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Partial<ChatMessage>;
+  return typeof item.id === "string" &&
+    (item.role === "user" || item.role === "assistant" || item.role === "system") &&
+    typeof item.content === "string" &&
+    typeof item.createdAt === "number" && Number.isFinite(item.createdAt);
+}
+
+function parseChatHistory(raw: string | null): ChatMessage[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    const records = Array.isArray(parsed)
+      ? parsed
+      : parsed && typeof parsed === "object" && Array.isArray((parsed as { messages?: unknown }).messages)
+        ? (parsed as { messages: unknown[] }).messages
+        : [];
+    return records.filter(isChatMessage).slice(-MAX_SAVED_CHAT_MESSAGES);
+  } catch {
+    return [];
+  }
+}
 const MEMORY_KEY = "sabi.local-memory.v1";
 
 const starterFiles: SandboxFile[] = [
@@ -54,11 +80,13 @@ export default function App() {
     let active = true;
     const restore = async () => {
       try {
-        const [saved, savedChats, savedMemories] = await Promise.all([AsyncStorage.getItem(STORAGE_KEY), AsyncStorage.getItem(CHAT_KEY), AsyncStorage.getItem(MEMORY_KEY)]);
+        const [saved, savedChats, legacyChats, savedMemories] = await Promise.all([AsyncStorage.getItem(STORAGE_KEY), AsyncStorage.getItem(CHAT_KEY), AsyncStorage.getItem(LEGACY_CHAT_KEY), AsyncStorage.getItem(MEMORY_KEY)]);
         if (!active) return;
-        if (savedChats) {
-          const parsedChats: unknown = JSON.parse(savedChats);
-          if (Array.isArray(parsedChats)) setMessages(parsedChats as ChatMessage[]);
+        const restoredChats = parseChatHistory(savedChats ?? legacyChats);
+        setMessages(restoredChats);
+        if (!savedChats && legacyChats) {
+          // Migrate the existing v1 array without discarding valid conversation records.
+          await AsyncStorage.setItem(CHAT_KEY, JSON.stringify({ version: 2, messages: restoredChats }));
         }
         if (savedMemories) {
           const parsedMemories: unknown = JSON.parse(savedMemories);
@@ -105,7 +133,7 @@ export default function App() {
 
   useEffect(() => {
     if (!hydrated) return;
-    void AsyncStorage.setItem(CHAT_KEY, JSON.stringify(messages)).catch(() => setNotice("Chat history could not be saved."));
+    void AsyncStorage.setItem(CHAT_KEY, JSON.stringify({ version: 2, messages: messages.slice(-MAX_SAVED_CHAT_MESSAGES) })).catch(() => setNotice("Chat history could not be saved."));
   }, [messages, hydrated]);
 
   useEffect(() => {
