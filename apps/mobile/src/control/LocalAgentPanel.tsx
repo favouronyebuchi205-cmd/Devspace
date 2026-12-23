@@ -58,6 +58,17 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
     };
     const controller = new AbortController();
     abortRef.current = controller;
+    const listTool: AgentTool<Record<string, never>, { path: string; characters: number }[]> = {
+      id: "workspace.list",
+      description: "List local workspace files",
+      scope: "read_files",
+      validate(input: unknown): input is Record<string, never> {
+        return !!input && typeof input === "object" && Object.keys(input).length === 0;
+      },
+      execute() {
+        return files.map((file) => ({ path: file.path, characters: file.content.length }));
+      }
+    };
     const grant: PermissionGrant = { scope: "read_files", granted: true, grantedAt: Date.now() };
     try {
       const events: AgentAuditEvent[] = [];
@@ -79,9 +90,12 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
       <Text style={styles.title}>LOCAL AGENT WORKFLOW</Text>
       <Text style={styles.description}>Runs a real permission-gated agent plan using registered local tools. This first connected workflow searches DevSpace files only; it does not use the internet or control your device. More specialist tools can be registered without granting the agent unrestricted access.</Text>
       <TextInput value={goal} onChangeText={setGoal} placeholder="What should the research agent find?" style={styles.input} />
-      <TouchableOpacity style={[styles.button, (!permissionEnabled || busy) && styles.buttonDisabled]} disabled={!permissionEnabled || busy} onPress={() => void run()}>
-        <Text style={styles.buttonText}>{busy ? "Agent running…" : "Run local research agent"}</Text>
-      </TouchableOpacity>
+      <View style={styles.actions}>
+        <TouchableOpacity style={[styles.button, (!permissionEnabled || busy) && styles.buttonDisabled]} disabled={!permissionEnabled || busy} onPress={() => void run()}>
+          <Text style={styles.buttonText}>{busy ? "Agent running…" : "Run local research agent"}</Text>
+        </TouchableOpacity>
+        {busy ? <TouchableOpacity style={styles.cancelButton} onPress={() => abortRef.current?.abort()}><Text style={styles.cancelText}>Stop</Text></TouchableOpacity> : null}
+      </View>
       {result ? <Text style={styles.output}>{result}</Text> : null}
       {audit.length ? (
         <View style={styles.audit}>
@@ -98,10 +112,15 @@ const styles = StyleSheet.create({
   title: { color: "#52647C", fontSize: 9, fontWeight: "800", letterSpacing: 1 },
   description: { color: "#8290A2", fontSize: 9, lineHeight: 14, marginTop: 6 },
   input: { minHeight: 42, borderWidth: 1, borderColor: "#E2E8EF", borderRadius: 8, padding: 9, color: "#30425A", backgroundColor: "#FFFFFF", fontSize: 10, marginTop: 8 },
+  actions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  cancelButton: { borderWidth: 1, borderColor: "#D9A2A2", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, marginTop: 8 },
+  cancelText: { color: "#A04B4B", fontSize: 9, fontWeight: "800" },
   button: { alignSelf: "flex-start", backgroundColor: "#203B60", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, marginTop: 8 },
   buttonDisabled: { opacity: 0.45 },
   buttonText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800" },
-  actions: { flexDirection: "row", alignItems: "center", gap: 8 },\n  cancelButton: { borderWidth: 1, borderColor: "#D9A2A2", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, marginTop: 8 },\n  cancelText: { color: "#A04B4B", fontSize: 9, fontWeight: "800" },\n  output: { color: "#30425A", fontSize: 9, lineHeight: 14, marginTop: 9, fontFamily: "monospace" },
+  actions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  cancelButton: { borderWidth: 1, borderColor: "#D9A2A2", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, marginTop: 8 },
+  cancelText: { color: "#A04B4B", fontSize: 9, fontWeight: "800" },\n  output: { color: "#30425A", fontSize: 9, lineHeight: 14, marginTop: 9, fontFamily: "monospace" },
   audit: { borderTopWidth: 1, borderTopColor: "#E5EAF0", marginTop: 9, paddingTop: 8 },
   auditTitle: { color: "#8793A5", fontSize: 8, fontWeight: "800" },
   auditLine: { color: "#52647C", fontSize: 8, lineHeight: 13, marginTop: 4 }
