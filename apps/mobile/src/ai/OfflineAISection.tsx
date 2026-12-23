@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Platform, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, AppState, Platform, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Directory, File, Paths } from "expo-file-system";
 import * as LegacyFileSystem from "expo-file-system/legacy";
@@ -136,6 +136,25 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     setVoiceStatus("Voice error: " + event.message + ". On-device recognition must be supported and its language pack installed.");
     clearSpeechSessionOwner("assistant");
   });
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState !== "active" && getSpeechSessionOwner() === "assistant") {
+        ExpoSpeechRecognitionModule.stop();
+        clearSpeechSessionOwner("assistant");
+        setRecognizing(false);
+        setWakePhraseMode(false);
+        setVoiceStatus("Voice listening stopped because SABI AI left the foreground.");
+      }
+    });
+    return () => {
+      subscription.remove();
+      if (getSpeechSessionOwner() === "assistant") {
+        ExpoSpeechRecognitionModule.stop();
+        clearSpeechSessionOwner("assistant");
+      }
+    };
+  }, []);
 
   const downloadVoiceLanguage = async () => {
     if (Platform.OS !== "android") {
