@@ -210,7 +210,7 @@ export default function App() {
       if (workspace.read(path)) throw new Error("A file with that path already exists.");
       const lowerPath = path.toLowerCase();
       const initialContent = lowerPath.endsWith(".html")
-        ? "<!doctype html>\n<html>\n<head><meta charset=\\"utf-8\\"><meta name=\\"viewport\\" content=\\"width=device-width,initial-scale=1\\"><title>New page</title><link rel=\\"stylesheet\\" href=\\"style.css\\"></head>\n<body>\n  <h1>Hello DevSpace</h1>\n  <script src=\\"app.js\\"></script>\n</body>\n</html>"
+        ? "<!doctype html>\n<html>\n<head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>New page</title><link rel=\"stylesheet\" href=\"style.css\"></head>\n<body>\n  <h1>Hello DevSpace</h1>\n  <script src=\"app.js\"></script>\n</body>\n</html>"
         : lowerPath.endsWith(".css") ? "/* DevSpace stylesheet */\nbody { font-family: system-ui, sans-serif; margin: 2rem; }\n"
         : lowerPath.endsWith(".js") ? 'console.log("Hello from DevSpace");\n'
         : lowerPath.endsWith(".ts") ? "export {};\n"
