@@ -7,7 +7,7 @@ import type { SandboxFile } from "../../../../packages/sandbox/src";
 type Props = { files: SandboxFile[]; permissionEnabled: boolean; onAudit?: (event: string, detail: string) => void };
 
 type SearchInput = { query: string };
-type SearchOutput = { path: string; excerpt: string }[];
+type SearchOutput = { path: string; line: number; excerpt: string }[];
 
 export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: Props) {
   const [goal, setGoal] = useState("");
@@ -25,11 +25,25 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
       return !!input && typeof input === "object" && typeof (input as SearchInput).query === "string" && (input as SearchInput).query.trim().length > 0;
     },
     execute(input) {
-      const query = input.query.toLowerCase();
-      return files
-        .filter((file) => (file.path + "\n" + file.content).toLowerCase().includes(query))
-        .slice(0, 8)
-        .map((file) => ({ path: file.path, excerpt: file.content.slice(0, 500) }));
+      const query = input.query.trim().toLowerCase();
+      const matches: SearchOutput = [];
+      for (const file of files) {
+        const lines = file.content.split("\n");
+        for (let index = 0; index < lines.length; index += 1) {
+          if (lines[index].toLowerCase().includes(query)) {
+            const start = Math.max(0, index - 1);
+            const end = Math.min(lines.length, index + 2);
+            matches.push({
+              path: file.path,
+              line: index + 1,
+              excerpt: lines.slice(start, end).join("\n").slice(0, 360)
+            });
+            if (matches.length >= 20) return matches;
+          }
+        }
+        if (matches.length >= 20) break;
+      }
+      return matches;
     }
   }), [files]);
 
@@ -76,7 +90,7 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
     setBusy(true);
     setAudit([]);
     setResult("Agent is planning and executing a local workspace search…");
-    const terms = [...new Set(goal.split(/[,;]|\band\b/gi).map((part) => part.trim()).filter((part) => part.length >= 2))].slice(0, 4);
+    const terms = [...new Set((goal.match(/[A-Za-z0-9_-]{3,}/g) ?? []).map((part) => part.toLowerCase()))].slice(0, 6);
     const queries = terms.length ? terms : [goal.trim()];
     const plan = {
       id: String(Date.now()),
@@ -122,7 +136,7 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
   return (
     <View style={styles.panel}>
       <Text style={styles.title}>LOCAL AGENT WORKFLOW</Text>
-      <Text style={styles.description}>Runs a real permission-gated agent plan using registered local tools. This first connected workflow searches DevSpace files only; it does not use the internet or control your device. More specialist tools can be registered without granting the agent unrestricted access.</Text>
+      <Text style={styles.description}>Runs a permission-gated, multi-step offline evidence search across DevSpace files. Results include exact file paths, matching line numbers and nearby excerpts so the assistant can cite local evidence. It does not claim to search the live web or control your device.</Text>
       <TextInput value={goal} onChangeText={setGoal} placeholder="What should the research agent find?" style={styles.input} />
       <View style={styles.actions}>
         <TouchableOpacity style={[styles.button, !permissionEnabled && styles.buttonDisabled]} disabled={!permissionEnabled} onPress={scanWorkspace}>
