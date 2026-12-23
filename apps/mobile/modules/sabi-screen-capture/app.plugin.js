@@ -1,6 +1,21 @@
-const { withAndroidManifest, withAppBuildGradle } = require("expo/config-plugins");
+const { withAndroidManifest, withAppBuildGradle, withGradleProperties } = require("expo/config-plugins");
 
 const withSabiScreenCapture = (config) => {
+  config = withGradleProperties(config, (mod) => {
+    const required = {
+      RNLlama_compileSdkVersion: "36",
+      RNLlama_minSdkVersion: "24",
+      RNLlama_targetSdkVersion: "36",
+      RNLlama_ndkVersion: "27.1.12297006"
+    };
+    for (const [key, value] of Object.entries(required)) {
+      const existing = mod.modResults.find((item) => item.type === "property" && item.key === key);
+      if (existing) existing.value = value;
+      else mod.modResults.push({ type: "property", key, value });
+    }
+    return mod;
+  });
+
   config = withAppBuildGradle(config, (mod) => {
     const lines = mod.modResults.contents.split("\n");
     const rewritten = lines.map((line) => {
