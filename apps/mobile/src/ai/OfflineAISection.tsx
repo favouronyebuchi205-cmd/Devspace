@@ -3,6 +3,8 @@ import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Directory, File, Paths } from "expo-file-system";
 import { initLlama, type LlamaContext } from "llama.rn";
+import * as Speech from "expo-speech";
+import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-speech-recognition";
 import type { ChatMessage } from "../../../../packages/shared/src";
 
 type ModelDefinition = {
@@ -63,9 +65,43 @@ export default function OfflineAISection({ messages, setMessages, memories }: Pr
   const [downloadState, setDownloadState] = useState("");
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
+  const [recognizing, setRecognizing] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState("Voice input uses on-device speech recognition when supported.");
   const contextRef = useRef<LlamaContext | null>(null);
   const stopRequestedRef = useRef(false);
   const activeModel = MODELS.find((item) => item.id === activeModelId) ?? MODELS[0];
+
+  useSpeechRecognitionEvent("start", () => { setRecognizing(true); setVoiceStatus("Listening on this device…"); });
+  useSpeechRecognitionEvent("end", () => setRecognizing(false));
+  useSpeechRecognitionEvent("result", (event) => {
+    const transcript = event.results[0]?.transcript;
+    if (transcript && event.isFinal) {
+      setDraft((current) => current.trim() ? current.trimEnd() + " " + transcript : transcript);
+      setVoiceStatus("Voice captured. Review the text, then send it to Qwen.");
+    }
+  });
+  useSpeechRecognitionEvent("error", (event) => {
+    setRecognizing(false);
+    setVoiceStatus("Voice error: " + event.message + ". On-device recognition must be supported and its language pack installed.");
+  });
+
+  const startVoiceInput = async () => {
+    try {
+      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!permission.granted) {
+        setVoiceStatus("Microphone or speech permission was not granted.");
+        return;
+      }
+      const onDevice = ExpoSpeechRecognitionModule.supportsOnDeviceRecognition();
+      if (!onDevice) {
+        setVoiceStatus("This device does not report on-device speech recognition support. Text chat remains available.");
+        return;
+      }
+      ExpoSpeechRecognitionModule.start({ lang: "en-US", interimResults: false, continuous: false, requiresOnDeviceRecognition: true, addsPunctuation: true });
+    } catch (e) {
+      setVoiceStatus(e instanceof Error ? e.message : "Could not start voice input.");
+    }
+  };
 
   const refreshModels = useCallback(() => {
     const present = MODELS.filter((model) => modelFile(model).exists).map((model) => model.id);
@@ -329,15 +365,25 @@ export default function OfflineAISection({ messages, setMessages, memories }: Pr
         <View key={message.id} style={[styles.bubble, message.role === "user" ? styles.userBubble : styles.aiBubble]}>
           <Text style={styles.role}>{message.role === "user" ? "YOU" : "SABI AI"}</Text>
           <Text style={styles.message}>{message.content || (generating && message.role === "assistant" ? "Thinking…" : "")}</Text>
+          {message.role === "assistant" && message.content ? <TouchableOpacity onPress={() => Speech.speak(message.content, { language: "en-US", rate: 0.95 })} style={{ alignSelf: "flex-start", paddingTop: 7 }}><Text style={styles.diagnosticButtonText}>▶ Read aloud</Text></TouchableOpacity> : null}
         </View>
       ))}
       <TextInput value={draft} onChangeText={setDraft} placeholder="Message SABI AI offline…" multiline style={styles.input} />
+      <View style={styles.buttonRow}>
+        <TouchableOpacity disabled={recognizing || generating} onPress={() => void startVoiceInput()} style={styles.secondaryButton}>
+          <Text style={styles.secondaryText}>{recognizing ? "Listening…" : "🎙 Speak"}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity disabled={!recognizing} onPress={() => ExpoSpeechRecognitionModule.stop()} style={styles.secondaryButton}>
+          <Text style={styles.secondaryText}>Stop listening</Text>
+        </TouchableOpacity>
+      </View>
+      <Text style={styles.hint}>{voiceStatus}</Text>
       <TouchableOpacity onPress={() => void send()} disabled={generating || !draft.trim()} style={[styles.primaryButton, styles.sendButton, (generating || !draft.trim()) && styles.disabled]}>
         <Text style={styles.primaryText}>{generating ? "Generating…" : "Send to offline AI"}</Text>
       </TouchableOpacity>
       {generating ? <TouchableOpacity onPress={() => { stopRequestedRef.current = true; void contextRef.current?.stopCompletion(); setStatus("Stopping generation…"); }}><Text style={styles.removeText}>Stop generating · response streams token by token</Text></TouchableOpacity> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      <Text style={styles.privacy}>Your prompt and selected memory notes are sent to the local model on this device. Model downloads require internet; inference does not.</Text>
+      <Text style={styles.privacy}>Your prompt and selected memory notes are sent to the local model on this device. Model downloads require internet; inference does not. Voice recognition is forced to on-device mode where the phone supports it; availability depends on installed language packs.</Text>
     </View>
   );
 }
