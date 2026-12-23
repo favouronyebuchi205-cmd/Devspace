@@ -35,6 +35,7 @@ export default function App() {
   const [backupDraft, setBackupDraft] = useState("");
   const [agentMode, setAgentMode] = useState("general");
   const [screenContext, setScreenContext] = useState("");
+  const [workspaceReadEnabled, setWorkspaceReadEnabled] = useState(false);
   const selectedFile = files.find((file) => file.path === selectedPath);
   const folders = Array.from(new Set(files.flatMap((file) => file.path.split("/").slice(0, -1).map((_, index, parts) => parts.slice(0, index + 1).join("/"))))).sort();
   const hasUnsavedChanges = !!selectedFile && draft !== selectedFile.content;
@@ -396,8 +397,8 @@ export default function App() {
           {memories.length > 0 ? <TouchableOpacity onPress={() => setMemories([])} style={styles.clearMemory}><Text style={styles.deleteText}>Clear all local memory</Text></TouchableOpacity> : null}
         </View>
 
-        <OfflineAISection messages={messages} setMessages={setMessages} memories={memories} agentMode={agentMode} workspaceFiles={files} screenContext={screenContext} />
-        <AssistantControlCenter files={files} onApplyProposal={applyDevelopmentProposal} onModeChange={handleModeChange} onScreenText={setScreenContext} />
+        <OfflineAISection messages={messages} setMessages={setMessages} memories={memories} agentMode={agentMode} workspaceFiles={files} workspaceReadEnabled={workspaceReadEnabled} screenContext={screenContext} />
+        <AssistantControlCenter files={files} onApplyProposal={applyDevelopmentProposal} onModeChange={handleModeChange} onScreenText={setScreenContext} onWorkspaceReadPermissionChange={setWorkspaceReadEnabled} />
         <Text style={styles.footer}>DEVSPACE · LOCAL WORKSPACE PREVIEW</Text>
       </ScrollView>
     </SafeAreaView>
