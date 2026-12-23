@@ -243,7 +243,7 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
       )) : <Text style={styles.optionDetail}>No matching local files found.</Text> : null}
 
       <Text style={styles.section}>EXECUTABLE DEVSPACE SANDBOX</Text>
-      <SandboxRunnerPanel files={files} permissionEnabled={!!grants.run_local_code} />
+      <SandboxRunnerPanel files={files} permissionEnabled={!!grants.run_local_code} onAudit={record} />
 
       <Text style={styles.section}>SELF-DEVELOPMENT PROPOSALS</Text>
       <Text style={styles.optionDetail}>SABI can prepare a proposed file replacement. You must approve it before the app writes it into your workspace.</Text>
