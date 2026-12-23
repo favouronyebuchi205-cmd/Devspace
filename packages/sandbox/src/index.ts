@@ -86,6 +86,32 @@ export class LocalSandbox {
     return { ...next };
   }
 
+  /** Atomically rename or move a file without exposing a half-written workspace state. */
+  rename(sourcePath: string, destinationPath: string, now = Date.now()): SandboxFile {
+    if (sourcePath === destinationPath) {
+      const same = this.files.get(sourcePath);
+      if (!same) throw new Error("Source file does not exist.");
+      return { ...same };
+    }
+    const source = this.files.get(sourcePath);
+    if (!source) throw new Error("Source file does not exist.");
+    if (this.files.has(destinationPath)) throw new Error("Destination file already exists.");
+    const next: SandboxFile = { path: destinationPath, content: source.content, updatedAt: now };
+    const error = validateSandboxFile(next, this.limits);
+    if (error) throw new Error(error);
+    // Validate before mutating so a failed move never loses the original file.
+    this.files.set(destinationPath, next);
+    this.files.delete(sourcePath);
+    return { ...next };
+  }
+
+  duplicate(sourcePath: string, destinationPath: string, now = Date.now()): SandboxFile {
+    const source = this.files.get(sourcePath);
+    if (!source) throw new Error("Source file does not exist.");
+    if (this.files.has(destinationPath)) throw new Error("Destination file already exists.");
+    return this.write(destinationPath, source.content, now);
+  }
+
   remove(path: string): boolean {
     return this.files.delete(path);
   }
