@@ -9,6 +9,7 @@ type NativeDeviceControl = {
   typeText(value: string): Promise<boolean>;
   openApp(packageName: string): Promise<boolean>;
   openNotificationAccessSettings(): Promise<boolean>;
+  setMessagingEnabled(enabled: boolean): boolean;
   isNotificationAccessEnabled(): boolean;
   getRecentMessageNotifications(): MessageNotification[];
   replyToNotification(key: string, text: string): Promise<boolean>;
@@ -84,4 +85,8 @@ export async function openAppByPackage(packageName: string): Promise<boolean> {
     throw new Error("Enter a valid Android package name.");
   }
   return native.openApp(packageName);
+}
+
+export function setMessagingProcessingEnabled(enabled: boolean): boolean {
+  return native?.setMessagingEnabled(enabled) ?? false;
 }
