@@ -3,7 +3,16 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
 
-type Props = { files: SandboxFile[] };
+type Props = { files: SandboxFile[]; permissionEnabled: boolean };
+
+function utf8Length(value: string): number {
+  let bytes = 0;
+  for (const character of value) {
+    const point = character.codePointAt(0)!;
+    bytes += point <= 0x7f ? 1 : point <= 0x7ff ? 2 : point <= 0xffff ? 3 : 4;
+  }
+  return bytes;
+}
 
 function makeRunnerDocument(source: string): string {
   const safeSource = JSON.stringify(source).replace(/</g, "\\u003c");
@@ -36,7 +45,7 @@ function makeRunnerDocument(source: string): string {
   <\\/script></body></html>`;
 }
 
-export default function SandboxRunnerPanel({ files }: Props) {
+export default function SandboxRunnerPanel({ files, permissionEnabled }: Props) {
   const runnableFiles = useMemo(() => files.filter((file) => file.path.toLowerCase().endsWith(".js")), [files]);
   const [selectedPath, setSelectedPath] = useState("");
   const [document, setDocument] = useState("");
@@ -45,8 +54,12 @@ export default function SandboxRunnerPanel({ files }: Props) {
   const selected = runnableFiles.find((file) => file.path === selectedPath) ?? runnableFiles[0];
 
   const run = () => {
+    if (!permissionEnabled) {
+      setOutput(["Blocked: enable the Run local code permission before execution."]);
+      return;
+    }
     if (!selected) return;
-    const bytes = new TextEncoder().encode(selected.content).length;
+    const bytes = utf8Length(selected.content);
     if (bytes > 32 * 1024) {
       setOutput(["Blocked: JavaScript source exceeds the 32 KB runner limit."]);
       return;
@@ -69,6 +82,7 @@ export default function SandboxRunnerPanel({ files }: Props) {
     <View style={styles.panel}>
       <Text style={styles.title}>DEVSPACE JAVASCRIPT RUNNER</Text>
       <Text style={styles.description}>Runs JavaScript in a sandboxed WebView iframe with an opaque origin, no native bridge inside the frame, and a restrictive content-security policy that blocks network requests and external resources. It is not a substitute for OS-level isolation against hostile code; execution is limited to small local scripts.</Text>
+      {!permissionEnabled ? <Text style={styles.notice}>Enable Run local code in Privacy & Permissions before executing a workspace script.</Text> : null}
       {runnableFiles.length === 0 ? (
         <Text style={styles.notice}>Create or add a .js file to the workspace to run it here.</Text>
       ) : (
