@@ -3,6 +3,7 @@ import { Alert, Linking, Platform, StyleSheet, Text, TextInput, TouchableOpacity
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
 import type { PermissionScope } from "../../../../packages/shared/src";
+import { capabilityStateLabel, getNativeCapabilities } from "../native/capabilities";
 
 type Props = {
   files: SandboxFile[];
@@ -115,6 +116,8 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
     ]);
   };
 
+  const nativeCapabilities = useMemo(() => getNativeCapabilities(Platform.OS), []);
+
   const matchingFiles = useMemo(() => {
     const query = researchQuery.trim().toLowerCase();
     if (!query) return [];
@@ -197,6 +200,19 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
       <Text style={styles.section}>SCREEN ACCESS</Text>
       <Text style={styles.optionDetail}>Your screen-access preference is controlled above. Live screen capture, screen sharing and OCR are not yet connected to a native capture service; no screen is being recorded by this control.</Text>
 
+      <Text style={styles.section}>NATIVE CAPABILITY STATUS</Text>
+      <Text style={styles.optionDetail}>These statuses reflect the actual integrations currently present in this build. OS restrictions are shown separately from missing implementation. No background microphone or screen capture is active.</Text>
+      {nativeCapabilities.map((capability) => (
+        <View key={capability.id} style={styles.capabilityCard}>
+          <View style={styles.capabilityHeader}>
+            <Text style={styles.capabilityTitle}>{capability.title}</Text>
+            <Text style={styles.capabilityState}>{capabilityStateLabel(capability.state)}</Text>
+          </View>
+          <Text style={styles.optionDetail}>{capability.detail}</Text>
+          <Text style={styles.capabilityNext}>Next: {capability.nextStep}</Text>
+        </View>
+      ))}
+
       <Text style={styles.section}>OFFLINE RESEARCH</Text>
       <Text style={styles.optionDetail}>Searches files already in your local DevSpace workspace. This is not internet research.</Text>
       <TextInput value={researchQuery} onChangeText={setResearchQuery} placeholder="Search local project files…" style={styles.input} />
@@ -268,5 +284,10 @@ const styles = StyleSheet.create({
   rejectText: { color: "#A04B4B", fontSize: 9, fontWeight: "800" },
   logRow: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#EEF1F5" },
   logTitle: { color: "#40516A", fontSize: 10, fontWeight: "800" },
+  capabilityCard: { borderWidth: 1, borderColor: "#E9EDF2", borderRadius: 10, padding: 10, marginTop: 7 },
+  capabilityHeader: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  capabilityTitle: { color: "#30425A", fontSize: 10, fontWeight: "800", flex: 1 },
+  capabilityState: { color: "#7C899B", fontSize: 8, fontWeight: "800" },
+  capabilityNext: { color: "#5375A4", fontSize: 9, lineHeight: 14, marginTop: 6 },
   clear: { alignSelf: "flex-start", paddingVertical: 10 }
 });
