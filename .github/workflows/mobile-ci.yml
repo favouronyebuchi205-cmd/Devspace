@@ -44,12 +44,25 @@ jobs:
         run: npm run typecheck
       - name: Generate Android native project
         run: npm exec --workspace @sabi/mobile -- expo prebuild --platform android --no-install
+      - name: Diagnose Android Gradle inputs
+        run: |
+          cd apps/mobile/android
+          echo "Node: $(command -v node)"
+          node --version
+          echo "React Native package:"
+          node --print "require.resolve('react-native/package.json')"
+          echo "Hermes compiler package:"
+          node --print "require.resolve('hermes-compiler/package.json', { paths: [require.resolve('react-native/package.json')] })"
+          echo "Codegen package:"
+          node --print "require.resolve('@react-native/codegen/package.json', { paths: [require.resolve('react-native/package.json')] })"
+          echo "Generated app/build.gradle lines 1-35:"
+          nl -ba app/build.gradle | sed -n '1,35p'
       - name: Build Android debug APK
         run: |
           cd apps/mobile/android
           export PATH="$(dirname "$(command -v node)"):$PATH"
           ./gradlew --stop || true
-          ./gradlew --no-daemon assembleDebug
+          ./gradlew --no-daemon --stacktrace assembleDebug
       - name: Create Android build metadata and checksum
         run: |
           APK="apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
