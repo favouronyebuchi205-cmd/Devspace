@@ -228,6 +228,13 @@ export default function DeviceControlPanel({ permissionEnabled, onAudit }: { per
     setMessage("Voice command failed: " + event.message);
   });
 
+  const stopVoiceCommand = () => {
+    ExpoSpeechRecognitionModule.stop();
+    setVoiceCommandListening(false);
+    clearSpeechSessionOwner("device");
+    setMessage("Device voice command listening stopped.");
+  };
+
   const startVoiceCommand = async () => {
     if (!permissionEnabled || !enabled || voiceCommandListening) return;
     try {
@@ -260,7 +267,7 @@ export default function DeviceControlPanel({ permissionEnabled, onAudit }: { per
       <Text style={styles.description}>Requires you to enable SABI AI's Accessibility service in Android Settings. The service does not collect or store screen contents. Each action is separately confirmed in SABI AI.</Text>
       {!permissionEnabled ? <Text style={styles.notice}>Enable Direct device control in SABI Privacy & Permissions before using these actions.</Text> : null}
       {Platform.OS !== "android" ? (
-        <Text style={styles.notice}>iOS does not allow general control of other apps. Supported Shortcuts and App Intents will be added separately.</Text>
+        <Text style={styles.notice}>iOS restricts general control of other apps. SABI uses supported Siri App Intents, URL actions and system message composers instead.</Text>
       ) : !isDeviceControlAvailable ? (
         <Text style={styles.notice}>The native device-control module is available in a custom SABI AI build, not Expo Go.</Text>
       ) : (
@@ -273,7 +280,7 @@ export default function DeviceControlPanel({ permissionEnabled, onAudit }: { per
           </View>
           {enabled && permissionEnabled ? (
             <>
-              <TouchableOpacity style={styles.insertButton} disabled={busy || voiceCommandListening} onPress={() => void startVoiceCommand()}>
+              <TouchableOpacity style={styles.insertButton} disabled={busy} onPress={() => voiceCommandListening ? stopVoiceCommand() : void startVoiceCommand()}>
                 <Text style={styles.insertText}>{voiceCommandListening ? "Listening for command…" : "🎙 Speak a device command (offline)"}</Text>
               </TouchableOpacity>
               <View style={styles.actionGrid}>
