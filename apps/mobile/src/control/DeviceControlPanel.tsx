@@ -79,8 +79,8 @@ export default function DeviceControlPanel({ permissionEnabled, onAudit }: { per
         { text: "Cancel", style: "cancel" },
         { text: "Open dialer", onPress: () => {
           void Linking.openURL("tel:" + encodeURIComponent(contact.phone))
-            .then(() => setMessage("Dialer opened for " + contact.name + "."))
-            .catch(() => setMessage("Could not open the dialer."));
+            .then(() => { setMessage("Dialer opened for " + contact.name + "."); onAudit?.("Contact dialer opened", "User-selected contact; number not logged"); })
+            .catch(() => { setMessage("Could not open the dialer."); onAudit?.("Contact dialer failed", "Could not open dialer"); });
         } }
       ]);
     } catch (error) {
