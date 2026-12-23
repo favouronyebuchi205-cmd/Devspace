@@ -117,7 +117,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     if ((wakePhraseArmedRef.current || awaitingWakeCommandRef.current) && AppState.currentState === "active") {
       setVoiceStatus("Wake listener briefly paused by the speech service. Reconnecting…");
       setTimeout(() => {
-        if (wakePhraseArmedRef.current && getSpeechSessionOwner() === "assistant" && AppState.currentState === "active") {
+        if ((wakePhraseArmedRef.current || awaitingWakeCommandRef.current) && getSpeechSessionOwner() === "assistant" && AppState.currentState === "active") {
           try {
             ExpoSpeechRecognitionModule.start({ lang: "en-US", interimResults: true, continuous: true, requiresOnDeviceRecognition: true, addsPunctuation: true });
           } catch {
@@ -141,7 +141,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     const transcript = event.results[event.results.length - 1]?.transcript?.trim();
     if (!transcript || !event.isFinal) return;
     if (wakePhraseArmedRef.current) {
-      const wakeMatch = /hey\\s+sabi\\s+a\\.?\\s*i\\.?/i.exec(transcript);
+      const wakeMatch = /hey\s+sabi\s+a\.?\s*i\.?/i.exec(transcript);
       const phraseIndex = wakeMatch?.index ?? -1;
       if (phraseIndex < 0 || !wakeMatch) {
         setVoiceStatus("Listening for “Hey SABI AI” while the app stays open…");
@@ -631,12 +631,12 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       .slice(0, 4)
       .map(({ item }) => ({ role: item.role, content: item.content.slice(0, 500) }));
     const recallBlock = recalled.length
-      ? "Relevant earlier conversation recall (local chat history; use only when relevant):\\n" + recalled.map((item) => item.role.toUpperCase() + ": " + item.content).join("\\n")
+      ? "Relevant earlier conversation recall (local chat history; use only when relevant):\n" + recalled.map((item) => item.role.toUpperCase() + ": " + item.content).join("\n")
       : "No matching older conversation was found in local chat history.";
     try {
       await context.completion(
         {
-          messages: [{ role: "system", content: systemPrompt + "\\n\\n" + recallBlock }, ...recent],
+          messages: [{ role: "system", content: systemPrompt + "\n\n" + recallBlock }, ...recent],
           n_predict: 180,
           temperature: 0.7,
           top_p: 0.9,
@@ -668,6 +668,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         ));
       }
     } finally {
+      voiceReplyPendingRef.current = false;
       setGenerating(false);
     }
   };
