@@ -336,11 +336,12 @@ export default function App() {
 
         <View style={styles.editor}>
           <View style={styles.editorHeader}>
-            <View style={{ flex: 1 }}><Text style={styles.editorTitle}>{selectedPath}{hasUnsavedChanges ? " · UNSAVED" : ""}</Text><Text style={styles.editorSub}>LOCAL EDITOR · {draft.length} CHARACTERS</Text></View>
+            <View style={{ flex: 1 }}><Text style={styles.editorTitle}>{selectedPath}{hasUnsavedChanges ? " · UNSAVED" : ""}</Text><Text style={styles.editorSub}>LOCAL EDITOR · {draft.length} CHARACTERS · {draft.split("\n").length} LINES</Text></View>
             <View style={styles.actions}>
               <TouchableOpacity onPress={duplicateSelectedFile} style={styles.smallButton}><Text style={styles.smallButtonText}>Copy</Text></TouchableOpacity>
+              {hasUnsavedChanges ? <TouchableOpacity onPress={() => { setDraft(selectedFile?.content ?? ""); setNotice("Unsaved edits discarded."); }} style={styles.deleteButton}><Text style={styles.deleteText}>Discard</Text></TouchableOpacity> : null}
               <TouchableOpacity onPress={deleteFile} style={styles.deleteButton}><Text style={styles.deleteText}>Delete</Text></TouchableOpacity>
-              <TouchableOpacity onPress={saveFile} style={styles.saveButton}><Text style={styles.saveText}>Save</Text></TouchableOpacity>
+              <TouchableOpacity onPress={saveFile} disabled={!hasUnsavedChanges} style={[styles.saveButton, !hasUnsavedChanges && { opacity: 0.5 }]}><Text style={styles.saveText}>Save</Text></TouchableOpacity>
             </View>
           </View>
           <View style={styles.renameRow}>
