@@ -66,14 +66,17 @@ class SabiDeviceControlModule : Module() {
 
     Function("isBackgroundVoiceActive") { SabiBackgroundVoiceService.serviceActive }
 
-    AsyncFunction("startBackgroundVoice") {
+    AsyncFunction("startBackgroundVoice") { languageTag: String ->
       val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
       if (Build.VERSION.SDK_INT >= 23 &&
         context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED
       ) {
         throw Exception("Grant microphone permission in SABI AI before enabling background voice.")
       }
-      val intent = Intent(context, SabiBackgroundVoiceService::class.java).setAction(SabiBackgroundVoiceService.ACTION_START)
+      val safeLanguage = if (languageTag.matches(Regex("^en(-[A-Za-z]{2})?$"))) languageTag else "en-US"
+      val intent = Intent(context, SabiBackgroundVoiceService::class.java)
+        .setAction(SabiBackgroundVoiceService.ACTION_START)
+        .putExtra(SabiBackgroundVoiceService.EXTRA_LANGUAGE, safeLanguage)
       if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
       true
     }
@@ -90,13 +93,14 @@ class SabiDeviceControlModule : Module() {
       true
     }
 
-    AsyncFunction("speakBackgroundVoice") { text: String ->
+    AsyncFunction("speakBackgroundVoice") { text: String, languageTag: String ->
       if (text.isBlank() || text.length > 2500) throw Exception("Speech text is empty or too long.")
       val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
       context.startService(
         Intent(context, SabiBackgroundVoiceService::class.java)
           .setAction(SabiBackgroundVoiceService.ACTION_SPEAK)
           .putExtra(SabiBackgroundVoiceService.EXTRA_SPEAK_TEXT, text)
+          .putExtra(SabiBackgroundVoiceService.EXTRA_LANGUAGE, if (languageTag.matches(Regex("^en(-[A-Za-z]{2})?$"))) languageTag else "en-US")
       )
       true
     }

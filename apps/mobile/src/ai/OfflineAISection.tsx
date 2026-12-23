@@ -97,6 +97,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [pidginMode, setPidginMode] = useState(false);
   const [pidginModeLoaded, setPidginModeLoaded] = useState(false);
   const [backgroundVoiceActive, setBackgroundVoiceActive] = useState(false);
+  const speechLocale = pidginMode ? "en-NG" : "en-US";
   const backgroundVoiceActiveRef = useRef(false);
   const voiceTestRef = useRef(false);
   const [voiceStatus, setVoiceStatus] = useState("Voice input uses on-device speech recognition when supported.");
@@ -190,7 +191,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       setTimeout(() => {
         if ((wakePhraseArmedRef.current || awaitingWakeCommandRef.current) && getSpeechSessionOwner() === "assistant" && AppState.currentState === "active") {
           try {
-            ExpoSpeechRecognitionModule.start({ lang: "en-US", interimResults: true, continuous: true, requiresOnDeviceRecognition: true, addsPunctuation: true });
+            ExpoSpeechRecognitionModule.start({ lang: speechLocale, interimResults: true, continuous: true, requiresOnDeviceRecognition: true, addsPunctuation: true });
           } catch {
             setVoiceStatus("Wake listener could not restart. Tap Hey SABI AI to try again.");
             wakePhraseArmedRef.current = false;
@@ -218,7 +219,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       setRecognizing(false);
       setVoiceStatus("Microphone captured: “" + transcript.slice(0, 180) + "”. Testing spoken output…");
       Speech.speak("SABI AI voice test. Your microphone and speech recognition are responding.", {
-        language: "en-US",
+        language: speechLocale,
         onDone: () => setVoiceStatus("Voice test complete: microphone input and speech output both responded."),
         onError: () => setVoiceStatus("Microphone worked, but speech output failed. Check your phone's text-to-speech voice settings.")
       });
@@ -310,7 +311,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     const text = value.trim();
     if (!text || AppState.currentState !== "active") return;
     void Speech.stop().finally(() => {
-      if (AppState.currentState === "active") Speech.speak(text, { language: "en-US", rate: 0.95 });
+      if (AppState.currentState === "active") Speech.speak(text, { language: speechLocale, rate: 0.95 });
     });
   };
 
@@ -320,7 +321,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       return;
     }
     try {
-      const result = await ExpoSpeechRecognitionModule.androidTriggerOfflineModelDownload({ locale: "en-US" });
+      const result = await ExpoSpeechRecognitionModule.androidTriggerOfflineModelDownload({ locale: speechLocale });
       setVoiceStatus("Offline English speech pack: " + result.status + ". Complete any system download prompt, then try speaking again.");
     } catch (e) {
       setVoiceStatus(e instanceof Error ? e.message : "Could not request the offline English speech pack.");
@@ -351,7 +352,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       voiceTestRef.current = true;
       setVoiceStatus("Microphone test started. Say: SABI microphone test.");
       ExpoSpeechRecognitionModule.start({
-        lang: "en-US",
+        lang: speechLocale,
         interimResults: false,
         continuous: false,
         requiresOnDeviceRecognition: true,
@@ -384,7 +385,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       autoSubmitVoiceRef.current = true;
       wakePhraseArmedRef.current = false;
       awaitingWakeCommandRef.current = false;
-      ExpoSpeechRecognitionModule.start({ lang: "en-US", interimResults: false, continuous: false, requiresOnDeviceRecognition: true, addsPunctuation: true });
+      ExpoSpeechRecognitionModule.start({ lang: speechLocale, interimResults: false, continuous: false, requiresOnDeviceRecognition: true, addsPunctuation: true });
     } catch (e) {
       clearSpeechSessionOwner("assistant");
       setVoiceStatus(e instanceof Error ? e.message : "Could not start voice input.");
@@ -413,7 +414,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       setWakePhraseMode(true);
       setVoiceStatus("Listening for “Hey SABI AI” in the foreground. Keep SABI AI open; this is not background wake-word listening.");
       ExpoSpeechRecognitionModule.start({
-        lang: "en-US",
+        lang: speechLocale,
         interimResults: true,
         continuous: true,
         requiresOnDeviceRecognition: true,
@@ -452,7 +453,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
           return;
         }
       }
-      await startBackgroundVoice();
+      await startBackgroundVoice(speechLocale);
       backgroundVoiceActiveRef.current = true;
       setBackgroundVoiceActive(true);
       setVoiceStatus("Android background wake service started. Keep its persistent notification visible; say Hey SABI AI.");
@@ -859,7 +860,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       "You are running offline on the user's device. Do not claim to have current web access or external device access.",
       "Use the saved memory notes only when relevant. Do not invent facts about the user.",
       pidginMode
-        ? "Language and voice style: Reply in natural Nigerian Pidgin English when appropriate, using familiar Nigerian expressions naturally and respectfully. Do not caricature, exaggerate, or force slang. Preserve technical terms and explain them clearly. This is an experimental response-style instruction, not a claim that the model has been fine-tuned or trained in Pidgin."
+        ? "Language and voice style: The user selected Nigerian Pidgin. Reply in natural Nigerian Pidgin by default, including when the user writes in English, unless they request another language. Use authentic everyday Nigerian Pidgin respectfully, avoid caricature and forced slang, and keep technical terms clear. Do not claim perfect fluency or special training; this is progressive prompt-based support."
         : "Language and voice style: Use clear Nigerian English where appropriate. Do not force slang. Follow any language explicitly requested by the user.",
       "If a request requires online information, explain that internet research is unavailable in offline mode.",
       memoryBlock,
@@ -897,7 +898,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       setStatus(stopRequestedRef.current ? "Generation stopped · ready" : "Ready · running locally");
       if ((autoSpeak || voiceReplyPendingRef.current) && !stopRequestedRef.current && generatedText.trim()) {
         if (backgroundVoiceActiveRef.current) {
-          await speakBackgroundVoice(generatedText.trim()).catch(async (speechError) => {
+          await speakBackgroundVoice(generatedText.trim(), speechLocale).catch(async (speechError) => {
             setVoiceStatus(speechError instanceof Error ? speechError.message : "Background speech output failed.");
             await resumeBackgroundVoice().catch(() => undefined);
           });
@@ -1052,10 +1053,17 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       {backgroundVoiceActive ? <Text style={styles.hint}>Android microphone foreground service and screen-off wake lock are active with a persistent notification. This uses extra battery and can still be restricted by Android or your phone manufacturer. Commands reach the local model while the app runtime remains alive; test this on your phone.</Text> : null}
       <Text style={styles.hint}>Voice commands are sent automatically to the loaded local model. SABI AI speaks the answer after a voice command. To use speech without internet, your phone must have offline English speech recognition and text-to-speech voices installed.</Text>
       <Text style={styles.hint}>{voiceStatus}</Text>
-      <TouchableOpacity onPress={() => setPidginMode((current) => !current)} style={styles.diagnosticButton}>
-        <Text style={styles.diagnosticButtonText}>Nigerian Pidgin response style: {pidginMode ? "ON · experimental" : "OFF · Nigerian English"}</Text>
-      </TouchableOpacity>
-      <Text style={styles.hint}>Pidgin support is being introduced gradually through response instructions. The dedicated Nigerian Pidgin training and voice work remains scheduled for the second-to-last development stage; this switch does not mean the model has been fine-tuned.</Text>
+      <Text style={styles.label}>VOICE LANGUAGE</Text>
+      <View style={styles.buttonRow}>
+        <TouchableOpacity disabled={!pidginModeLoaded} onPress={() => setPidginMode(false)} style={[styles.secondaryButton, !pidginMode && styles.languageSelected]}>
+          <Text style={styles.secondaryText}>Nigerian English</Text>
+        </TouchableOpacity>
+        <TouchableOpacity disabled={!pidginModeLoaded} onPress={() => setPidginMode(true)} style={[styles.secondaryButton, pidginMode && styles.languageSelected]}>
+          <Text style={styles.secondaryText}>Nigerian Pidgin</Text>
+        </TouchableOpacity>
+      </View>
+      <Text style={styles.hint}>{pidginMode ? "Pidgin is selected. SABI requests en-NG speech recognition and a Nigerian voice. If your phone lacks offline en-NG support, recognition or speech output may fall back to en-US while Pidgin wording remains enabled." : "Nigerian English is selected. SABI requests en-US for offline speech input and spoken replies."}</Text>
+      <Text style={styles.hint}>Pidgin is being introduced progressively through local-model instructions and available phone speech engines. Dedicated Nigerian Pidgin model and voice training remains the second-to-last development stage; API integrations remain last.</Text>
       <TouchableOpacity onPress={() => setAutoSpeak((current) => !current)} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Automatic voice replies: {autoSpeak ? "ON" : "OFF"}</Text>
       </TouchableOpacity>
@@ -1100,6 +1108,7 @@ const styles = StyleSheet.create({
   diagnosticBox: { backgroundColor: "#F7F9FC", borderRadius: 10, padding: 11, marginTop: 5 },
   statusLine: { color: "#30425A", fontSize: 11, fontWeight: "700" },
   diagnosticButton: { alignSelf: "flex-start", paddingVertical: 8 },
+  languageSelected: { backgroundColor: "#E7F3EC", borderColor: "#6FA987", borderWidth: 1 },
   diagnosticButtonText: { color: "#426994", fontSize: 9, fontWeight: "800" },
   diagnosticText: { color: "#788699", fontSize: 9, lineHeight: 15 },
   chatHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 17, marginBottom: 8 },

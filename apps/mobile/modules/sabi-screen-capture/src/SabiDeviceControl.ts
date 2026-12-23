@@ -3,9 +3,9 @@ import { EventEmitter, requireNativeModule } from "expo-modules-core";
 
 type NativeDeviceControl = {
   isBackgroundVoiceActive(): boolean;
-  startBackgroundVoice(): Promise<boolean>;
+  startBackgroundVoice(languageTag: string): Promise<boolean>;
   stopBackgroundVoice(): Promise<boolean>;
-  speakBackgroundVoice(text: string): Promise<boolean>;
+  speakBackgroundVoice(text: string, languageTag: string): Promise<boolean>;
   resumeBackgroundVoice(): Promise<boolean>;
   openAccessibilitySettings(): Promise<boolean>;
   isAccessibilityEnabled(): boolean;
@@ -65,9 +65,9 @@ export function isBackgroundVoiceActive(): boolean {
   return native?.isBackgroundVoiceActive() ?? false;
 }
 
-export async function startBackgroundVoice(): Promise<boolean> {
+export async function startBackgroundVoice(languageTag = "en-US"): Promise<boolean> {
   if (!native) throw new Error("Background voice requires the installed Android native build.");
-  return native.startBackgroundVoice();
+  return native.startBackgroundVoice(languageTag);
 }
 
 export async function stopBackgroundVoice(): Promise<boolean> {
@@ -80,10 +80,10 @@ export async function resumeBackgroundVoice(): Promise<boolean> {
   return native.resumeBackgroundVoice();
 }
 
-export async function speakBackgroundVoice(text: string): Promise<boolean> {
+export async function speakBackgroundVoice(text: string, languageTag = "en-US"): Promise<boolean> {
   if (!native) throw new Error("Background voice output requires the installed Android native build.");
   if (!text.trim() || text.length > 2500) throw new Error("Speech text is empty or too long.");
-  return native.speakBackgroundVoice(text);
+  return native.speakBackgroundVoice(text, languageTag);
 }
 
 export const isDeviceControlAvailable = Platform.OS === "android" && native !== null;
