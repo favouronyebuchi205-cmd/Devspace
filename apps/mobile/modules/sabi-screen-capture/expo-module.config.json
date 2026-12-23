@@ -1,10 +1,9 @@
 {
-  "platforms": [
-    "android"
-  ],
+  "platforms": ["android"],
   "android": {
     "modules": [
-      "expo.modules.sabiscreencapture.SabiScreenCaptureModule"
+      "expo.modules.sabiscreencapture.SabiScreenCaptureModule",
+      "expo.modules.sabiscreencapture.SabiDeviceControlModule"
     ]
   }
 }
