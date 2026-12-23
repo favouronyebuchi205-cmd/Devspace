@@ -64,7 +64,8 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
       setOutput(["Blocked: JavaScript source exceeds the 32 KB runner limit."]);
       return;
     }
-    setOutput([`Running ${selected.path} in a sandboxed WebView frame…`]);\n    onAudit?.("Sandbox execution started", selected.path);
+    setOutput([`Running ${selected.path} in a sandboxed WebView frame…`]);
+    onAudit?.("Sandbox execution started", selected.path);
     setDocument(makeRunnerDocument(selected.content));
     setRunKey((value) => value + 1);
   };
@@ -72,7 +73,8 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
   const onMessage = (event: WebViewMessageEvent) => {
     try {
       const payload = JSON.parse(event.nativeEvent.data) as { type?: string; value?: string };
-      setOutput((current) => [...current, `[${payload.type ?? "output"}] ${String(payload.value ?? "")}`].slice(-40));\n      if (payload.type === "done" || payload.type === "error") onAudit?.("Sandbox execution " + payload.type, String(payload.value ?? "").slice(0, 120));
+      setOutput((current) => [...current, `[${payload.type ?? "output"}] ${String(payload.value ?? "")}`].slice(-40));
+      if (payload.type === "done" || payload.type === "error") onAudit?.("Sandbox execution " + payload.type, selected?.path ?? "Workspace script");
     } catch {
       setOutput((current) => [...current, "Runner returned an unreadable result."].slice(-40));
     }
