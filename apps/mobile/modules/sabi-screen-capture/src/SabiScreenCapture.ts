@@ -4,21 +4,27 @@ import { Platform } from "react-native";
 type CaptureState = "active" | "stopped" | "error" | "unknown";
 type ScreenTextEvent = { text: string; capturedAt: number };
 type CaptureStateEvent = { state: CaptureState };
-type SabiCaptureEvents = {
-  onScreenText: (event: ScreenTextEvent) => void;
-  onCaptureState: (event: CaptureStateEvent) => void;
-};
 
-type NativeCaptureModule = EventEmitter<SabiCaptureEvents> & {
+type NativeCaptureModule = {
   start(): Promise<boolean>;
   stop(): Promise<boolean>;
+};
+
+type TypedCaptureEmitter = {
+  addListener(eventName: "onScreenText", listener: (event: ScreenTextEvent) => void): { remove(): void };
+  addListener(eventName: "onCaptureState", listener: (event: CaptureStateEvent) => void): { remove(): void };
 };
 
 const NativeModule = Platform.OS === "android"
   ? requireNativeModule<NativeCaptureModule>("SabiScreenCapture")
   : null;
 
-const emitter = NativeModule ? new EventEmitter<SabiCaptureEvents>(NativeModule) : null;
+// Expo's generic EventEmitter constructor types the native module as its base
+// emitter. The Kotlin module declares these two event names at runtime, so the
+// small adapter below supplies their concrete TypeScript listener signatures.
+const emitter = NativeModule
+  ? new EventEmitter(NativeModule as unknown as EventEmitter) as unknown as TypedCaptureEmitter
+  : null;
 
 export const isScreenCaptureAvailable = Platform.OS === "android" && NativeModule !== null;
 
