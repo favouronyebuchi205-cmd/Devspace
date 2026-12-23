@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, PermissionsAndroid, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import {
   addCaptureStateListener,
   addScreenTextListener,
@@ -43,6 +43,12 @@ export default function ScreenCapturePanel({ permissionEnabled, onText }: Props)
     setError("");
     setState("requesting");
     try {
+      if (Number(Platform.Version) >= 33) {
+        const notificationPermission = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+        if (notificationPermission !== PermissionsAndroid.RESULTS.GRANTED) {
+          setError("Android notification permission was denied. The capture can still start, but its persistent stop notification may be hidden; stop sharing from this screen.");
+        }
+      }
       await startScreenCapture();
       setState("starting");
     } catch (e) {
