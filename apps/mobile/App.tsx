@@ -207,12 +207,12 @@ export default function App() {
   };
 
   const createFolder = () => {
-    const folder = newFolderPath.trim().replace(/^\\/+|\\/+$/g, "");
+    const folder = newFolderPath.trim().replace(/^\/+|\/+$/g, "");
     if (!folder) { setNotice("Enter a folder name or path."); return; }
     try {
       const markerPath = folder + "/README.md";
       if (workspace.read(markerPath)) throw new Error("That folder already exists.");
-      const file = workspace.write(markerPath, "# " + folder.split("/").pop() + "\\n\\nFolder created in DevSpace.");
+      const file = workspace.write(markerPath, "# " + folder.split("/").pop() + "\n\nFolder created in DevSpace.");
       setFiles(workspace.list());
       setNewFolderPath("");
       setFileQuery(folder + "/");
