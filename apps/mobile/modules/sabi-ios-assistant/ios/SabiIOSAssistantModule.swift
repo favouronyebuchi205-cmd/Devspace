@@ -39,7 +39,7 @@ public final class SabiIOSAssistantModule: Module {
     Function("getSuggestedPhrases") {
       return [
         "Open assistant in SABI AI",
-        "Start SABI AI"
+        "Start SABI AI",\n        "Talk to SABI AI",\n        "Ask SABI AI"
       ]
     }
 
