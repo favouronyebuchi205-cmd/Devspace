@@ -25,6 +25,10 @@ export default function IOSScreenCapturePanel({ permissionEnabled, onText }: Pro
     return () => { stateSub.remove(); textSub.remove(); onText?.(""); };
   }, [onText]);
 
+  useEffect(() => {
+    if (!permissionEnabled && state === "active") void stopIOSScreenCapture();
+  }, [permissionEnabled, state]);
+
   const start = () => {
     if (!permissionEnabled) {
       Alert.alert("Permission required", "Enable Screen understanding consent in SABI AI first.");
