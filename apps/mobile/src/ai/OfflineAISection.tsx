@@ -54,6 +54,7 @@ type Props = {
 
 export default function OfflineAISection({ messages, setMessages, memories }: Props) {
   const [activeModelId, setActiveModelId] = useState(MODELS[0].id);
+  const [loadedModelId, setLoadedModelId] = useState<string | null>(null);
   const [downloaded, setDownloaded] = useState<string[]>([]);
   const [status, setStatus] = useState("No model loaded");
   const [diagnostic, setDiagnostic] = useState("Install a model to run the offline diagnostics.");
@@ -75,6 +76,7 @@ export default function OfflineAISection({ messages, setMessages, memories }: Pr
     if (contextRef.current) {
       const current = contextRef.current;
       contextRef.current = null;
+      setLoadedModelId(null);
       await current.release();
     }
   }, []);
@@ -99,6 +101,7 @@ export default function OfflineAISection({ messages, setMessages, memories }: Pr
         use_mlock: false
       });
       contextRef.current = context;
+      setLoadedModelId(model.id);
       setActiveModelId(model.id);
       await AsyncStorage.setItem(ACTIVE_MODEL_KEY, model.id);
       setStatus("Ready · running locally");
@@ -112,6 +115,7 @@ export default function OfflineAISection({ messages, setMessages, memories }: Pr
       );
     } catch (e) {
       contextRef.current = null;
+      setLoadedModelId(null);
       const message = e instanceof Error ? e.message : "Unknown native runtime error";
       setStatus("Model failed to load");
       setError(message);
@@ -173,7 +177,7 @@ export default function OfflineAISection({ messages, setMessages, memories }: Pr
   };
 
   const removeSelected = async () => {
-    if (contextRef.current && activeModelId === activeModel.id) await unloadModel();
+    if (contextRef.current && loadedModelId === activeModel.id) await unloadModel();
     const file = modelFile(activeModel);
     if (file.exists) file.delete();
     refreshModels();
@@ -189,22 +193,22 @@ export default function OfflineAISection({ messages, setMessages, memories }: Pr
       "Selected model: " + activeModel.name + " · " + activeModel.quantization,
       "Model file: " + (file.exists ? "present" : "not downloaded"),
       "Model size: " + (file.exists ? Math.round(file.size / 1024 / 1024) + " MB" : activeModel.sizeLabel + " expected"),
-      "Native context: " + (contextRef.current ? "loaded" : "not loaded"),
+      "Native context: " + (loadedModelId === activeModel.id ? "loaded" : "not loaded"),
       "Network required for inference: no",
       "Local memory notes attached to prompt: " + memories.length,
       "Context window configured: 1,024 tokens",
       "Acceleration: CPU-safe default; GPU offload disabled for compatibility."
     ];
     setDiagnostic(lines.join("\n"));
-    setStatus(contextRef.current ? "Healthy · offline model loaded" : file.exists ? "Model downloaded · not loaded" : "No model available");
+    setStatus(loadedModelId === activeModel.id ? "Healthy · offline model loaded" : file.exists ? "Model downloaded · not loaded" : "No model available");
   };
 
   const send = async () => {
     const prompt = draft.trim();
     const context = contextRef.current;
     if (!prompt || generating) return;
-    if (!context) {
-      setError("No AI model is loaded. Download and load a model first.");
+    if (!context || loadedModelId !== activeModelId) {
+      setError("Load the selected model before sending a message.");
       return;
     }
     setDraft("");
@@ -264,9 +268,9 @@ export default function OfflineAISection({ messages, setMessages, memories }: Pr
           <Text style={styles.section}>OFFLINE AI BRAIN</Text>
           <Text style={styles.heading}>Local model manager</Text>
         </View>
-        <View style={[styles.statusPill, contextRef.current ? styles.ready : styles.inactive]}>
-          <Text style={[styles.statusText, contextRef.current ? styles.readyText : styles.inactiveText]}>
-            {contextRef.current ? "ON DEVICE" : "NOT LOADED"}
+        <View style={[styles.statusPill, loadedModelId === activeModel.id ? styles.ready : styles.inactive]}>
+          <Text style={[styles.statusText, loadedModelId === activeModel.id ? styles.readyText : styles.inactiveText]}>
+            {loadedModelId === activeModel.id ? "ON DEVICE" : "NOT LOADED"}
           </Text>
         </View>
       </View>
