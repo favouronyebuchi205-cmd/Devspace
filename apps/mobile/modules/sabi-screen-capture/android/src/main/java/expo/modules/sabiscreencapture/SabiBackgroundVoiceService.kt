@@ -54,16 +54,20 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
       ACTION_STOP -> stopVoiceService()
       ACTION_SPEAK -> speak(intent.getStringExtra(EXTRA_SPEAK_TEXT).orEmpty(), intent.getStringExtra(EXTRA_LANGUAGE))
       ACTION_RESUME -> resumeAfterResponse()
-      ACTION_START -> startVoiceService(intent.getStringExtra(EXTRA_LANGUAGE))
+      ACTION_START -> startVoiceService(
+        intent.getStringExtra(EXTRA_LANGUAGE),
+        intent.getStringExtra(EXTRA_TTS_LANGUAGE)
+      )
       else -> if (!running) startVoiceService()
     }
     return START_NOT_STICKY
   }
 
-  private fun startVoiceService(languageTag: String? = null) {
+  private fun startVoiceService(speechLanguageTag: String? = null, outputLanguageTag: String? = null) {
     if (running) return
-    voiceLocaleTag = languageTag?.takeIf { it.matches(Regex("^en(-[A-Za-z]{2})?$")) } ?: "en-US"
-    ttsLocaleTag = voiceLocaleTag
+    val supportedTag = Regex("^(en|ha|yo|ig)(-[A-Za-z]{2})?$")
+    voiceLocaleTag = speechLanguageTag?.takeIf { it.matches(supportedTag) } ?: "en-US"
+    ttsLocaleTag = outputLanguageTag?.takeIf { it.matches(supportedTag) } ?: voiceLocaleTag
     didRecognitionFallback = false
     val notification = buildNotification()
     try {
@@ -129,11 +133,12 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
             scheduleRestart()
             return
           }
-          if (voiceLocaleTag.equals("en-NG", ignoreCase = true) && !didRecognitionFallback) {
+          if (!voiceLocaleTag.equals("en-US", ignoreCase = true) && !didRecognitionFallback) {
+            val requestedLanguage = voiceLocaleTag
             didRecognitionFallback = true
             voiceLocaleTag = "en-US"
             consecutiveErrors = 0
-            publishState("language_fallback", "Offline en-NG recognition is unavailable on this phone. Switching speech input to en-US; Pidgin replies remain enabled.")
+            publishState("language_fallback", "Offline speech recognition for $requestedLanguage is unavailable on this phone. Switching speech input to en-US; your selected reply language remains unchanged.")
             scheduleRestart()
             return
           }
@@ -206,7 +211,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
 
   private fun speak(text: String, languageTag: String? = null) {
     val value = text.trim().take(2500)
-    languageTag?.takeIf { it.matches(Regex("^en(-[A-Za-z]{2})?$")) }?.let { ttsLocaleTag = it }
+    languageTag?.takeIf { it.matches(Regex("^(en|ha|yo|ig)(-[A-Za-z]{2})?$")) }?.let { ttsLocaleTag = it }
     if (!running || value.isEmpty()) return
     awaitingAppResponse = true
     try {
@@ -220,7 +225,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
       if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
         ttsLocaleTag = "en-US"
         tts?.language = Locale.US
-        publishState("language_fallback", "The selected speech voice is unavailable. Using the installed English voice; Pidgin wording is preserved.")
+        publishState("language_fallback", "The selected spoken voice is unavailable. Using the installed English voice; the assistant's selected-language wording is preserved.")
       }
       tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "sabi-background-reply")
     } catch (error: Exception) {
@@ -330,7 +335,8 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     const val EXTRA_STATE = "state"
     const val EXTRA_DETAIL = "detail"
     const val EXTRA_SPEAK_TEXT = "speakText"
-    const val EXTRA_LANGUAGE = "voiceLanguage"
+    const val EXTRA_LANGUAGE = "speechInputLanguage"
+    const val EXTRA_TTS_LANGUAGE = "spokenOutputLanguage"
     private const val CHANNEL_ID = "sabi-background-voice"
     private const val NOTIFICATION_ID = 9421
   }

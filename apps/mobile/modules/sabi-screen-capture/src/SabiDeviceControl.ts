@@ -3,7 +3,7 @@ import { EventEmitter, requireNativeModule } from "expo-modules-core";
 
 type NativeDeviceControl = {
   isBackgroundVoiceActive(): boolean;
-  startBackgroundVoice(languageTag: string): Promise<boolean>;
+  startBackgroundVoice(speechLanguageTag: string, outputLanguageTag: string): Promise<boolean>;
   stopBackgroundVoice(): Promise<boolean>;
   speakBackgroundVoice(text: string, languageTag: string): Promise<boolean>;
   resumeBackgroundVoice(): Promise<boolean>;
@@ -65,9 +65,9 @@ export function isBackgroundVoiceActive(): boolean {
   return native?.isBackgroundVoiceActive() ?? false;
 }
 
-export async function startBackgroundVoice(languageTag = "en-US"): Promise<boolean> {
+export async function startBackgroundVoice(speechLanguageTag = "en-US", outputLanguageTag = speechLanguageTag): Promise<boolean> {
   if (!native) throw new Error("Background voice requires the installed Android native build.");
-  return native.startBackgroundVoice(languageTag);
+  return native.startBackgroundVoice(speechLanguageTag, outputLanguageTag);
 }
 
 export async function stopBackgroundVoice(): Promise<boolean> {
