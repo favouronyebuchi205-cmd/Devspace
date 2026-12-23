@@ -165,7 +165,7 @@ export default function App() {
       const file = workspace.write(path, initialContent);
       setFiles(workspace.list());
       setNewFilePath("");
-      selectFile(file, true);
+      selectFile(file);
       setNotice("Created " + path + " locally.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not create file.");
@@ -199,9 +199,9 @@ export default function App() {
     const dot = selectedPath.lastIndexOf(".");
     const nextPath = (dot > 0 ? selectedPath.slice(0, dot) : selectedPath) + "-copy" + (dot > 0 ? selectedPath.slice(dot) : ".txt");
     try {
-      const copy = workspace.write(nextPath, current.content);
+      const copy = workspace.write(nextPath, draft);
       setFiles(workspace.list());
-      selectFile(copy, true);
+      selectFile(copy);
       setNotice("Duplicated file to " + nextPath + ".");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not duplicate file.");
