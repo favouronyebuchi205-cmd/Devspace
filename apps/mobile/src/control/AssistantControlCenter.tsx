@@ -24,10 +24,10 @@ type Proposal = { id: string; path: string; content: string; note: string; statu
 const PERMISSIONS: { scope: PermissionScope; label: string; detail: string }[] = [
   { scope: "read_files", label: "Read workspace files", detail: "Allow SABI to inspect files you select for local assistance." },
   { scope: "write_files", label: "Write workspace files", detail: "Changes still require an individually approved development proposal." },
-  { scope: "device_actions", label: "Direct device control", detail: "Allow the Android Accessibility service and individually confirmed device actions." },
-  { scope: "messaging", label: "Open message composer", detail: "Allow SABI to open your SMS composer. It will not send messages automatically." },
-  { scope: "screen_access", label: "Screen understanding consent", detail: "Stores your consent preference. Live screen capture/sharing needs a separate native capture integration." },
-  { scope: "run_local_code", label: "Run local code", detail: "Reserved for a future isolated runtime. The current workspace does not execute code." }
+  { scope: "device_actions", label: "Direct device control", detail: "Allow optional Android Accessibility actions such as app launch, navigation, taps and focused text entry. Each action still needs confirmation." },
+  { scope: "messaging", label: "Supported message notifications and replies", detail: "Allow SABI to process supported Android messaging notifications and offer confirmed quick replies. You can revoke this separately in Android Settings." },
+  { scope: "screen_access", label: "Screen understanding consent", detail: "Allow user-started Android MediaProjection or iOS ReplayKit capture. The iOS implementation currently captures SABI AI foreground content only." },
+  { scope: "run_local_code", label: "Run local JavaScript", detail: "Allow small JavaScript files to run in a restricted WebView frame. This is not yet a hardened hostile-code container." }
 ];
 
 const STORAGE = "sabi.control-center.v1";
