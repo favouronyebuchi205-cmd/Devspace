@@ -90,9 +90,9 @@ jobs:
           xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
       - name: Build ReplayKit broadcast extension for simulator
         run: |
-          WORKSPACE=$(find apps/mobile/ios -maxdepth 2 -name "*.xcworkspace" -print -quit)
-          test -n "$WORKSPACE"
-          xcodebuild -workspace "$WORKSPACE" -target "SabiScreenBroadcast" -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
+          PROJECT=$(find apps/mobile/ios -maxdepth 3 -name "*.xcodeproj" -print -quit)
+          test -n "$PROJECT"
+          xcodebuild -project "$PROJECT" -target "SabiScreenBroadcast" -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
 
   android-debug-build:
     needs: feature-validation
