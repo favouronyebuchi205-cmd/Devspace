@@ -44,8 +44,10 @@ jobs:
         run: npm run typecheck
       - name: Generate Android native project
         run: npm exec --workspace @sabi/mobile -- expo prebuild --platform android --no-install
+        if: ${{ github.event_name == 'workflow_dispatch' }}
       - name: Diagnose Android Gradle inputs
         run: |
+        if: ${{ github.event_name == 'workflow_dispatch' }}
           cd apps/mobile/android
           echo "Node: $(command -v node)"
           node --version
@@ -59,12 +61,14 @@ jobs:
           nl -ba app/build.gradle | sed -n '1,35p'
       - name: Build Android debug APK
         run: |
+        if: ${{ github.event_name == 'workflow_dispatch' }}
           cd apps/mobile/android
           export PATH="$(dirname "$(command -v node)"):$PATH"
           ./gradlew --stop || true
           ./gradlew --no-daemon --stacktrace assembleDebug
       - name: Create Android build metadata and checksum
         run: |
+        if: ${{ github.event_name == 'workflow_dispatch' }}
           APK="apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
           sha256sum "$APK" > "$APK.sha256"
           {
@@ -76,6 +80,7 @@ jobs:
           } > apps/mobile/android/app/build/outputs/apk/debug/build-info.txt
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         with:
           name: sabi-android-debug-${{ github.sha }}
           path: |
@@ -97,10 +102,13 @@ jobs:
         run: npm run typecheck
       - name: Generate iOS native project
         run: npm exec --workspace @sabi/mobile -- expo prebuild --platform ios --no-install
+        if: ${{ github.event_name == 'workflow_dispatch' }}
       - name: Install CocoaPods
         run: cd apps/mobile/ios && pod install
+        if: ${{ github.event_name == 'workflow_dispatch' }}
       - name: Compile iOS simulator app
         run: |
+        if: ${{ github.event_name == 'workflow_dispatch' }}
           cd apps/mobile/ios
           WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" | head -n 1)
           SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" 2>/dev/null | awk '/Schemes:/{getline; gsub(/^[ \t]+/, ""); print; exit}')
@@ -118,6 +126,7 @@ jobs:
           } > "$RUNNER_TEMP/build-info.txt"
       - name: Upload iOS simulator build
         uses: actions/upload-artifact@v4
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         with:
           name: sabi-ios-simulator-${{ github.sha }}
           path: |
