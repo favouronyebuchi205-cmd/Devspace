@@ -14,6 +14,7 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState("");
   const [audit, setAudit] = useState<AgentAuditEvent[]>([]);
+  const [scanFindings, setScanFindings] = useState<{ path: string; line: number; severity: "high" | "medium" | "info"; rule: string; excerpt: string }[]>([]);
   const abortRef = useRef<AbortController | null>(null);
 
   const searchTool = useMemo<AgentTool<SearchInput, SearchOutput>>(() => ({
@@ -31,6 +32,34 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
         .map((file) => ({ path: file.path, excerpt: file.content.slice(0, 500) }));
     }
   }), [files]);
+
+  const scanWorkspace = () => {
+    if (!permissionEnabled) {
+      setResult("Enable Read workspace files in Privacy & Permissions before scanning the workspace.");
+      return;
+    }
+    const rules: { pattern: RegExp; severity: "high" | "medium" | "info"; rule: string }[] = [
+      { pattern: /(?:api[_-]?key|client[_-]?secret|access[_-]?token)\\s*[:=]\\s*["'][^"']{8,}["']/i, severity: "high", rule: "Possible hard-coded credential" },
+      { pattern: /\\beval\\s*\\(|new\\s+Function\\s*\\(/, severity: "medium", rule: "Dynamic code execution" },
+      { pattern: /dangerouslySetInnerHTML/, severity: "medium", rule: "Raw HTML injection sink" },
+      { pattern: /\\bfetch\\s*\\(/, severity: "info", rule: "Network request" },
+      { pattern: /\\b(TODO|FIXME)\\b/, severity: "info", rule: "Unfinished work marker" }
+    ];
+    const findings: typeof scanFindings = [];
+    for (const file of files) {
+      const lines = file.content.split("\\n");
+      lines.forEach((line, index) => {
+        for (const rule of rules) {
+          if (rule.pattern.test(line)) {
+            findings.push({ path: file.path, line: index + 1, severity: rule.severity, rule: rule.rule, excerpt: line.trim().slice(0, 180) });
+          }
+        }
+      });
+    }
+    setScanFindings(findings.slice(0, 100));
+    setResult(findings.length ? "Workspace scan complete: " + findings.length + " finding(s). Review each result; matches are heuristic and may be false positives." : "Workspace scan complete: no matches for the current local rules.");
+    onAudit?.("Developer workspace scan", findings.length + " heuristic finding(s) across " + files.length + " file(s)");
+  };
 
   const run = async () => {
     if (!permissionEnabled) {
@@ -99,6 +128,18 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
         {busy ? <TouchableOpacity style={styles.cancelButton} onPress={() => abortRef.current?.abort()}><Text style={styles.cancelText}>Stop</Text></TouchableOpacity> : null}
       </View>
       {result ? <Text style={styles.output}>{result}</Text> : null}
+      {scanFindings.length ? (
+        <View style={styles.audit}>
+          <Text style={styles.auditTitle}>LOCAL STATIC SCAN · HEURISTIC RESULTS</Text>
+          {scanFindings.map((finding, index) => (
+            <View key={finding.path + ":" + finding.line + ":" + finding.rule + ":" + index} style={styles.finding}>
+              <Text style={styles.findingTitle}>{finding.severity.toUpperCase()} · {finding.rule}</Text>
+              <Text style={styles.auditLine}>{finding.path}:{finding.line}</Text>
+              <Text style={styles.auditLine}>{finding.excerpt}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
       {audit.length ? (
         <View style={styles.audit}>
           <Text style={styles.auditTitle}>AGENT AUDIT</Text>
@@ -122,6 +163,8 @@ const styles = StyleSheet.create({
   buttonText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800" },
   output: { color: "#30425A", fontSize: 9, lineHeight: 14, marginTop: 9, fontFamily: "monospace" },
   audit: { borderTopWidth: 1, borderTopColor: "#E5EAF0", marginTop: 9, paddingTop: 8 },
+  finding: { borderBottomWidth: 1, borderBottomColor: "#E5EAF0", paddingVertical: 6 },
+  findingTitle: { color: "#A04B4B", fontSize: 8, fontWeight: "800" },
   auditTitle: { color: "#8793A5", fontSize: 8, fontWeight: "800" },
   auditLine: { color: "#52647C", fontSize: 8, lineHeight: 13, marginTop: 4 }
 });
