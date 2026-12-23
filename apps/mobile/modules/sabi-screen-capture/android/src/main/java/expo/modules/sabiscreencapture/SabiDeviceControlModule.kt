@@ -61,6 +61,18 @@ class SabiDeviceControlModule : Module() {
       service.typeIntoFocusedField(value)
     }
 
+    AsyncFunction("openApp") { packageName: String ->
+      if (!packageName.matches(Regex("^[A-Za-z][A-Za-z0-9_]*(\\\\.[A-Za-z][A-Za-z0-9_]*)+$"))) {
+        throw Exception("Enter a valid Android package name.")
+      }
+      val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
+      val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
+        ?: throw Exception("No launchable app was found for that package name.")
+      launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      context.startActivity(launchIntent)
+      true
+    }
+
     AsyncFunction("openNotificationAccessSettings") {
       val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
       context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
