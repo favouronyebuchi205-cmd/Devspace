@@ -90,3 +90,5 @@ export class LocalSandbox {
     return utf8Bytes(value);
   }
 }
+
+export * from "./execution-policy";
