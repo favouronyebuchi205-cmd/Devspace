@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Directory, File, Paths } from "expo-file-system";
 import { initLlama, type LlamaContext } from "llama.rn";
@@ -85,6 +85,19 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     setRecognizing(false);
     setVoiceStatus("Voice error: " + event.message + ". On-device recognition must be supported and its language pack installed.");
   });
+
+  const downloadVoiceLanguage = async () => {
+    if (Platform.OS !== "android") {
+      setVoiceStatus("On iOS, on-device language availability is managed by the operating system settings.");
+      return;
+    }
+    try {
+      const result = await ExpoSpeechRecognitionModule.androidTriggerOfflineModelDownload({ locale: "en-US" });
+      setVoiceStatus("Offline English speech pack: " + result.status + ". Complete any system download prompt, then try speaking again.");
+    } catch (e) {
+      setVoiceStatus(e instanceof Error ? e.message : "Could not request the offline English speech pack.");
+    }
+  };
 
   const startVoiceInput = async () => {
     try {
@@ -389,7 +402,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       <TouchableOpacity onPress={() => void send()} disabled={generating || !draft.trim()} style={[styles.primaryButton, styles.sendButton, (generating || !draft.trim()) && styles.disabled]}>
         <Text style={styles.primaryText}>{generating ? "Generating…" : "Send to offline AI"}</Text>
       </TouchableOpacity>
-      {generating ? <TouchableOpacity onPress={() => { stopRequestedRef.current = true; void contextRef.current?.stopCompletion(); setStatus("Stopping generation…"); }}><Text style={styles.removeText}>Stop generating · response streams token by token</Text></TouchableOpacity> : null}
+      {generating ? <TouchableOpacity onPress={() => { stopRequestedRef.current = true; void contextRef.current?.stopCompletion(); setStatus("Stopping generation…"); }}><Text style={styles.removeText}>Stop generating · response streams token by token</Text></TouchableOpacity> : null}\n      <TouchableOpacity onPress={() => void Speech.stop()} style={{ alignSelf: "flex-start", paddingVertical: 7 }}><Text style={styles.diagnosticButtonText}>Stop spoken response</Text></TouchableOpacity>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Text style={styles.privacy}>Your prompt and selected memory notes are sent to the local model on this device. Model downloads require internet; inference does not. Voice recognition is forced to on-device mode where the phone supports it; availability depends on installed language packs.</Text>
     </View>
