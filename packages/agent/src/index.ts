@@ -105,20 +105,24 @@ export interface AgentRunOptions {
 
 /** Reject malformed or oversized plans before any registered tool can run. */
 export function validateAgentPlan(plan: AgentPlan, tools: readonly AgentTool[]): string | null {
-  if (!plan.id.trim() || !plan.agentId.trim() || !plan.goal.trim()) return "Plan id, agent id, and goal are required.";
+  if (!plan || typeof plan !== "object") return "A valid agent plan is required.";
+  if (typeof plan.id !== "string" || typeof plan.agentId !== "string" || typeof plan.goal !== "string" || !plan.id.trim() || !plan.agentId.trim() || !plan.goal.trim()) return "Plan id, agent id, and goal are required.";
   if (plan.id.length > 128 || plan.agentId.length > 128 || plan.goal.length > 1000) return "Plan metadata exceeds the allowed size.";
+  if (!Number.isFinite(plan.createdAt) || plan.createdAt <= 0) return "Plan creation time must be a valid timestamp.";
   if (!Array.isArray(plan.steps) || plan.steps.length === 0) return "An agent plan must contain at least one step.";
   if (plan.steps.length > 50) return "An agent plan cannot contain more than 50 steps.";
   const stepIds = new Set<string>();
   for (const step of plan.steps) {
-    if (!step.id.trim() || !step.toolId.trim()) return "Every plan step needs an id and tool id.";
+    if (!step || typeof step !== "object" || typeof step.id !== "string" || typeof step.toolId !== "string" || !step.id.trim() || !step.toolId.trim()) return "Every plan step needs an id and tool id.";
+    if (step.id.length > 128 || step.toolId.length > 128) return "Plan step identifiers exceed the allowed size.";
     if (stepIds.has(step.id)) return "Plan step ids must be unique.";
     stepIds.add(step.id);
   }
+  if (!Array.isArray(tools)) return "A valid tool registry is required.";
   if (tools.length > 100) return "A run cannot register more than 100 tools.";
   const toolIds = new Set<string>();
   for (const tool of tools) {
-    if (!tool.id.trim() || tool.id.length > 128) return "Registered tools must have a valid id.";
+    if (!tool || typeof tool !== "object" || typeof tool.id !== "string" || !tool.id.trim() || tool.id.length > 128) return "Registered tools must have a valid id.";
     if (toolIds.has(tool.id)) return "Registered tool ids must be unique.";
     toolIds.add(tool.id);
   }
@@ -138,7 +142,12 @@ export async function runAgentPlan(
   const now = options.now ?? Date.now;
   const validationError = validateAgentPlan(plan, tools);
   if (validationError) {
-    return plan.steps.map((step) => ({ stepId: step.id, status: "blocked", reason: "invalid_plan" }));
+    const steps = Array.isArray(plan?.steps) ? plan.steps : [];
+    return steps.map((step, index) => ({
+      stepId: typeof step?.id === "string" ? step.id : `invalid-step-${index + 1}`,
+      status: "blocked",
+      reason: "invalid_plan"
+    }));
   }
   const registry = new Map(tools.map((tool) => [tool.id, tool]));
   const confirmed = new Set(options.confirmedStepIds ?? []);
