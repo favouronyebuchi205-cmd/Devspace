@@ -12,6 +12,23 @@ import com.facebook.react.bridge.Arguments
  * HeadlessJsTaskService acquires a CPU wake lock while JavaScript performs local inference.
  */
 class SabiBackgroundVoiceTaskService : HeadlessJsTaskService() {
+  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    publishState("background_processing")
+    return super.onStartCommand(intent, flags, startId)
+  }
+
+  private fun publishState(state: String) {
+    getSharedPreferences("sabi_voice_listener", Context.MODE_PRIVATE)
+      .edit()
+      .putString("state", state)
+      .apply()
+    sendBroadcast(
+      Intent("expo.modules.sabiandroidvoice.STATE")
+        .setPackage(packageName)
+        .putExtra("state", state)
+    )
+  }
+
   override fun getTaskConfig(intent: Intent?): HeadlessJsTaskConfig? {
     val extras = intent?.extras ?: return null
     return HeadlessJsTaskConfig(
@@ -24,10 +41,7 @@ class SabiBackgroundVoiceTaskService : HeadlessJsTaskService() {
 
   override fun onHeadlessJsTaskFinish(taskId: Int) {
     super.onHeadlessJsTaskFinish(taskId)
-    getSharedPreferences("sabi_voice_listener", Context.MODE_PRIVATE)
-      .edit()
-      .putString("state", "background_reply_complete")
-      .apply()
+    publishState("background_reply_complete")
     (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(8612)
   }
 }
