@@ -54,6 +54,8 @@ export default function App() {
   const [chatDraft, setChatDraft] = useState("");
   const [memories, setMemories] = useState<string[]>([]);
   const [memoryDraft, setMemoryDraft] = useState("");
+  const [editingMemoryIndex, setEditingMemoryIndex] = useState<number | null>(null);
+  const [editingMemoryDraft, setEditingMemoryDraft] = useState("");
   const [fileQuery, setFileQuery] = useState("");
   const [newFilePath, setNewFilePath] = useState("");
   const [newFolderPath, setNewFolderPath] = useState("");
@@ -153,6 +155,14 @@ export default function App() {
     if (!value) return;
     setMemories((current) => [...current, value]);
     setMemoryDraft("");
+  };
+
+  const saveMemoryEdit = () => {
+    const value = editingMemoryDraft.trim();
+    if (editingMemoryIndex === null || !value) return;
+    setMemories((current) => current.map((item, index) => index === editingMemoryIndex ? value : item));
+    setEditingMemoryIndex(null);
+    setEditingMemoryDraft("");
   };
 
   const selectFile = (file: SandboxFile, force = false) => {
@@ -490,8 +500,21 @@ export default function App() {
           <TouchableOpacity style={styles.saveButton} onPress={addMemory}><Text style={styles.saveText}>+ Add memory</Text></TouchableOpacity>
           {memories.length === 0 ? <Text style={styles.emptyText}>No local memory notes saved.</Text> : memories.map((memory, index) => (
             <View key={String(index) + memory} style={styles.memoryRow}>
-              <Text style={styles.memoryText}>{memory}</Text>
-              <TouchableOpacity onPress={() => setMemories((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Text style={styles.deleteText}>Remove</Text></TouchableOpacity>
+              {editingMemoryIndex === index ? (
+                <View style={{ flex: 1, gap: 7 }}>
+                  <TextInput value={editingMemoryDraft} onChangeText={setEditingMemoryDraft} multiline style={styles.chatInput} accessibilityLabel="Edit memory note" />
+                  <View style={{ flexDirection: "row", gap: 8 }}>
+                    <TouchableOpacity onPress={saveMemoryEdit} style={styles.saveButton}><Text style={styles.saveText}>Save edit</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={() => { setEditingMemoryIndex(null); setEditingMemoryDraft(""); }} style={styles.smallButton}><Text style={styles.smallButtonText}>Cancel</Text></TouchableOpacity>
+                  </View>
+                </View>
+              ) : (
+                <>
+                  <Text style={styles.memoryText}>{memory}</Text>
+                  <TouchableOpacity onPress={() => { setEditingMemoryIndex(index); setEditingMemoryDraft(memory); }}><Text style={styles.smallButtonText}>Edit</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => setMemories((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Text style={styles.deleteText}>Remove</Text></TouchableOpacity>
+                </>
+              )}
             </View>
           ))}
           {memories.length > 0 ? <TouchableOpacity onPress={() => setMemories([])} style={styles.clearMemory}><Text style={styles.deleteText}>Clear all local memory</Text></TouchableOpacity> : null}
