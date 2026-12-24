@@ -121,7 +121,7 @@ class SabiVoiceWakeService : Service() {
       try { recognizer?.destroy() } catch (_: Exception) {}
       recognizer = null
       publishWakeDetected()
-      updateNotification("“Hey SABI AI” detected · tap to open SABI AI")
+      updateNotification("Wake phrase detected · tap to open SABI AI", listening = false)
       publishState("wake_detected")
       // Stop microphone capture immediately. The user opens the app from this notification.
       stopForeground(STOP_FOREGROUND_DETACH)
@@ -152,7 +152,7 @@ class SabiVoiceWakeService : Service() {
     if (publishStopped) publishState("stopped")
   }
 
-  private fun buildNotification(message: String): Notification {
+  private fun buildNotification(message: String, listening: Boolean = true): Notification {
     val launch = packageManager.getLaunchIntentForPackage(packageName)
     val pending = launch?.let {
       PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -167,16 +167,17 @@ class SabiVoiceWakeService : Service() {
       .setContentTitle("SABI AI voice listening")
       .setContentText(message)
       .setContentIntent(pending)
-      .setOngoing(true)
+      .setOngoing(listening)
+      .setAutoCancel(!listening)
       .setCategory(NotificationCompat.CATEGORY_SERVICE)
       .setPriority(NotificationCompat.PRIORITY_LOW)
-      .addAction(0, "Stop listening", stop)
+      .apply { if (listening) addAction(0, "Stop listening", stop) }
       .build()
   }
 
-  private fun updateNotification(message: String) {
+  private fun updateNotification(message: String, listening: Boolean = true) {
     val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    manager.notify(NOTIFICATION_ID, buildNotification(message))
+    manager.notify(NOTIFICATION_ID, buildNotification(message, listening))
   }
 
   private fun createNotificationChannel() {
