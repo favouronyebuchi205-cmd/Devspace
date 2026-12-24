@@ -12,5 +12,8 @@ android {
 }
 
 dependencies {
+  // The native headless voice task extends React Native Android services.
+  // Resolve the same React Native artifact used by the host app.
+  implementation("com.facebook.react:react-android")
   implementation("androidx.core:core-ktx:1.15.0")
 }
