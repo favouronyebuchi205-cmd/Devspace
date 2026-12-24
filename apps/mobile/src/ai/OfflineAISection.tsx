@@ -55,6 +55,18 @@ type SavedDownload = ReturnType<ResumableDownload["savable"]> & { modelId: strin
 const modelDirectory = () => new Directory(Paths.document, "sabi-models");
 const modelFile = (model: ModelDefinition) => new File(modelDirectory(), model.filename);
 
+function isValidSavedDownload(value: unknown, model: ModelDefinition): value is SavedDownload {
+  if (!value || typeof value !== "object") return false;
+  const saved = value as Partial<SavedDownload>;
+  return saved.modelId === model.id &&
+    saved.url === model.url &&
+    saved.fileUri === modelFile(model).uri &&
+    typeof saved.resumeData === "string" &&
+    saved.resumeData.length > 0 &&
+    !!saved.options &&
+    typeof saved.options === "object";
+}
+
 type Props = {
   messages: ChatMessage[];
   setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
@@ -348,9 +360,9 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       const savedRaw = await AsyncStorage.getItem(MODEL_DOWNLOAD_KEY);
       let task: ResumableDownload;
       if (savedRaw) {
-        const saved = JSON.parse(savedRaw) as SavedDownload;
-        if (saved.modelId === activeModel.id) {
-          task = new LegacyFileSystem.DownloadResumable(saved.url, saved.fileUri, saved.options, onProgress, saved.resumeData ?? undefined);
+        const parsed: unknown = JSON.parse(savedRaw);
+        if (isValidSavedDownload(parsed, activeModel)) {
+          task = new LegacyFileSystem.DownloadResumable(parsed.url, parsed.fileUri, parsed.options, onProgress, parsed.resumeData);
           setDownloadState("Resuming saved model download…");
         } else {
           await AsyncStorage.removeItem(MODEL_DOWNLOAD_KEY);
@@ -391,11 +403,17 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       return;
     }
     try {
-      const saved = JSON.parse(savedRaw) as SavedDownload;
-      const model = MODELS.find((item) => item.id === saved.modelId);
-      if (!model) throw new Error("Saved download refers to an unknown model.");
+      const parsed: unknown = JSON.parse(savedRaw);
+      const modelId = parsed && typeof parsed === "object" ? (parsed as { modelId?: unknown }).modelId : undefined;
+      const model = MODELS.find((item) => item.id === modelId);
+      if (!model || !isValidSavedDownload(parsed, model)) {
+        await AsyncStorage.removeItem(MODEL_DOWNLOAD_KEY);
+        setDownloadPaused(false);
+        throw new Error("Saved download details were invalid and have been cleared. Start a fresh download.");
+      }
+      const saved = parsed;
       setActiveModelId(model.id);
-      const task = new LegacyFileSystem.DownloadResumable(saved.url, saved.fileUri, saved.options, progressCallback(model), saved.resumeData ?? undefined);
+      const task = new LegacyFileSystem.DownloadResumable(saved.url, saved.fileUri, saved.options, progressCallback(model), saved.resumeData);
       await runModelDownload(task, model);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not resume the model download.");
