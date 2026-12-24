@@ -137,13 +137,13 @@ class SabiVoiceWakeService : Service() {
     if (!detected) handler.postDelayed(restart, RESTART_DELAY_MS)
   }
 
-  private fun stopListening() {
+  private fun stopListening(publishStopped: Boolean = true) {
     handler.removeCallbacks(restart)
     listening = false
     try { recognizer?.cancel() } catch (_: Exception) {}
     try { recognizer?.destroy() } catch (_: Exception) {}
     recognizer = null
-    publishState("stopped")
+    if (publishStopped) publishState("stopped")
   }
 
   private fun buildNotification(message: String): Notification {
@@ -203,8 +203,7 @@ class SabiVoiceWakeService : Service() {
   }
 
   override fun onDestroy() {
-    stopListening()
-    if (!detected && !finalState) publishState("stopped")
+    stopListening(publishStopped = !detected && !finalState)
     super.onDestroy()
   }
 
