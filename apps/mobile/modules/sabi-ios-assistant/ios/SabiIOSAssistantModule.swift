@@ -31,13 +31,13 @@ struct SabiAssistantShortcuts: AppShortcutsProvider {
     [
       AppShortcut(
         intent: SabiOpenAssistantIntent(),
-        phrases: ["Open assistant in \\(.applicationName)", "Start \\(.applicationName)"],
+        phrases: ["Open assistant in \(.applicationName)", "Start \(.applicationName)"],
         shortTitle: "Open assistant",
         systemImageName: "sparkles"
       ),
       AppShortcut(
         intent: SabiStartVoiceIntent(),
-        phrases: ["Start a voice conversation in \\(.applicationName)", "Talk to \\(.applicationName)"],
+        phrases: ["Start a voice conversation in \(.applicationName)", "Talk to \(.applicationName)"],
         shortTitle: "Start voice",
         systemImageName: "mic"
       )
