@@ -211,8 +211,14 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     if (safe.isEmpty()) return
     waitingForCommand = false
     awaitingAppResponse = true
-    sendBroadcast(Intent(ACTION_COMMAND).setPackage(packageName).putExtra(EXTRA_COMMAND, safe))
-    publishState("command_received", "Command received. SABI is processing it on-device when the app runtime is available.")
+    // Persist until the React Native runtime explicitly consumes it. This prevents
+    // losing a captured command when Android temporarily suspends the JS runtime.
+    getSharedPreferences(PENDING_COMMAND_PREFS, Context.MODE_PRIVATE).edit()
+      .putString(PENDING_COMMAND_KEY, safe)
+      .putLong(PENDING_COMMAND_TIME_KEY, System.currentTimeMillis())
+      .apply()
+    sendBroadcast(Intent(ACTION_COMMAND).setPackage(packageName))
+    publishState("command_received", "Command captured. Waiting for the app runtime to process it.")
   }
 
   private fun scheduleRestart() {
@@ -357,6 +363,9 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     const val EXTRA_SPEAK_TEXT = "speakText"
     const val EXTRA_LANGUAGE = "speechInputLanguage"
     const val EXTRA_TTS_LANGUAGE = "spokenOutputLanguage"
+    const val PENDING_COMMAND_PREFS = "sabi-background-voice"
+    const val PENDING_COMMAND_KEY = "pending-command"
+    const val PENDING_COMMAND_TIME_KEY = "pending-command-time"
     private const val CHANNEL_ID = "sabi-background-voice"
     private const val NOTIFICATION_ID = 9421
   }
