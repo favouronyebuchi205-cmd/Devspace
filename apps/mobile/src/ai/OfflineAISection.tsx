@@ -10,6 +10,7 @@ import type { ChatMessage } from "../../../../packages/shared/src";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
 import { clearSpeechSessionOwner, getSpeechSessionOwner, setSpeechSessionOwner } from "../voice/speechSession";
 import { addAndroidWakePhraseListener, addAndroidVoiceStateListener, getAndroidBackgroundVoiceStatus, isAndroidBackgroundVoiceSupported, startAndroidBackgroundVoice, stopAndroidBackgroundVoice } from "../../modules/sabi-android-voice/src/SabiAndroidVoice";
+import { addIOSAudioInterruptionListener, addIOSAudioRouteChangeListener } from "../../modules/sabi-ios-assistant/src/SabiIOSAssistant";
 
 type ModelDefinition = {
   id: string;
@@ -215,6 +216,21 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       subscription.remove();
       stopAssistantVoice();
     };
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    const interruption = addIOSAudioInterruptionListener((event) => {
+      if (event.type === "began") {
+        stopAssistantVoice("Voice input was interrupted by iOS (for example, a call or system audio). Tap Speak to resume when ready.");
+      } else {
+        setVoiceStatus("The iOS audio interruption ended. Tap Speak to start a new foreground voice session.");
+      }
+    });
+    const route = addIOSAudioRouteChangeListener(() => {
+      setVoiceStatus("The audio route changed. Check your microphone or headset, then tap Speak if needed.");
+    });
+    return () => { interruption.remove(); route.remove(); };
   }, []);
 
   useSpeechRecognitionEvent("error", (event) => {
