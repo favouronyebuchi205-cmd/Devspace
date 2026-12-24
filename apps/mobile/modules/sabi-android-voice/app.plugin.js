@@ -8,7 +8,8 @@ module.exports = function withSabiAndroidVoice(config) {
       "android.permission.RECORD_AUDIO",
       "android.permission.FOREGROUND_SERVICE",
       "android.permission.FOREGROUND_SERVICE_MICROPHONE",
-      "android.permission.POST_NOTIFICATIONS"
+      "android.permission.POST_NOTIFICATIONS",
+      "android.permission.WAKE_LOCK"
     ];
     for (const name of required) {
       if (!permissions.some((item) => item.$?.["android:name"] === name)) {
@@ -27,6 +28,15 @@ module.exports = function withSabiAndroidVoice(config) {
           "android:exported": "false",
           "android:foregroundServiceType": "microphone",
           "android:stopWithTask": "true"
+        }
+      });
+    }
+    const taskServiceName = "expo.modules.sabiandroidvoice.SabiBackgroundVoiceTaskService";
+    if (!application.service.some((item) => item.$?.["android:name"] === taskServiceName)) {
+      application.service.push({
+        $: {
+          "android:name": taskServiceName,
+          "android:exported": "false"
         }
       });
     }
