@@ -31,9 +31,7 @@ export function validateSandboxPath(path: string): boolean {
 }
 
 export function validateSandboxFile(file: SandboxFile, limits = DEFAULT_SANDBOX_LIMITS): string | null {
-  if (!file || typeof file.path !== "string" || !validateSandboxPath(file.path)) {
-    return "Invalid or unsafe file path.";
-  }
+  if (!file || typeof file.path !== "string" || !validateSandboxPath(file.path)) return "Invalid or unsafe file path.";
   if (typeof file.content !== "string") return "File content must be text.";
   if (!Number.isFinite(file.updatedAt) || file.updatedAt < 0) return "Invalid file timestamp.";
   const extension = file.path.includes(".") ? "." + file.path.split(".").pop()!.toLowerCase() : "";
@@ -56,13 +54,11 @@ function utf8Bytes(value: string): number {
   return bytes;
 }
 
-/**
- * Filesystems cannot represent a file and a directory at the same path.
- * Reject both "src" + "src/index.ts" and the reverse insertion order.
- */
-function conflictsWithExistingPath(path: string, existingPaths: Iterable<string>): boolean {
+/** Filesystems cannot represent a file and a directory at the same path. */
+function conflictsWithExistingPath(path: string, existingPaths: Iterable<string>, exceptPath?: string): boolean {
   return [...existingPaths].some((existing) =>
-    existing !== path && (existing.startsWith(path + "/") || path.startsWith(existing + "/"))
+    existing !== exceptPath && existing !== path &&
+    (existing.startsWith(path + "/") || path.startsWith(existing + "/"))
   );
 }
 
@@ -75,9 +71,7 @@ export class LocalSandbox {
       const error = validateSandboxFile(file, limits);
       if (error) throw new Error(error);
       if (this.files.has(file.path)) throw new Error("Duplicate sandbox path.");
-      if (conflictsWithExistingPath(file.path, this.files.keys())) {
-        throw new Error("A file cannot also be used as a directory.");
-      }
+      if (conflictsWithExistingPath(file.path, this.files.keys())) throw new Error("A file cannot also be used as a directory.");
       this.files.set(file.path, { ...file });
     }
     if (this.projectBytes() > limits.maxProjectBytes) throw new Error("Project exceeds the total size limit.");
@@ -96,14 +90,47 @@ export class LocalSandbox {
     const next = { path, content, updatedAt: now };
     const error = validateSandboxFile(next, this.limits);
     if (error) throw new Error(error);
-    if (conflictsWithExistingPath(path, this.files.keys())) {
-      throw new Error("A file cannot also be used as a directory.");
-    }
+    if (conflictsWithExistingPath(path, this.files.keys())) throw new Error("A file cannot also be used as a directory.");
     const previous = this.files.get(path);
     const nextBytes = this.projectBytes() - (previous ? this.bytes(previous.content) : 0) + this.bytes(content);
     if (nextBytes > this.limits.maxProjectBytes) throw new Error("Project exceeds the total size limit.");
     this.files.set(path, next);
     return { ...next };
+  }
+
+  /** Move or rename one file atomically. Existing files are never overwritten. */
+  move(fromPath: string, toPath: string, now = Date.now()): SandboxFile | null {
+    const source = this.files.get(fromPath);
+    if (!source) return null;
+    if (fromPath === toPath) return { ...source };
+    if (this.files.has(toPath)) throw new Error("Destination file already exists.");
+    const moved = { path: toPath, content: source.content, updatedAt: now };
+    const error = validateSandboxFile(moved, this.limits);
+    if (error) throw new Error(error);
+    if (conflictsWithExistingPath(toPath, this.files.keys(), fromPath)) {
+      throw new Error("Destination conflicts with an existing file or directory.");
+    }
+    this.files.delete(fromPath);
+    this.files.set(toPath, moved);
+    return { ...moved };
+  }
+
+  /** Copy one file while respecting path, extension, and total-project limits. */
+  copy(fromPath: string, toPath: string, now = Date.now()): SandboxFile | null {
+    const source = this.files.get(fromPath);
+    if (!source) return null;
+    if (this.files.has(toPath)) throw new Error("Destination file already exists.");
+    const copied = { path: toPath, content: source.content, updatedAt: now };
+    const error = validateSandboxFile(copied, this.limits);
+    if (error) throw new Error(error);
+    if (conflictsWithExistingPath(toPath, this.files.keys())) {
+      throw new Error("Destination conflicts with an existing file or directory.");
+    }
+    if (this.projectBytes() + this.bytes(copied.content) > this.limits.maxProjectBytes) {
+      throw new Error("Project exceeds the total size limit.");
+    }
+    this.files.set(toPath, copied);
+    return { ...copied };
   }
 
   remove(path: string): boolean {
