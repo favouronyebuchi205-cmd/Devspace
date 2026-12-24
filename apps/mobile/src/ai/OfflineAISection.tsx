@@ -118,6 +118,21 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const voiceReplyPendingRef = useRef(false);
   const submitVoiceCommandRef = useRef<(value: string) => void>(() => undefined);
   const contextRef = useRef<LlamaContext | null>(null);
+  const pendingBackgroundCommandRef = useRef<string | null>(null);
+  const modelReadyForVoiceRef = useRef(false);
+  modelReadyForVoiceRef.current = Boolean(contextRef.current && loadedModelId === activeModelId);
+  const handleBackgroundVoiceCommand = (value: string) => {
+    const command = value.trim();
+    if (!command) return;
+    if (!modelReadyForVoiceRef.current) {
+      pendingBackgroundCommandRef.current = command;
+      setVoiceStatus("Background command saved. Waiting for the offline model to finish loading…");
+      return;
+    }
+    setVoiceStatus("Background wake phrase detected. Sending command to the local model…");
+    voiceReplyPendingRef.current = true;
+    submitVoiceCommandRef.current(command);
+  };
   const stopRequestedRef = useRef(false);
   const downloadTaskRef = useRef<ResumableDownload | null>(null);
   const downloadModelIdRef = useRef<string | null>(null);
@@ -172,6 +187,14 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   }, [voiceLanguage, voiceLanguageLoaded, pidginMode]);
 
   useEffect(() => {
+    if (modelReadyForVoiceRef.current && pendingBackgroundCommandRef.current) {
+      const command = pendingBackgroundCommandRef.current;
+      pendingBackgroundCommandRef.current = null;
+      handleBackgroundVoiceCommand(command);
+    }
+  }, [loadedModelId, activeModelId]);
+
+  useEffect(() => {
     const alreadyActive = isBackgroundVoiceActive();
     backgroundVoiceActiveRef.current = alreadyActive;
     setBackgroundVoiceActive(alreadyActive);
@@ -182,9 +205,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       try {
         const value = consumePendingBackgroundVoiceCommand()?.trim();
         if (!value) return;
-        setVoiceStatus("Background wake phrase detected. Sending the saved command to the local model…");
-        voiceReplyPendingRef.current = true;
-        submitVoiceCommandRef.current(value);
+        handleBackgroundVoiceCommand(value);
       } finally {
         consumingPendingCommand = false;
       }
@@ -365,9 +386,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         // Recover a captured background command after Android resumes the JS runtime.
         const pendingCommand = consumePendingBackgroundVoiceCommand()?.trim();
         if (pendingCommand) {
-          setVoiceStatus("Recovered a background voice command. Sending it to the local model…");
-          voiceReplyPendingRef.current = true;
-          submitVoiceCommandRef.current(pendingCommand);
+          handleBackgroundVoiceCommand(pendingCommand);
         }
       }
       if (nextState !== "active" && getSpeechSessionOwner() === "assistant") {
