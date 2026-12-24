@@ -49,12 +49,18 @@ class SabiAndroidVoiceModule : Module() {
 
     AsyncFunction("start") {
       val context = appContext.reactContext
-        ?: throw IllegalStateException("SABI AI is not ready.")
+        ?: throw IllegalStateException("Open SABI AI before enabling background listening.")
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        throw IllegalStateException("On-device background wake phrase listening requires Android 12 or newer.")
+      }
+      if (!android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
+        throw IllegalStateException("This phone has no installed on-device speech recognition service. Install an offline English speech pack and try again.")
+      }
       if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
         throw SecurityException("Microphone permission is required before enabling background listening.")
       }
       if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-        throw SecurityException("Notification permission is required so the microphone foreground service remains visible.")
+        throw SecurityException("Notification permission is required so the active microphone listener remains visible.")
       }
       val intent = Intent(context, SabiVoiceWakeService::class.java).apply {
         action = SabiVoiceWakeService.ACTION_START
@@ -71,7 +77,9 @@ class SabiAndroidVoiceModule : Module() {
       true
     }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
 
-    Function("isSupported") { Build.VERSION.SDK_INT >= Build.VERSION_CODES.O }
+    Function("isSupported") {
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    }
 
     Function("getStatus") {
       val context = appContext.reactContext
