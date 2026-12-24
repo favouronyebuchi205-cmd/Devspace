@@ -250,7 +250,7 @@ export default function App() {
 
         <View style={styles.editor}>
           <View style={styles.editorHeader}>
-            <View style={{ flex: 1 }}><Text style={styles.editorTitle}>{selectedPath}</Text><Text style={[styles.editorSub, isDraftDirty && styles.editorDirty]}>{isDraftDirty ? "UNSAVED CHANGES" : "SAVED DRAFT"} · {draft.length} CHARACTERS · {draft.trim() ? draft.trim().split(/\\s+/).length : 0} WORDS</Text></View>
+            <View style={{ flex: 1 }}><Text style={styles.editorTitle}>{selectedPath}</Text><Text style={[styles.editorSub, isDraftDirty && styles.editorDirty]}>{isDraftDirty ? "UNSAVED CHANGES" : "SAVED DRAFT"} · {draft.length} CHARACTERS · {draft.trim() ? draft.trim().split(/\s+/).length : 0} WORDS</Text></View>
             <View style={styles.actions}>
               {isDraftDirty ? <TouchableOpacity onPress={discardDraft} style={styles.smallButton}><Text style={styles.smallButtonText}>Discard</Text></TouchableOpacity> : null}
               <TouchableOpacity onPress={duplicateSelectedFile} style={styles.smallButton}><Text style={styles.smallButtonText}>Copy</Text></TouchableOpacity>
