@@ -53,8 +53,6 @@ class SabiAndroidVoiceModule : Module() {
       if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
         throw SecurityException("Microphone permission is required before enabling background listening.")
       }
-      val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-        ?: throw IllegalStateException("Could not find the SABI AI launcher activity.")
       if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
         // Android still runs the foreground service; notification visibility may be limited by the OS.
       }
@@ -76,8 +74,8 @@ class SabiAndroidVoiceModule : Module() {
     Function("isSupported") { Build.VERSION.SDK_INT >= Build.VERSION_CODES.O }
 
     Function("getStatus") {
-      val context = appContext.reactContext ?: return@Function "unavailable"
-      context.getSharedPreferences("sabi_voice_listener", Context.MODE_PRIVATE).getString("state", "stopped") ?: "stopped"
+      val context = appContext.reactContext
+      if (context == null) "unavailable" else context.getSharedPreferences("sabi_voice_listener", Context.MODE_PRIVATE).getString("state", "stopped") ?: "stopped"
     }
 
     OnDestroy {
