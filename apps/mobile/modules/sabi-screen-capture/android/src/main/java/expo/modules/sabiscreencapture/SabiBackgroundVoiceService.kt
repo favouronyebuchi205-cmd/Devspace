@@ -275,6 +275,16 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
         publishState("language_fallback", "The selected spoken voice is unavailable. Using the installed English voice; the assistant's selected-language wording is preserved.")
       }
       val speakResult = tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "sabi-background-reply")
+      // A few vendor TTS engines fail to send a completion callback. Recover
+      // the microphone session rather than leaving the listener paused forever.
+      handler.postDelayed({
+        if (running && awaitingAppResponse) {
+          try { tts?.stop() } catch (_: Exception) {}
+          awaitingAppResponse = false
+          publishState("speech_timeout", "Spoken reply timed out. Background wake listening has resumed.")
+          startRecognizer()
+        }
+      }, 60_000L)
       if (speakResult == TextToSpeech.ERROR) {
         awaitingAppResponse = false
         publishState("speech_unavailable", "The installed text-to-speech engine rejected this reply. Check its voice data and default engine.")
