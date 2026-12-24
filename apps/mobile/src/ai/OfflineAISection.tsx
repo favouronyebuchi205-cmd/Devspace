@@ -748,7 +748,21 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         }
       );
       setStatus(stopRequestedRef.current ? "Generation stopped · ready" : "Ready · running locally");
-      if ((autoSpeak || voiceConversationMode) && !stopRequestedRef.current && generatedText.trim()) Speech.speak(generatedText.trim(), { language: "en-US", rate: 0.95 });
+      if ((autoSpeak || voiceConversationMode) && !stopRequestedRef.current && generatedText.trim()) {
+        Speech.speak(generatedText.trim(), {
+          language: "en-US",
+          rate: 0.95,
+          onDone: () => {
+            if (!voiceConversationMode || !mountedRef.current || appStateRef.current !== "active") return;
+            setVoiceStatus("Reply finished. Listening for your next message…");
+            voiceRetryRef.current = setTimeout(() => {
+              if (voiceConversationMode && mountedRef.current && appStateRef.current === "active") {
+                void startVoiceInput();
+              }
+            }, 450);
+          }
+        });
+      }
     } catch (e) {
       if (stopRequestedRef.current) {
         setStatus("Generation stopped · ready");
@@ -885,7 +899,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       }} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Voice conversation mode: {voiceConversationMode ? "ON" : "OFF"}</Text>
       </TouchableOpacity>
-      <Text style={styles.hint}>When enabled, SABI sends each spoken message to the offline model and reads the answer aloud. This is a one-turn voice exchange; tap Speak again for your next turn. Turn it off to review the transcript before sending.</Text>
+      <Text style={styles.hint}>When enabled, SABI sends each spoken message to the offline model, reads the answer aloud, then listens for your next message again while the app stays open. Tap Stop listening or turn this mode off to end the voice conversation. This does not enable background always-listening.</Text>
       <TouchableOpacity onPress={() => setAutoSpeak((current) => !current)} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Automatic voice replies: {autoSpeak ? "ON" : "OFF"}</Text>
       </TouchableOpacity>
