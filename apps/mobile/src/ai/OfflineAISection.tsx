@@ -212,6 +212,24 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       }
     };
     const commandSubscription = addBackgroundVoiceCommandListener(consumeCommand);
+    const restoreBackgroundVoiceIfEnabled = async () => {
+      if (Platform.OS !== "android" || isBackgroundVoiceActive()) return;
+      const enabled = await AsyncStorage.getItem(BACKGROUND_VOICE_ENABLED_KEY);
+      if (enabled !== "true" || AppState.currentState !== "active") return;
+      const savedLanguage = await AsyncStorage.getItem(VOICE_LANGUAGE_KEY);
+      const selected = savedLanguage && VOICE_LANGUAGES.some((item) => item.id === savedLanguage) ? savedLanguage : "en-US";
+      await startBackgroundVoice(selected, selected);
+      backgroundVoiceActiveRef.current = true;
+      setBackgroundVoiceActive(true);
+      setVoiceStatus("Background voice service recovered after Android reclaimed it.");
+    };
+    // Recover a previously user-enabled listener after a cold app/process restart.
+    void restoreBackgroundVoiceIfEnabled().catch((recoveryError) => {
+      backgroundVoiceActiveRef.current = false;
+      setBackgroundVoiceActive(false);
+      void AsyncStorage.removeItem(BACKGROUND_VOICE_ENABLED_KEY).catch(() => undefined);
+      setVoiceStatus(recoveryError instanceof Error ? "Background voice recovery failed: " + recoveryError.message : "Background voice recovery failed. Re-enable it manually.");
+    });
     // The native service stores the command before broadcasting. Drain it when
     // the app returns to the foreground in case the JS event loop was suspended.
     consumeCommand();
@@ -398,15 +416,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         if (pendingCommand) handleBackgroundVoiceCommand(pendingCommand);
 
         if (Platform.OS === "android" && !nativeVoiceActive) {
-          void AsyncStorage.getItem(BACKGROUND_VOICE_ENABLED_KEY).then(async (enabled) => {
-            if (enabled !== "true" || AppState.currentState !== "active") return;
-            const savedLanguage = await AsyncStorage.getItem(VOICE_LANGUAGE_KEY);
-            const selected = savedLanguage && VOICE_LANGUAGES.some((item) => item.id === savedLanguage) ? savedLanguage : "en-US";
-            await startBackgroundVoice(selected, selected);
-            backgroundVoiceActiveRef.current = true;
-            setBackgroundVoiceActive(true);
-            setVoiceStatus("Background voice service recovered after Android reclaimed it.");
-          }).catch((recoveryError) => {
+          void restoreBackgroundVoiceIfEnabled().catch((recoveryError) => {
             backgroundVoiceActiveRef.current = false;
             setBackgroundVoiceActive(false);
             void AsyncStorage.removeItem(BACKGROUND_VOICE_ENABLED_KEY).catch(() => undefined);

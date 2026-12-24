@@ -151,6 +151,11 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
             scheduleRestart()
             return
           }
+          if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+            stopVoiceService()
+            publishState("error", "Android microphone permission was revoked. Grant microphone access again before restarting background voice.")
+            return
+          }
           if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
             // Silence and unmatched audio are normal during an always-listening wake session.
             consecutiveErrors = 0
