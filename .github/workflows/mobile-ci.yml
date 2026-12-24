@@ -68,6 +68,7 @@ jobs:
           test -f apps/mobile/ios/SabiScreenBroadcast/SampleHandler.swift
           test -f apps/mobile/ios/SabiScreenBroadcast/Info.plist
           test -f apps/mobile/ios/SabiScreenBroadcast/SabiScreenBroadcast.entitlements
+          grep -R -q "SabiIOSAssistantModule" apps/mobile/ios/Pods/Target\\ Support\\ Files 2>/dev/null || grep -R -q "SabiIOSAssistantModule.swift" apps/mobile/ios
           python -c "import plistlib; plistlib.load(open('apps/mobile/ios/SabiScreenBroadcast/Info.plist', 'rb')); plistlib.load(open('apps/mobile/ios/SabiScreenBroadcast/SabiScreenBroadcast.entitlements', 'rb'))"
 
 
