@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { LocalSandbox, SandboxFile } from "../../packages/sandbox/src";
 import { ChatMessage } from "../../packages/shared/src";
 import OfflineAISection from "./src/ai/OfflineAISection";
+import "./src/ai/backgroundVoiceTask";
 import AssistantControlCenter from "./src/control/AssistantControlCenter";
 
 const STORAGE_KEY = "devspace.workspace.v1";
