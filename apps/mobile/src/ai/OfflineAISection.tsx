@@ -141,6 +141,17 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [downloadPaused, setDownloadPaused] = useState(false);
   const activeModel = MODELS.find((item) => item.id === activeModelId) ?? MODELS[0];
+  const restoreBackgroundVoiceIfEnabled = async () => {
+    if (Platform.OS !== "android" || isBackgroundVoiceActive()) return;
+    const enabled = await AsyncStorage.getItem(BACKGROUND_VOICE_ENABLED_KEY);
+    if (enabled !== "true" || AppState.currentState !== "active") return;
+    const savedLanguage = await AsyncStorage.getItem(VOICE_LANGUAGE_KEY);
+    const selected = savedLanguage && VOICE_LANGUAGES.some((item) => item.id === savedLanguage) ? savedLanguage : "en-US";
+    await startBackgroundVoice(selected, selected);
+    backgroundVoiceActiveRef.current = true;
+    setBackgroundVoiceActive(true);
+    setVoiceStatus("Background voice service recovered after Android reclaimed it.");
+  };
   const finishVoiceCapture = () => {
     autoSubmitVoiceRef.current = false;
     wakePhraseArmedRef.current = false;
@@ -221,17 +232,6 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       }
     };
     const commandSubscription = addBackgroundVoiceCommandListener(consumeCommand);
-    const restoreBackgroundVoiceIfEnabled = async () => {
-      if (Platform.OS !== "android" || isBackgroundVoiceActive()) return;
-      const enabled = await AsyncStorage.getItem(BACKGROUND_VOICE_ENABLED_KEY);
-      if (enabled !== "true" || AppState.currentState !== "active") return;
-      const savedLanguage = await AsyncStorage.getItem(VOICE_LANGUAGE_KEY);
-      const selected = savedLanguage && VOICE_LANGUAGES.some((item) => item.id === savedLanguage) ? savedLanguage : "en-US";
-      await startBackgroundVoice(selected, selected);
-      backgroundVoiceActiveRef.current = true;
-      setBackgroundVoiceActive(true);
-      setVoiceStatus("Background voice service recovered after Android reclaimed it.");
-    };
     // Recover a previously user-enabled listener after a cold app/process restart.
     void restoreBackgroundVoiceIfEnabled().catch((recoveryError) => {
       backgroundVoiceActiveRef.current = false;
