@@ -26,6 +26,7 @@ class SabiVoiceWakeService : Service() {
   private val handler = Handler(Looper.getMainLooper())
   private var recognizer: SpeechRecognizer? = null
   private var detected = false
+  private var awaitingCommand = false
   private var finalState = false
   private var retryCount = 0
 
@@ -46,7 +47,9 @@ class SabiVoiceWakeService : Service() {
       }
       ACTION_START -> {
         detected = false
+        awaitingCommand = false
         finalState = false
+        getSharedPreferences("sabi_voice_listener", Context.MODE_PRIVATE).edit().remove("pending_command").apply()
         retryCount = 0
         val notification = buildNotification("Listening for “Hey SABI AI” · tap to open or stop")
         if (Build.VERSION.SDK_INT >= 34) {
@@ -83,15 +86,20 @@ class SabiVoiceWakeService : Service() {
         speech.setRecognitionListener(object : RecognitionListener {
           override fun onReadyForSpeech(params: android.os.Bundle?) {
             retryCount = 0
-            publishState("listening")
+            publishState(if (awaitingCommand) "capturing_command" else "listening")
           }
           override fun onBeginningOfSpeech() {}
           override fun onRmsChanged(rmsdB: Float) {}
           override fun onBufferReceived(buffer: ByteArray?) {}
           override fun onEndOfSpeech() {}
           override fun onError(error: Int) { scheduleRestart() }
-          override fun onResults(results: android.os.Bundle?) { inspect(results); scheduleRestart() }
-          override fun onPartialResults(partialResults: android.os.Bundle?) { inspect(partialResults) }
+          override fun onResults(results: android.os.Bundle?) {
+            if (awaitingCommand) captureCommand(results) else inspectWakePhrase(results)
+            if (!detected && !finalState) scheduleRestart()
+          }
+          override fun onPartialResults(partialResults: android.os.Bundle?) {
+            if (!awaitingCommand) inspectWakePhrase(partialResults)
+          }
           override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
         })
         val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -110,23 +118,57 @@ class SabiVoiceWakeService : Service() {
     }
   }
 
-  private fun inspect(bundle: android.os.Bundle?) {
-    if (detected || bundle == null) return
+  private fun inspectWakePhrase(bundle: android.os.Bundle?) {
+    if (detected || awaitingCommand || bundle == null) return
     val candidates = bundle.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: return
     val matched = candidates.firstOrNull { normalize(it).contains(WAKE_PHRASE_NORMALIZED) }
     if (matched != null) {
-      detected = true
+      awaitingCommand = true
       handler.removeCallbacks(restart)
       try { recognizer?.cancel() } catch (_: Exception) {}
       try { recognizer?.destroy() } catch (_: Exception) {}
       recognizer = null
       publishWakeDetected()
-      updateNotification("Wake phrase detected · tap to open SABI AI", listening = false)
-      publishState("wake_detected")
-      // Stop microphone capture immediately. The user opens the app from this notification.
-      stopForeground(STOP_FOREGROUND_DETACH)
-      stopSelf()
+      updateNotification("Wake phrase heard · listening for your command", listening = true)
+      publishState("capturing_command")
+      handler.postDelayed(restart, COMMAND_CAPTURE_DELAY_MS)
     }
+  }
+
+  private fun captureCommand(bundle: android.os.Bundle?) {
+    if (!awaitingCommand || bundle == null) return
+    val candidates = bundle.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: return
+    val transcript = candidates.firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+    if (transcript.isBlank()) {
+      scheduleRestart()
+      return
+    }
+    val normalized = normalize(transcript)
+    val wakeIndex = normalized.indexOf(WAKE_PHRASE_NORMALIZED)
+    val command = if (wakeIndex >= 0) {
+      val originalIndex = transcript.lowercase(Locale.US).indexOf("hey sabi ai")
+      if (originalIndex >= 0) transcript.substring(originalIndex + "hey sabi ai".length).trim() else transcript
+    } else transcript
+    if (command.isBlank()) {
+      publishState("capturing_command")
+      scheduleRestart()
+      return
+    }
+    detected = true
+    awaitingCommand = false
+    finalState = true
+    handler.removeCallbacks(restart)
+    try { recognizer?.cancel() } catch (_: Exception) {}
+    try { recognizer?.destroy() } catch (_: Exception) {}
+    recognizer = null
+    getSharedPreferences("sabi_voice_listener", Context.MODE_PRIVATE).edit()
+      .putString("pending_command", command)
+      .apply()
+    sendBroadcast(Intent(ACTION_COMMAND_CAPTURED).setPackage(packageName).putExtra(EXTRA_COMMAND, command))
+    updateNotification("Command captured · tap to open SABI AI", listening = false)
+    publishState("command_captured")
+    stopForeground(STOP_FOREGROUND_DETACH)
+    stopSelf()
   }
 
   private fun isOfflineRecognizerAvailable(): Boolean =
@@ -220,10 +262,13 @@ class SabiVoiceWakeService : Service() {
     const val ACTION_STOP = "expo.modules.sabiandroidvoice.STOP"
     const val ACTION_WAKE_DETECTED = "expo.modules.sabiandroidvoice.WAKE_DETECTED"
     const val ACTION_STATE = "expo.modules.sabiandroidvoice.STATE"
+    const val ACTION_COMMAND_CAPTURED = "expo.modules.sabiandroidvoice.COMMAND_CAPTURED"
     const val EXTRA_STATE = "state"
+    const val EXTRA_COMMAND = "command"
     private const val CHANNEL_ID = "sabi_voice_listener"
     private const val NOTIFICATION_ID = 8612
     private const val WAKE_PHRASE_NORMALIZED = "hey sabi ai"
+    private const val COMMAND_CAPTURE_DELAY_MS = 350L
     private const val RESTART_DELAY_MS = 1200L
     private const val MAX_RESTART_DELAY_MS = 6000L
   }
