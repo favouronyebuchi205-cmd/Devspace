@@ -87,6 +87,14 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
 
   useEffect(() => () => { if (executionTimeout.current) clearTimeout(executionTimeout.current); }, []);
 
+  const stop = () => {
+    if (executionTimeout.current) clearTimeout(executionTimeout.current);
+    executionTimeout.current = null;
+    setDocument("");
+    setOutput((current) => [...current, "Stopped by user. Preview or execution has been closed."].slice(-40));
+    onAudit?.("Sandbox run stopped by user", selected?.path ?? "Workspace");
+  };
+
   const run = () => {
     if (!permissionEnabled) {
       setOutput(["Blocked: enable the Run local code permission before execution."]);
@@ -158,6 +166,10 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
         </>
       )}
       {document ? (
+        <>
+        <TouchableOpacity onPress={stop} style={styles.stopButton}>
+          <Text style={styles.stopText}>{selected?.path.toLowerCase().endsWith(".html") ? "Stop preview" : "Stop execution"}</Text>
+        </TouchableOpacity>
         <View style={[styles.webViewShell, selected?.path.toLowerCase().endsWith(".html") && styles.webViewPreview]}>
           <WebView
             key={runKey}
@@ -177,6 +189,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
             onError={() => { setOutput((current) => [...current, "Runner WebView failed to load."].slice(-40)); onAudit?.("Sandbox execution failed", "Runner WebView failed to load"); }}
           />
         </View>
+        </>
       ) : null}
       {output.length > 0 ? (
         <View style={styles.output}>
@@ -200,6 +213,8 @@ const styles = StyleSheet.create({
   fileTextActive: { color: "#203B60", fontWeight: "800" },
   runButton: { alignSelf: "flex-start", backgroundColor: "#203B60", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, marginTop: 9 },
   runText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800" },
+  stopButton: { alignSelf: "flex-start", backgroundColor: "#F8EEEE", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, marginTop: 9 },
+  stopText: { color: "#A04B4B", fontSize: 9, fontWeight: "800" },
   webViewShell: { height: 2, width: 2, opacity: 0.01, overflow: "hidden" },
   webViewPreview: { height: 230, width: "100%", opacity: 1, borderWidth: 1, borderColor: "#DCE4ED", borderRadius: 8, backgroundColor: "#FFFFFF" },
   output: { borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 8, backgroundColor: "#FFFFFF", padding: 8, marginTop: 9 },
