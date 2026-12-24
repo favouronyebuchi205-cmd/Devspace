@@ -38,26 +38,26 @@ public final class SabiIOSAssistantModule: Module {
     Events("onAudioInterruption", "onAudioRouteChange")
 
     OnCreate {
-      interruptionObserver = NotificationCenter.default.addObserver(
+      self.interruptionObserver = NotificationCenter.default.addObserver(
         forName: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance(), queue: .main
       ) { [weak self] notification in
         let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
         let type = raw == AVAudioSession.InterruptionType.began.rawValue ? "began" : "ended"
         self?.sendEvent("onAudioInterruption", ["type": type])
       }
-      routeObserver = NotificationCenter.default.addObserver(
+      self.routeObserver = NotificationCenter.default.addObserver(
         forName: AVAudioSession.routeChangeNotification, object: AVAudioSession.sharedInstance(), queue: .main
       ) { [weak self] notification in
         let raw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
-        self?.sendEvent("onAudioRouteChange", ["reason": raw ?? 0])
+        self?.sendEvent("onAudioRouteChange", ["reason": Int(raw ?? 0)])
       }
     }
 
     OnDestroy {
-      if let observer = interruptionObserver { NotificationCenter.default.removeObserver(observer) }
-      if let observer = routeObserver { NotificationCenter.default.removeObserver(observer) }
-      interruptionObserver = nil
-      routeObserver = nil
+      if let observer = self.interruptionObserver { NotificationCenter.default.removeObserver(observer) }
+      if let observer = self.routeObserver { NotificationCenter.default.removeObserver(observer) }
+      self.interruptionObserver = nil
+      self.routeObserver = nil
     }
 
     Function("isAppIntentsAvailable") {
