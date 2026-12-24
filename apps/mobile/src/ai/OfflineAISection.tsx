@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, AppState, PermissionsAndroid, Platform, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Directory, File, Paths } from "expo-file-system";
@@ -74,6 +74,7 @@ const VOICE_LANGUAGES = [
   { id: "ig-NG", label: "Igbo", response: "Igbo" }
 ] as const;
 const CHAT_HISTORY_KEY = "sabi.chat-history.v2";
+const CHAT_TITLE_KEY = "sabi.chat-title.v1";
 type ResumableDownload = ReturnType<typeof LegacyFileSystem.createDownloadResumable>;
 type SavedDownload = ReturnType<ResumableDownload["savable"]> & { modelId: string };
 const modelDirectory = () => new Directory(Paths.document, "sabi-models");
@@ -101,6 +102,14 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   generatingRef.current = generating;
   const [downloadState, setDownloadState] = useState("");
   const [draft, setDraft] = useState("");
+  const [conversationTitle, setConversationTitle] = useState("New conversation");
+  const [conversationTitleLoaded, setConversationTitleLoaded] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState("");
+  const visibleHistory = useMemo(() => {
+    const query = historyQuery.trim().toLowerCase();
+    const recent = messages.slice(-200);
+    return (query ? recent.filter((item) => item.content.toLowerCase().includes(query)) : recent.slice(-12)).slice(-40);
+  }, [messages, historyQuery]);
   const [error, setError] = useState("");
   const [recognizing, setRecognizing] = useState(false);
   const [wakePhraseMode, setWakePhraseMode] = useState(false);
@@ -909,6 +918,22 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     setStatus(loadedModelId === activeModel.id ? "Healthy · offline model loaded" : file.exists ? "Model downloaded · not loaded" : "No model available");
   };
 
+  useEffect(() => {
+    let active = true;
+    void AsyncStorage.getItem(CHAT_TITLE_KEY).then((saved) => {
+      if (active && saved?.trim()) setConversationTitle(saved.trim().slice(0, 80));
+    }).catch(() => undefined).finally(() => {
+      if (active) setConversationTitleLoaded(true);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (conversationTitleLoaded) {
+      void AsyncStorage.setItem(CHAT_TITLE_KEY, conversationTitle.trim().slice(0, 80) || "New conversation").catch(() => undefined);
+    }
+  }, [conversationTitle, conversationTitleLoaded]);
+
   const verifyConversationStorage = async () => {
     try {
       const raw = await AsyncStorage.getItem(CHAT_HISTORY_KEY);
@@ -1188,9 +1213,24 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       </View>
 
       <View style={styles.chatHeader}>
-        <Text style={styles.section}>SABI AI CHAT</Text>
+        <Text style={styles.section}>CONVERSATION HISTORY</Text>
         <Text style={styles.hint}>{messages.length} messages saved locally</Text>
       </View>
+      <TextInput
+        value={conversationTitle}
+        onChangeText={(value) => setConversationTitle(value.slice(0, 80))}
+        placeholder="Name this conversation"
+        maxLength={80}
+        style={styles.input}
+        accessibilityLabel="Conversation title"
+      />
+      <TextInput
+        value={historyQuery}
+        onChangeText={setHistoryQuery}
+        placeholder="Search saved messages…"
+        style={styles.input}
+        accessibilityLabel="Search conversation history"
+      />
       <View style={styles.buttonRow}>
         <TouchableOpacity onPress={() => void verifyConversationStorage()} style={styles.secondaryButton}>
           <Text style={styles.secondaryText}>Verify saved history</Text>
@@ -1204,7 +1244,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
           <Text style={styles.removeText}>Clear chat history</Text>
         </TouchableOpacity>
       </View>
-      {messages.length === 0 ? <Text style={styles.empty}>Your offline conversation will appear here.</Text> : messages.slice(-12).map((message) => (
+      {messages.length === 0 ? <Text style={styles.empty}>Your offline conversation will appear here.</Text> : visibleHistory.length === 0 ? <Text style={styles.empty}>No saved messages match this search.</Text> : visibleHistory.map((message) => (
         <View key={message.id} style={[styles.bubble, message.role === "user" ? styles.userBubble : styles.aiBubble]}>
           <Text style={styles.role}>{message.role === "user" ? "YOU" : "SABI AI"}</Text>
           <Text style={styles.message}>{message.content || (generating && message.role === "assistant" ? "Thinking…" : "")}</Text>
