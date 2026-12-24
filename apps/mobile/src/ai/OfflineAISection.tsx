@@ -200,11 +200,10 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   }, [voiceLanguage, voiceLanguageLoaded, pidginMode]);
 
   useEffect(() => {
-    if (modelReadyForVoiceRef.current && pendingBackgroundCommandRef.current) {
-      const command = pendingBackgroundCommandRef.current;
-      pendingBackgroundCommandRef.current = null;
-      handleBackgroundVoiceCommand(command);
-    }
+    if (!modelReadyForVoiceRef.current) return;
+    const command = pendingBackgroundCommandRef.current ?? consumePendingBackgroundVoiceCommand()?.trim() ?? null;
+    pendingBackgroundCommandRef.current = null;
+    if (command) handleBackgroundVoiceCommand(command);
   }, [loadedModelId, activeModelId]);
 
   useEffect(() => {
@@ -221,7 +220,10 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     setBackgroundVoiceActive(alreadyActive);
     let consumingPendingCommand = false;
     const consumeCommand = () => {
-      if (consumingPendingCommand) return;
+      if (consumingPendingCommand || !modelReadyForVoiceRef.current) {
+        if (!modelReadyForVoiceRef.current) setVoiceStatus("A captured command is safely queued until the offline model finishes loading.");
+        return;
+      }
       consumingPendingCommand = true;
       try {
         const value = consumePendingBackgroundVoiceCommand()?.trim();
@@ -421,8 +423,12 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         // Drain the durable native command queue even if Android stopped the
         // microphone service after capture. This prevents a captured command
         // from being stranded behind a stale JS "active" flag.
-        const pendingCommand = consumePendingBackgroundVoiceCommand()?.trim();
-        if (pendingCommand) handleBackgroundVoiceCommand(pendingCommand);
+        if (modelReadyForVoiceRef.current) {
+          const pendingCommand = consumePendingBackgroundVoiceCommand()?.trim();
+          if (pendingCommand) handleBackgroundVoiceCommand(pendingCommand);
+        } else {
+          setVoiceStatus("A captured command remains queued until the offline model is ready.");
+        }
 
         if (Platform.OS === "android" && !nativeVoiceActive) {
           void restoreBackgroundVoiceIfEnabled().catch((recoveryError) => {
