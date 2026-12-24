@@ -855,6 +855,11 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         <Text style={styles.label}>APPLE VOICE INTEGRATION</Text>
         <Text style={styles.hint}>Use Siri, App Intents and Shortcuts to open SABI AI. Voice capture and wake phrase detection remain foreground-only while the app is open; iOS does not provide ordinary apps with unrestricted always-listening wake-word access.</Text>
       </View>}
+      {Platform.OS === "android" ? (
+        <TouchableOpacity onPress={() => void downloadVoiceLanguage()} style={styles.diagnosticButton}>
+          <Text style={styles.diagnosticButtonText}>Install or check offline English speech pack</Text>
+        </TouchableOpacity>
+      ) : null}
       <View style={styles.buttonRow}>
         <TouchableOpacity disabled={recognizing || generating} onPress={() => void startVoiceInput()} style={styles.secondaryButton}>
           <Text style={styles.secondaryText}>🎙 Speak</Text>
