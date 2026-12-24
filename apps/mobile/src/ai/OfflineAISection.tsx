@@ -98,6 +98,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [voiceConversationMode, setVoiceConversationMode] = useState(false);
   const [voiceConversationLoaded, setVoiceConversationLoaded] = useState(false);
   const sendVoicePromptRef = useRef<(prompt: string) => void>(() => undefined);
+  const voiceConversationModeRef = useRef(false);
+  voiceConversationModeRef.current = voiceConversationMode;
   const [voiceStatus, setVoiceStatus] = useState("Voice input uses on-device speech recognition when supported.");
   const [androidVoiceState, setAndroidVoiceState] = useState("stopped");
   const contextRef = useRef<LlamaContext | null>(null);
@@ -753,10 +755,10 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
           language: "en-US",
           rate: 0.95,
           onDone: () => {
-            if (!voiceConversationMode || !mountedRef.current || appStateRef.current !== "active") return;
+            if (!voiceConversationModeRef.current || !mountedRef.current || appStateRef.current !== "active") return;
             setVoiceStatus("Reply finished. Listening for your next message…");
             voiceRetryRef.current = setTimeout(() => {
-              if (voiceConversationMode && mountedRef.current && appStateRef.current === "active") {
+              if (voiceConversationModeRef.current && mountedRef.current && appStateRef.current === "active") {
                 void startVoiceInput();
               }
             }, 450);
