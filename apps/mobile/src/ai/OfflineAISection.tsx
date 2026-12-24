@@ -748,7 +748,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         }
       );
       setStatus(stopRequestedRef.current ? "Generation stopped · ready" : "Ready · running locally");
-      if (autoSpeak && !stopRequestedRef.current && generatedText.trim()) Speech.speak(generatedText.trim(), { language: "en-US", rate: 0.95 });
+      if ((autoSpeak || voiceConversationMode) && !stopRequestedRef.current && generatedText.trim()) Speech.speak(generatedText.trim(), { language: "en-US", rate: 0.95 });
     } catch (e) {
       if (stopRequestedRef.current) {
         setStatus("Generation stopped · ready");
