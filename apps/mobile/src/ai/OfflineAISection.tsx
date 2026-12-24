@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, AppState, Linking, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, AppState, Linking, PermissionsAndroid, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Directory, File, Paths } from "expo-file-system";
 import * as LegacyFileSystem from "expo-file-system/legacy";
@@ -347,6 +347,13 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       if (!permission.granted) {
         setVoiceStatus("Allow microphone and speech recognition access before enabling background listening.");
         return;
+      }
+      if (Number(Platform.Version) >= 33) {
+        const notificationPermission = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+        if (notificationPermission !== PermissionsAndroid.RESULTS.GRANTED) {
+          setVoiceStatus("Allow notifications in Android Settings so the active microphone listener has a visible persistent notification.");
+          return;
+        }
       }
       await startAndroidBackgroundVoice();
       setAndroidVoiceState("starting");
