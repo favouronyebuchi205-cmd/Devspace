@@ -43,6 +43,7 @@ class SabiVoiceWakeService : Service() {
       }
       ACTION_START -> {
         detected = false
+        finalState = false
         val notification = buildNotification("Listening for “Hey SABI AI” · tap to return to app")
         if (Build.VERSION.SDK_INT >= 34) {
           startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
