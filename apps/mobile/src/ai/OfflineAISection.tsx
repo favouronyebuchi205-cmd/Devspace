@@ -132,12 +132,23 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
 
   useEffect(() => {
     if (Platform.OS !== "android" || !isAndroidBackgroundVoiceSupported) return;
-    setAndroidVoiceState(getAndroidBackgroundVoiceStatus());
-    const wakeSubscription = addAndroidWakePhraseListener((event) => {
+    const initialState = getAndroidBackgroundVoiceStatus();
+    setAndroidVoiceState(initialState);
+    if (initialState === "wake_detected") {
+      setVoiceStatus("“Hey SABI AI” was detected. The microphone has stopped; tap Speak to give your command.");
+    } else if (initialState === "offline_unavailable") {
+      setVoiceStatus("This phone does not currently have an on-device English speech recognizer. Install its offline speech pack and try again.");
+    }
+    const wakeSubscription = addAndroidWakePhraseListener(() => {
       setAndroidVoiceState("wake_detected");
-      setVoiceStatus("“Hey SABI AI” detected by the Android background listener. Tap Speak to give your command.");
+      setVoiceStatus("“Hey SABI AI” detected by the Android background listener. The microphone has stopped; tap Speak to give your command.");
     });
-    const stateSubscription = addAndroidVoiceStateListener((event) => setAndroidVoiceState(event.state));
+    const stateSubscription = addAndroidVoiceStateListener((event) => {
+      setAndroidVoiceState(event.state);
+      if (event.state === "listening") setVoiceStatus("Background listening is active using the phone’s on-device speech service. Stop it from this screen or the notification.");
+      if (event.state === "offline_unavailable") setVoiceStatus("This phone does not currently have an on-device English speech recognizer. Install its offline speech pack and try again.");
+      if (event.state === "permission_required") setVoiceStatus("Microphone permission is missing. Allow it in Android Settings, then enable listening again.");
+    });
     return () => { wakeSubscription.remove(); stateSubscription.remove(); };
   }, []);
 
