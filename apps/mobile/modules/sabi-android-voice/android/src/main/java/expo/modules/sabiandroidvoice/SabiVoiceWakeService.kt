@@ -112,7 +112,9 @@ class SabiVoiceWakeService : Service() {
       publishWakeDetected()
       updateNotification("Wake phrase detected · tap to open SABI AI")
       publishState("wake_detected")
-      // Keep the foreground notification until the user opens the app or explicitly stops listening.
+      // Stop using the microphone immediately; leave a normal notification for the user to open the app.
+      stopForeground(STOP_FOREGROUND_DETACH)
+      stopSelf()
     }
   }
 
