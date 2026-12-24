@@ -91,7 +91,7 @@ export interface AgentPlan {
 export type AgentStepResult =
   | { stepId: string; status: "completed"; output: unknown }
   | { stepId: string; status: "awaiting_confirmation"; reason: "confirmation_required" }
-  | { stepId: string; status: "blocked"; reason: "permission_missing" | "unknown_tool" | "invalid_input" }
+  | { stepId: string; status: "blocked"; reason: "permission_missing" | "unknown_tool" | "invalid_input" | "invalid_plan" }
   | { stepId: string; status: "failed"; error: string }
   | { stepId: string; status: "cancelled" };
 
@@ -101,6 +101,26 @@ export interface AgentRunOptions {
   signal?: AbortSignal;
   now?: () => number;
   onAudit?: (event: AgentAuditEvent) => void;
+}
+
+/** Reject malformed or oversized plans before any registered tool can run. */
+export function validateAgentPlan(plan: AgentPlan, tools: readonly AgentTool[]): string | null {
+  if (!plan.id.trim() || !plan.agentId.trim() || !plan.goal.trim()) return "Plan id, agent id, and goal are required.";
+  if (plan.steps.length === 0) return "An agent plan must contain at least one step.";
+  if (plan.steps.length > 50) return "An agent plan cannot contain more than 50 steps.";
+  const stepIds = new Set<string>();
+  for (const step of plan.steps) {
+    if (!step.id.trim() || !step.toolId.trim()) return "Every plan step needs an id and tool id.";
+    if (stepIds.has(step.id)) return "Plan step ids must be unique.";
+    stepIds.add(step.id);
+  }
+  const toolIds = new Set<string>();
+  for (const tool of tools) {
+    if (!tool.id.trim()) return "Registered tools must have an id.";
+    if (toolIds.has(tool.id)) return "Registered tool ids must be unique.";
+    toolIds.add(tool.id);
+  }
+  return null;
 }
 
 /**
@@ -113,9 +133,13 @@ export async function runAgentPlan(
   tools: readonly AgentTool[],
   options: AgentRunOptions
 ): Promise<AgentStepResult[]> {
+  const now = options.now ?? Date.now;
+  const validationError = validateAgentPlan(plan, tools);
+  if (validationError) {
+    return plan.steps.map((step) => ({ stepId: step.id, status: "blocked", reason: "invalid_plan" }));
+  }
   const registry = new Map(tools.map((tool) => [tool.id, tool]));
   const confirmed = new Set(options.confirmedStepIds ?? []);
-  const now = options.now ?? Date.now;
   const results: AgentStepResult[] = [];
 
   for (const step of plan.steps) {
