@@ -185,6 +185,14 @@ export default function App() {
     }
   };
 
+  const selectedSavedFile = files.find((file) => file.path === selectedPath);
+  const isDraftDirty = !!selectedSavedFile && selectedSavedFile.content !== draft;
+  const discardDraft = () => {
+    if (!selectedSavedFile) return;
+    setDraft(selectedSavedFile.content);
+    setNotice("Unsaved changes discarded.");
+  };
+
   const deleteFile = () => {
     if (files.length <= 1) {
       setNotice("Keep at least one file in your workspace.");
@@ -242,8 +250,9 @@ export default function App() {
 
         <View style={styles.editor}>
           <View style={styles.editorHeader}>
-            <View style={{ flex: 1 }}><Text style={styles.editorTitle}>{selectedPath}</Text><Text style={styles.editorSub}>LOCAL EDITOR · {draft.length} CHARACTERS</Text></View>
+            <View style={{ flex: 1 }}><Text style={styles.editorTitle}>{selectedPath}</Text><Text style={[styles.editorSub, isDraftDirty && styles.editorDirty]}>{isDraftDirty ? "UNSAVED CHANGES" : "SAVED DRAFT"} · {draft.length} CHARACTERS · {draft.trim() ? draft.trim().split(/\\s+/).length : 0} WORDS</Text></View>
             <View style={styles.actions}>
+              {isDraftDirty ? <TouchableOpacity onPress={discardDraft} style={styles.smallButton}><Text style={styles.smallButtonText}>Discard</Text></TouchableOpacity> : null}
               <TouchableOpacity onPress={duplicateSelectedFile} style={styles.smallButton}><Text style={styles.smallButtonText}>Copy</Text></TouchableOpacity>
               <TouchableOpacity onPress={deleteFile} style={styles.deleteButton}><Text style={styles.deleteText}>Delete</Text></TouchableOpacity>
               <TouchableOpacity onPress={saveFile} style={styles.saveButton}><Text style={styles.saveText}>Save</Text></TouchableOpacity>
@@ -323,7 +332,8 @@ const styles = StyleSheet.create({
   editor: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 15, padding: 13, marginBottom: 15 },
   editorHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
   editorTitle: { color: "#243852", fontSize: 12, fontWeight: "800" },
-  editorSub: { color: "#A0AABA", fontSize: 8, letterSpacing: 1, marginTop: 3 },
+  editorSub: { color: "#A0AABA", fontSize: 8, letterSpacing: 0.5, marginTop: 3 },
+  editorDirty: { color: "#B77932", fontWeight: "800" },
   actions: { flexDirection: "row", gap: 7 },
   deleteButton: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: "#F8EEEE" },
   deleteText: { color: "#A04B4B", fontSize: 10, fontWeight: "700" },
