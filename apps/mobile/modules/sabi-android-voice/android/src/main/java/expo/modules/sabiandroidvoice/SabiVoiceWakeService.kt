@@ -16,15 +16,18 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import java.util.Locale
 
+/**
+ * User-started, visible microphone foreground service.
+ * It uses Android's on-device recognizer only; it never uploads audio through SABI AI.
+ */
 class SabiVoiceWakeService : Service() {
   private val handler = Handler(Looper.getMainLooper())
   private var recognizer: SpeechRecognizer? = null
-  private var listening = false
   private var detected = false
   private var finalState = false
+  private var retryCount = 0
 
   private val restart = Runnable { startRecognition() }
 
@@ -44,7 +47,8 @@ class SabiVoiceWakeService : Service() {
       ACTION_START -> {
         detected = false
         finalState = false
-        val notification = buildNotification("Listening for “Hey SABI AI” · tap to return to app")
+        retryCount = 0
+        val notification = buildNotification("Listening for “Hey SABI AI” · tap to open or stop")
         if (Build.VERSION.SDK_INT >= 34) {
           startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         } else {
@@ -53,38 +57,39 @@ class SabiVoiceWakeService : Service() {
         if (!isOfflineRecognizerAvailable()) {
           finalState = true
           publishState("offline_unavailable")
+          stopForeground(STOP_FOREGROUND_REMOVE)
           stopSelf()
           return START_NOT_STICKY
         }
         startRecognition()
-        return START_STICKY
+        return START_NOT_STICKY
       }
     }
     return START_NOT_STICKY
   }
 
   private fun startRecognition() {
-    if (detected || !isOfflineRecognizerAvailable()) return
+    if (detected || finalState || !isOfflineRecognizerAvailable()) return
     if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
       finalState = true
       publishState("permission_required")
+      stopForeground(STOP_FOREGROUND_REMOVE)
       stopSelf()
       return
     }
     try {
       recognizer?.destroy()
-      recognizer = (if (Build.VERSION.SDK_INT >= 31) {
-        SpeechRecognizer.createOnDeviceSpeechRecognizer(applicationContext)
-      } else {
-        SpeechRecognizer.createSpeechRecognizer(applicationContext)
-      }).also { speech ->
+      recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(applicationContext).also { speech ->
         speech.setRecognitionListener(object : RecognitionListener {
-          override fun onReadyForSpeech(params: android.os.Bundle?) { listening = true; publishState("listening") }
+          override fun onReadyForSpeech(params: android.os.Bundle?) {
+            retryCount = 0
+            publishState("listening")
+          }
           override fun onBeginningOfSpeech() {}
           override fun onRmsChanged(rmsdB: Float) {}
           override fun onBufferReceived(buffer: ByteArray?) {}
-          override fun onEndOfSpeech() { listening = false }
-          override fun onError(error: Int) { listening = false; scheduleRestart() }
+          override fun onEndOfSpeech() {}
+          override fun onError(error: Int) { scheduleRestart() }
           override fun onResults(results: android.os.Bundle?) { inspect(results); scheduleRestart() }
           override fun onPartialResults(partialResults: android.os.Bundle?) { inspect(partialResults) }
           override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
@@ -101,7 +106,6 @@ class SabiVoiceWakeService : Service() {
         speech.startListening(request)
       }
     } catch (_: Exception) {
-      listening = false
       scheduleRestart()
     }
   }
@@ -109,37 +113,39 @@ class SabiVoiceWakeService : Service() {
   private fun inspect(bundle: android.os.Bundle?) {
     if (detected || bundle == null) return
     val candidates = bundle.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: return
-    val matched = candidates.firstOrNull { normalize(it).contains("hey sabi ai") }
+    val matched = candidates.firstOrNull { normalize(it).contains(WAKE_PHRASE_NORMALIZED) }
     if (matched != null) {
       detected = true
-      listening = false
       handler.removeCallbacks(restart)
       try { recognizer?.cancel() } catch (_: Exception) {}
       try { recognizer?.destroy() } catch (_: Exception) {}
       recognizer = null
       publishWakeDetected()
-      updateNotification("Wake phrase detected · tap to open SABI AI")
+      updateNotification("“Hey SABI AI” detected · tap to open SABI AI")
       publishState("wake_detected")
-      // Stop using the microphone immediately; leave a normal notification for the user to open the app.
+      // Stop microphone capture immediately. The user opens the app from this notification.
       stopForeground(STOP_FOREGROUND_DETACH)
       stopSelf()
     }
   }
 
   private fun isOfflineRecognizerAvailable(): Boolean =
-    if (Build.VERSION.SDK_INT >= 31) SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
-    else SpeechRecognizer.isRecognitionAvailable(this)
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
 
   private fun normalize(value: String): String =
     value.lowercase(Locale.US).replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
 
   private fun scheduleRestart() {
-    if (!detected) handler.postDelayed(restart, RESTART_DELAY_MS)
+    if (detected || finalState) return
+    retryCount += 1
+    // Back off when the OS speech service is unavailable instead of spinning the microphone.
+    val delay = (RESTART_DELAY_MS * retryCount.coerceAtMost(5)).coerceAtMost(MAX_RESTART_DELAY_MS)
+    handler.removeCallbacks(restart)
+    handler.postDelayed(restart, delay)
   }
 
   private fun stopListening(publishStopped: Boolean = true) {
     handler.removeCallbacks(restart)
-    listening = false
     try { recognizer?.cancel() } catch (_: Exception) {}
     try { recognizer?.destroy() } catch (_: Exception) {}
     recognizer = null
@@ -194,9 +200,8 @@ class SabiVoiceWakeService : Service() {
   }
 
   override fun onTaskRemoved(rootIntent: Intent?) {
-    // User swiping the app away is not treated as consent to keep listening.
+    // Swiping SABI AI away is treated as stopping the opt-in listener.
     stopListening()
-    publishState("stopped")
     stopForeground(STOP_FOREGROUND_REMOVE)
     stopSelf()
     super.onTaskRemoved(rootIntent)
@@ -217,6 +222,8 @@ class SabiVoiceWakeService : Service() {
     const val EXTRA_STATE = "state"
     private const val CHANNEL_ID = "sabi_voice_listener"
     private const val NOTIFICATION_ID = 8612
-    private const val RESTART_DELAY_MS = 900L
+    private const val WAKE_PHRASE_NORMALIZED = "hey sabi ai"
+    private const val RESTART_DELAY_MS = 1200L
+    private const val MAX_RESTART_DELAY_MS = 6000L
   }
 }
