@@ -14,18 +14,34 @@ struct SabiOpenAssistantIntent: AppIntent {
 }
 
 @available(iOS 16.0, *)
+struct SabiStartVoiceIntent: AppIntent {
+  static var title: LocalizedStringResource = "Start a voice conversation"
+  static var description = IntentDescription("Open SABI AI and request a foreground voice conversation.")
+  static var openAppWhenRun: Bool = true
+
+  func perform() async throws -> some IntentResult {
+    guard let url = URL(string: "sabi://voice") else { return .result() }
+    return .result(opensIntent: OpenURLIntent(url))
+  }
+}
+
+@available(iOS 16.0, *)
 struct SabiAssistantShortcuts: AppShortcutsProvider {
   static var appShortcuts: [AppShortcut] {
-    AppShortcut(
-      intent: SabiOpenAssistantIntent(),
-      phrases: [
-        "Open assistant in \(.applicationName)",
-        "Start \(.applicationName)",
-        "Start a voice conversation in \(.applicationName)"
-      ],
-      shortTitle: "Open assistant",
-      systemImageName: "sparkles"
-    )
+    [
+      AppShortcut(
+        intent: SabiOpenAssistantIntent(),
+        phrases: ["Open assistant in \\(.applicationName)", "Start \\(.applicationName)"],
+        shortTitle: "Open assistant",
+        systemImageName: "sparkles"
+      ),
+      AppShortcut(
+        intent: SabiStartVoiceIntent(),
+        phrases: ["Start a voice conversation in \\(.applicationName)", "Talk to \\(.applicationName)"],
+        shortTitle: "Start voice",
+        systemImageName: "mic"
+      )
+    ]
   }
 }
 
@@ -69,9 +85,9 @@ public final class SabiIOSAssistantModule: Module {
       return [
         "Open assistant in SABI AI",
         "Start SABI AI",
-        "Start a voice conversation in SABI AI"
+        "Start a voice conversation in SABI AI",
+        "Talk to SABI AI"
       ]
     }
-
   }
 }
