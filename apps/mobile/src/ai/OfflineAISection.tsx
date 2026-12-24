@@ -9,7 +9,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-spe
 import type { ChatMessage } from "../../../../packages/shared/src";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
 import { clearSpeechSessionOwner, getSpeechSessionOwner, setSpeechSessionOwner } from "../voice/speechSession";
-import { addAndroidWakePhraseListener, addAndroidVoiceStateListener, getAndroidBackgroundVoiceStatus, isAndroidBackgroundVoiceSupported, startAndroidBackgroundVoice, stopAndroidBackgroundVoice } from "../../modules/sabi-android-voice/src/SabiAndroidVoice";
+import { acknowledgeAndroidWakePhrase, addAndroidWakePhraseListener, addAndroidVoiceStateListener, getAndroidBackgroundVoiceStatus, isAndroidBackgroundVoiceSupported, startAndroidBackgroundVoice, stopAndroidBackgroundVoice } from "../../modules/sabi-android-voice/src/SabiAndroidVoice";
 import { addIOSAudioInterruptionListener, addIOSAudioRouteChangeListener } from "../../modules/sabi-ios-assistant/src/SabiIOSAssistant";
 
 type ModelDefinition = {
@@ -102,6 +102,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   voiceConversationModeRef.current = voiceConversationMode;
   const [voiceStatus, setVoiceStatus] = useState("Voice input uses on-device speech recognition when supported.");
   const [androidVoiceState, setAndroidVoiceState] = useState("stopped");
+  const [appIsActive, setAppIsActive] = useState(AppState.currentState === "active");
   const contextRef = useRef<LlamaContext | null>(null);
   const stopRequestedRef = useRef(false);
   const voiceStartingRef = useRef(false);
@@ -244,6 +245,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     mountedRef.current = true;
     const subscription = AppState.addEventListener("change", (nextState) => {
       appStateRef.current = nextState;
+      setAppIsActive(nextState === "active");
       if (nextState !== "active" && voiceSessionRef.current) {
         stopAssistantVoice("Voice session paused because SABI AI is no longer in the foreground. Reopen the app and tap Speak or Hey SABI AI to resume.");
       }
@@ -352,6 +354,20 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     }
   };
 
+  useEffect(() => {
+    if (Platform.OS !== "android" || androidVoiceState !== "wake_detected" || !voiceConversationMode || !appIsActive || recognizing || generating) return;
+    let active = true;
+    void acknowledgeAndroidWakePhrase().then((acknowledged) => {
+      if (!active || !acknowledged) return;
+      setAndroidVoiceState("stopped");
+      setVoiceStatus("Wake phrase detected. Starting your foreground voice conversation…");
+      void startVoiceInput();
+    }).catch((e) => {
+      setVoiceStatus("Wake phrase was detected, but voice handoff failed: " + (e instanceof Error ? e.message : "Unknown error") + ". Tap Speak to continue.");
+    });
+    return () => { active = false; };
+  }, [androidVoiceState, voiceConversationMode, appIsActive, recognizing, generating]);
+
   const startWakePhraseMode = async () => {
     const ready = await prepareVoiceSession();
     if (!ready) return;
@@ -373,6 +389,15 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   };
 
   const stopListening = () => stopAssistantVoice("Voice listening stopped. Tap Speak or Hey SABI AI to start again.");
+
+  const endVoiceConversation = () => {
+    setVoiceConversationMode(false);
+    stopAssistantVoice("Voice conversation ended.");
+    void Speech.stop();
+    if (Platform.OS === "android" && (androidVoiceState === "listening" || androidVoiceState === "starting")) {
+      void disableAndroidBackgroundVoice();
+    }
+  };
 
   useEffect(() => {
     if (Platform.OS !== "ios") return;
@@ -901,7 +926,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       }} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Voice conversation mode: {voiceConversationMode ? "ON" : "OFF"}</Text>
       </TouchableOpacity>
-      <Text style={styles.hint}>When enabled, SABI sends each spoken message to the offline model, reads the answer aloud, then listens for your next message again while the app stays open. Tap Stop listening or turn this mode off to end the voice conversation. This does not enable background always-listening.</Text>
+      <Text style={styles.hint}>When enabled, SABI sends each spoken message to the offline model, reads the answer aloud, then listens for your next message again while the app stays open. Use End voice conversation to stop both speech playback and the next listening cycle. Android background wake phrase can hand off to foreground listening after you open the app; it does not keep capturing your command in the background.</Text>
+      <TouchableOpacity onPress={endVoiceConversation} style={styles.diagnosticButton}><Text style={styles.diagnosticButtonText}>End voice conversation</Text></TouchableOpacity>
       <TouchableOpacity onPress={() => setAutoSpeak((current) => !current)} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Automatic voice replies: {autoSpeak ? "ON" : "OFF"}</Text>
       </TouchableOpacity>
