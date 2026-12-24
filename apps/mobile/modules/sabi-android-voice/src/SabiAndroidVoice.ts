@@ -9,6 +9,7 @@ type NativeVoice = {
   start(): Promise<boolean>;
   stop(): Promise<boolean>;
   isSupported(): boolean;
+  getStatus(): string;
 };
 
 let native: NativeVoice | null = null;
@@ -31,6 +32,9 @@ export async function startAndroidBackgroundVoice(): Promise<boolean> {
 export async function stopAndroidBackgroundVoice(): Promise<boolean> {
   if (!native) return false;
   return native.stop();
+}
+export function getAndroidBackgroundVoiceStatus(): string {
+  return native?.getStatus() ?? "unavailable";
 }
 export function addAndroidWakePhraseListener(listener: VoiceEvents["onWakePhrase"]) {
   return emitter?.addListener("onWakePhrase", listener) ?? { remove() {} };
