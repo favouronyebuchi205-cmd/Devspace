@@ -24,7 +24,7 @@ class SabiDeviceControlModule : Module() {
   private var notificationReceiver: BroadcastReceiver? = null
   override fun definition() = ModuleDefinition {
     Name("SabiDeviceControl")
-    Events("onMessageNotificationsUpdated", "onBackgroundVoiceCommand", "onBackgroundVoiceState")
+    Events("onMessageNotificationsUpdated", "onBackgroundVoiceCommandAvailable", "onBackgroundVoiceState")
 
     OnCreate {
       val context = appContext.reactContext
@@ -35,10 +35,7 @@ class SabiDeviceControlModule : Module() {
               SabiNotificationListenerService.ACTION_UPDATED ->
                 this@SabiDeviceControlModule.sendEvent("onMessageNotificationsUpdated")
               SabiBackgroundVoiceService.ACTION_COMMAND ->
-                this@SabiDeviceControlModule.sendEvent(
-                  "onBackgroundVoiceCommand",
-                  mapOf("command" to (intent.getStringExtra(SabiBackgroundVoiceService.EXTRA_COMMAND) ?: ""))
-                )
+                this@SabiDeviceControlModule.sendEvent("onBackgroundVoiceCommandAvailable")
               SabiBackgroundVoiceService.ACTION_STATE ->
                 this@SabiDeviceControlModule.sendEvent(
                   "onBackgroundVoiceState",
@@ -65,6 +62,18 @@ class SabiDeviceControlModule : Module() {
     }
 
     Function("isBackgroundVoiceActive") { SabiBackgroundVoiceService.serviceActive }
+
+    Function("consumePendingBackgroundVoiceCommand") {
+      val context = appContext.reactContext ?: return@Function null
+      val preferences = context.getSharedPreferences(SabiBackgroundVoiceService.PENDING_COMMAND_PREFS, Context.MODE_PRIVATE)
+      synchronized(preferences) {
+        val command = preferences.getString(SabiBackgroundVoiceService.PENDING_COMMAND_KEY, null)
+        val capturedAt = preferences.getLong(SabiBackgroundVoiceService.PENDING_COMMAND_TIME_KEY, 0L)
+        preferences.edit().remove(SabiBackgroundVoiceService.PENDING_COMMAND_KEY)
+          .remove(SabiBackgroundVoiceService.PENDING_COMMAND_TIME_KEY).commit()
+        if (command.isNullOrBlank() || System.currentTimeMillis() - capturedAt > 120_000L) null else command
+      }
+    }
 
     AsyncFunction("startBackgroundVoice") { speechLanguageTag: String, outputLanguageTag: String ->
       val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
