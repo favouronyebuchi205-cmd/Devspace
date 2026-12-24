@@ -155,15 +155,12 @@ export default function App() {
     const nextPath = renamePath.trim();
     if (!nextPath || nextPath === selectedPath) { setRenamePath(""); return; }
     try {
-      if (workspace.read(nextPath)) throw new Error("A file with that path already exists.");
-      const current = workspace.read(selectedPath);
-      if (!current) throw new Error("The selected file no longer exists.");
-      workspace.write(nextPath, current.content);
-      workspace.remove(selectedPath);
+      const moved = workspace.move(selectedPath, nextPath);
+      if (!moved) throw new Error("The selected file no longer exists.");
       const updated = workspace.list();
       setFiles(updated);
       setSelectedPath(nextPath);
-      setDraft(current.content);
+      setDraft(moved.content);
       setRenamePath("");
       setNotice("Renamed file to " + nextPath + ".");
     } catch (error) {
@@ -178,7 +175,8 @@ export default function App() {
     const dot = selectedPath.lastIndexOf(".");
     const nextPath = (dot > 0 ? selectedPath.slice(0, dot) : selectedPath) + "-copy" + (dot > 0 ? selectedPath.slice(dot) : ".txt");
     try {
-      const copy = workspace.write(nextPath, current.content);
+      const copy = workspace.copy(selectedPath, nextPath);
+      if (!copy) throw new Error("The selected file no longer exists.");
       setFiles(workspace.list());
       selectFile(copy);
       setNotice("Duplicated file to " + nextPath + ".");
