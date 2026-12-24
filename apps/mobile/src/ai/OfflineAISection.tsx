@@ -880,7 +880,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       }} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Voice conversation mode: {voiceConversationMode ? "ON" : "OFF"}</Text>
       </TouchableOpacity>
-      <Text style={styles.hint}>When enabled, SABI sends each captured spoken message to the offline model automatically and reads the answer aloud. Turn it off to review your transcript before sending.</Text>
+      <Text style={styles.hint}>When enabled, SABI sends each spoken message to the offline model and reads the answer aloud. This is a one-turn voice exchange; tap Speak again for your next turn. Turn it off to review the transcript before sending.</Text>
       <TouchableOpacity onPress={() => setAutoSpeak((current) => !current)} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Automatic voice replies: {autoSpeak ? "ON" : "OFF"}</Text>
       </TouchableOpacity>
