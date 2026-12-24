@@ -263,18 +263,6 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     const subscription = AppState.addEventListener("change", (nextState) => {
       appStateRef.current = nextState;
       setAppIsActive(nextState === "active");
-      if (nextState === "active" && Platform.OS === "android") {
-        void consumeAndroidVoiceCommand().then((command) => {
-          if (!command?.trim()) return;
-          setDraft(command.trim());
-          if (voiceConversationModeRef.current) {
-            setVoiceStatus("Background command received. Sending it to the offline assistant…");
-            sendVoicePromptRef.current(command.trim());
-          } else {
-            setVoiceStatus("Background command received. Review it and tap Send to offline AI.");
-          }
-        });
-      }
       if (nextState !== "active" && voiceSessionRef.current) {
         stopAssistantVoice("Voice session paused because SABI AI is no longer in the foreground. Reopen the app and tap Speak or Hey SABI AI to resume.");
       }
@@ -285,6 +273,20 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       stopAssistantVoice();
     };
   }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== "android" || !appIsActive || !voiceConversationLoaded) return;
+    void consumeAndroidVoiceCommand().then((command) => {
+      if (!command?.trim()) return;
+      setDraft(command.trim());
+      if (voiceConversationModeRef.current) {
+        setVoiceStatus("Background command received. Sending it to the offline assistant…");
+        sendVoicePromptRef.current(command.trim());
+      } else {
+        setVoiceStatus("Background command received. Review it and tap Send to offline AI.");
+      }
+    });
+  }, [appIsActive, voiceConversationLoaded]);
 
   useEffect(() => {
     if (Platform.OS !== "ios") return;
