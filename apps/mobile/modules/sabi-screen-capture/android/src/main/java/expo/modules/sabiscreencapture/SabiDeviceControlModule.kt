@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.provider.ContactsContract
 import android.service.notification.NotificationListenerService
 import android.text.TextUtils
+import org.json.JSONArray
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -67,11 +68,32 @@ class SabiDeviceControlModule : Module() {
       val context = appContext.reactContext ?: return@Function null
       val preferences = context.getSharedPreferences(SabiBackgroundVoiceService.PENDING_COMMAND_PREFS, Context.MODE_PRIVATE)
       synchronized(preferences) {
-        val command = preferences.getString(SabiBackgroundVoiceService.PENDING_COMMAND_KEY, null)
-        val capturedAt = preferences.getLong(SabiBackgroundVoiceService.PENDING_COMMAND_TIME_KEY, 0L)
-        preferences.edit().remove(SabiBackgroundVoiceService.PENDING_COMMAND_KEY)
-          .remove(SabiBackgroundVoiceService.PENDING_COMMAND_TIME_KEY).commit()
-        if (command.isNullOrBlank() || capturedAt <= 0L || System.currentTimeMillis() - capturedAt > 600_000L) null else command
+        val now = System.currentTimeMillis()
+        val raw = preferences.getString(SabiBackgroundVoiceService.PENDING_COMMAND_QUEUE_KEY, "[]") ?: "[]"
+        val queue = try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+        val remaining = JSONArray()
+        var nextCommand: String? = null
+        for (index in 0 until queue.length()) {
+          val item = queue.optJSONObject(index) ?: continue
+          val command = item.optString("command").trim()
+          val capturedAt = item.optLong("capturedAt", 0L)
+          if (command.isBlank() || capturedAt <= 0L || now - capturedAt > 600_000L) continue
+          if (nextCommand == null) nextCommand = command else remaining.put(item)
+        }
+        val legacyCommand = preferences.getString(SabiBackgroundVoiceService.PENDING_COMMAND_KEY, null)
+        val legacyTime = preferences.getLong(SabiBackgroundVoiceService.PENDING_COMMAND_TIME_KEY, 0L)
+        if (nextCommand == null && !legacyCommand.isNullOrBlank() && legacyTime > 0L && now - legacyTime <= 600_000L) {
+          nextCommand = legacyCommand
+        }
+        preferences.edit()
+          .putString(SabiBackgroundVoiceService.PENDING_COMMAND_QUEUE_KEY, remaining.toString())
+          .remove(SabiBackgroundVoiceService.PENDING_COMMAND_KEY)
+          .remove(SabiBackgroundVoiceService.PENDING_COMMAND_TIME_KEY)
+          .commit()
+        if (remaining.length() > 0) {
+          context.sendBroadcast(Intent(SabiBackgroundVoiceService.ACTION_COMMAND).setPackage(context.packageName))
+        }
+        nextCommand
       }
     }
 

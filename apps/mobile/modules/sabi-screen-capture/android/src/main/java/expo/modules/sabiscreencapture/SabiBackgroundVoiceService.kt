@@ -123,8 +123,13 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
       publishState("error", error.message ?: "Could not keep the voice listener active while the screen is off.")
       return
     }
-    startRecognizer()
-    publishState("listening", "Say Hey SABI AI.")
+    if (hasPendingCommand()) {
+      awaitingAppResponse = true
+      publishState("command_received", "A saved voice command is waiting for SABI AI to reopen and process it.")
+    } else {
+      startRecognizer()
+      publishState("listening", "Say Hey SABI AI.")
+    }
   }
 
   private fun startRecognizer() {
@@ -233,10 +238,22 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     awaitingAppResponse = true
     // Persist until the React Native runtime explicitly consumes it. This prevents
     // losing a captured command when Android temporarily suspends the JS runtime.
-    val saved = getSharedPreferences(PENDING_COMMAND_PREFS, Context.MODE_PRIVATE).edit()
-      .putString(PENDING_COMMAND_KEY, safe)
-      .putLong(PENDING_COMMAND_TIME_KEY, System.currentTimeMillis())
-      .commit()
+    val preferences = getSharedPreferences(PENDING_COMMAND_PREFS, Context.MODE_PRIVATE)
+    val saved = synchronized(preferences) {
+      val queue = try {
+        org.json.JSONArray(preferences.getString(PENDING_COMMAND_QUEUE_KEY, "[]") ?: "[]")
+      } catch (_: Exception) {
+        org.json.JSONArray()
+      }
+      if (queue.length() >= MAX_PENDING_COMMANDS) {
+        false
+      } else {
+        queue.put(org.json.JSONObject()
+          .put("command", safe)
+          .put("capturedAt", System.currentTimeMillis()))
+        preferences.edit().putString(PENDING_COMMAND_QUEUE_KEY, queue.toString()).commit()
+      }
+    }
     if (!saved) {
       awaitingAppResponse = false
       publishState("error", "The captured command could not be saved for the offline assistant. Listening will resume.")
@@ -247,8 +264,17 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     publishState("command_received", "Command captured. Waiting for the app runtime to process it.")
   }
 
+  private fun hasPendingCommand(): Boolean {
+    val preferences = getSharedPreferences(PENDING_COMMAND_PREFS, Context.MODE_PRIVATE)
+    synchronized(preferences) {
+      val raw = preferences.getString(PENDING_COMMAND_QUEUE_KEY, "[]") ?: "[]"
+      val queued = try { org.json.JSONArray(raw).length() > 0 } catch (_: Exception) { false }
+      queued || !preferences.getString(PENDING_COMMAND_KEY, null).isNullOrBlank()
+    }
+  }
+
   private fun scheduleRestart() {
-    if (!running || restarting || awaitingAppResponse) return
+    if (!running || restarting || awaitingAppResponse || hasPendingCommand()) return
     restarting = true
     handler.postDelayed({
       restarting = false
@@ -416,6 +442,8 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     const val VOICE_OUTPUT_LANGUAGE_KEY = "voice-output-language"
     const val PENDING_COMMAND_KEY = "pending-command"
     const val PENDING_COMMAND_TIME_KEY = "pending-command-time"
+    const val PENDING_COMMAND_QUEUE_KEY = "pending-command-queue"
+    private const val MAX_PENDING_COMMANDS = 10
     private const val CHANNEL_ID = "sabi-background-voice"
     private const val NOTIFICATION_ID = 9421
   }

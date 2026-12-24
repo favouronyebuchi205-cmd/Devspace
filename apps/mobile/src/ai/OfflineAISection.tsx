@@ -120,7 +120,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const submitVoiceCommandRef = useRef<(value: string) => void>(() => undefined);
   const contextRef = useRef<LlamaContext | null>(null);
   const pendingBackgroundCommandRef = useRef<string | null>(null);
-  const queuedVoiceCommandRef = useRef<string | null>(null);
+  const queuedVoiceCommandRef = useRef<string[]>([]);
   const modelReadyForVoiceRef = useRef(false);
   modelReadyForVoiceRef.current = Boolean(contextRef.current && loadedModelId === activeModelId);
   const handleBackgroundVoiceCommand = (value: string) => {
@@ -208,8 +208,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
 
   useEffect(() => {
     if (generating || !queuedVoiceCommandRef.current) return;
-    const command = queuedVoiceCommandRef.current;
-    queuedVoiceCommandRef.current = null;
+    const command = queuedVoiceCommandRef.current.shift();
+    if (!command) return;
     setVoiceStatus("A background voice command was queued while the model was busy. Processing it now…");
     setTimeout(() => submitVoiceCommandRef.current(command), 0);
   }, [generating]);
@@ -972,7 +972,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     if (!prompt) return;
     if (generating) {
       if (overridePrompt) {
-        queuedVoiceCommandRef.current = prompt;
+        queuedVoiceCommandRef.current.push(prompt);
         setVoiceStatus("Voice command received while the offline model was busy. It has been queued.");
       }
       return;
