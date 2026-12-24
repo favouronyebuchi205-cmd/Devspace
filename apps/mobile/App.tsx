@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Alert, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert, AppState, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { LocalSandbox, SandboxFile } from "../../packages/sandbox/src";
 import { ChatMessage } from "../../packages/shared/src";
@@ -99,6 +99,20 @@ export default function App() {
     if (!hydrated) return;
     void AsyncStorage.setItem(CHAT_KEY, JSON.stringify(messages)).catch(() => setNotice("Chat history could not be saved."));
   }, [messages, hydrated]);
+
+  // Refresh the locally persisted conversation when the app returns from a
+  // locked-screen headless voice session.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      void AsyncStorage.getItem(CHAT_KEY).then((saved) => {
+        if (!saved) return;
+        const parsed: unknown = JSON.parse(saved);
+        if (Array.isArray(parsed)) setMessages(parsed as ChatMessage[]);
+      }).catch(() => setNotice("Background voice history could not be refreshed."));
+    });
+    return () => subscription.remove();
+  }, []);
 
   useEffect(() => {
     if (!hydrated) return;
