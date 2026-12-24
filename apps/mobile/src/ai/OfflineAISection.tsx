@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, AppState, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, AppState, Linking, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Directory, File, Paths } from "expo-file-system";
 import * as LegacyFileSystem from "expo-file-system/legacy";
@@ -88,6 +88,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const [recognizing, setRecognizing] = useState(false);
+  const [permissionBlocked, setPermissionBlocked] = useState(false);
   const [wakePhraseMode, setWakePhraseMode] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [autoSpeakLoaded, setAutoSpeakLoaded] = useState(false);
@@ -217,6 +218,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       "language-not-supported": "English (United States) is not available on this device. Install its speech language pack or use text chat.",
       "service-timeout": "The speech service timed out. Try starting voice input again."
     };
+    setPermissionBlocked(code === "not-allowed" || code === "service-not-allowed");
     stopAssistantVoice("Voice error (" + code + "): " + (guidance[code] ?? detail));
   });
 
@@ -248,6 +250,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if (!permission.granted) {
         const canAskAgain = (permission as { canAskAgain?: boolean }).canAskAgain;
+        setPermissionBlocked(canAskAgain === false);
         setVoiceStatus(canAskAgain === false
           ? "Microphone or speech permission is blocked. Open phone Settings, allow SABI AI microphone and speech recognition access, then retry."
           : "Microphone or speech permission was not granted. Allow access when prompted, then retry.");
@@ -257,6 +260,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         setVoiceStatus("This device does not report on-device speech recognition support. Text chat remains available.");
         return false;
       }
+      setPermissionBlocked(false);
       await Speech.stop();
       setSpeechSessionOwner("assistant");
       voiceSessionRef.current = true;
@@ -727,6 +731,9 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       </View>
       {wakePhraseMode ? <Text style={styles.hint}>Foreground wake phrase mode is active. It stops when you leave the listening session; it does not run in the background.</Text> : null}
       <Text style={styles.hint}>{voiceStatus}</Text>
+      {permissionBlocked ? <TouchableOpacity onPress={() => void Linking.openSettings().catch(() => setVoiceStatus("Could not open Settings. Open your phone Settings manually and allow microphone and speech recognition for SABI AI."))} style={styles.diagnosticButton}>
+        <Text style={styles.diagnosticButtonText}>Open microphone permissions in Settings</Text>
+      </TouchableOpacity> : null}
       <TouchableOpacity onPress={() => setAutoSpeak((current) => !current)} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Automatic voice replies: {autoSpeak ? "ON" : "OFF"}</Text>
       </TouchableOpacity>
