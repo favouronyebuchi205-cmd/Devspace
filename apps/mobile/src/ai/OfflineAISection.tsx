@@ -9,6 +9,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-spe
 import type { ChatMessage } from "../../../../packages/shared/src";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
 import { clearSpeechSessionOwner, getSpeechSessionOwner, setSpeechSessionOwner } from "../voice/speechSession";
+import { addAndroidWakePhraseListener, addAndroidVoiceStateListener, getAndroidBackgroundVoiceStatus, isAndroidBackgroundVoiceSupported, startAndroidBackgroundVoice, stopAndroidBackgroundVoice } from "../../modules/sabi-android-voice/src/SabiAndroidVoice";
 
 type ModelDefinition = {
   id: string;
@@ -93,6 +94,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [autoSpeakLoaded, setAutoSpeakLoaded] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("Voice input uses on-device speech recognition when supported.");
+  const [androidVoiceState, setAndroidVoiceState] = useState("stopped");
   const contextRef = useRef<LlamaContext | null>(null);
   const stopRequestedRef = useRef(false);
   const voiceStartingRef = useRef(false);
@@ -126,6 +128,17 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [downloadPaused, setDownloadPaused] = useState(false);
   const activeModel = MODELS.find((item) => item.id === activeModelId) ?? MODELS[0];
+
+  useEffect(() => {
+    if (Platform.OS !== "android" || !isAndroidBackgroundVoiceSupported) return;
+    setAndroidVoiceState(getAndroidBackgroundVoiceStatus());
+    const wakeSubscription = addAndroidWakePhraseListener((event) => {
+      setAndroidVoiceState("wake_detected");
+      setVoiceStatus("“Hey SABI AI” detected by the Android background listener. Tap Speak to give your command.");
+    });
+    const stateSubscription = addAndroidVoiceStateListener((event) => setAndroidVoiceState(event.state));
+    return () => { wakeSubscription.remove(); stateSubscription.remove(); };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -307,6 +320,35 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   };
 
   const stopListening = () => stopAssistantVoice("Voice listening stopped. Tap Speak or Hey SABI AI to start again.");
+
+  const enableAndroidBackgroundVoice = async () => {
+    if (Platform.OS !== "android" || !isAndroidBackgroundVoiceSupported) {
+      setVoiceStatus("Android background listening is available only in the installed custom Android build.");
+      return;
+    }
+    try {
+      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!permission.granted) {
+        setVoiceStatus("Allow microphone and speech recognition access before enabling background listening.");
+        return;
+      }
+      await startAndroidBackgroundVoice();
+      setAndroidVoiceState("starting");
+      setVoiceStatus("Android background listening enabled. A persistent SABI AI notification will remain visible; use it or its Stop action to control the listener.");
+    } catch (e) {
+      setVoiceStatus("Could not enable Android background listening: " + (e instanceof Error ? e.message : "Unknown native service error"));
+    }
+  };
+
+  const disableAndroidBackgroundVoice = async () => {
+    try {
+      await stopAndroidBackgroundVoice();
+      setAndroidVoiceState("stopped");
+      setVoiceStatus("Android background listening stopped.");
+    } catch (e) {
+      setVoiceStatus("Could not stop Android background listening: " + (e instanceof Error ? e.message : "Unknown native service error"));
+    }
+  };
 
   const refreshModels = useCallback(() => {
     const present = MODELS.filter((model) => modelFile(model).exists).map((model) => model.id);
@@ -718,6 +760,22 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         </View>
       ))}
       <TextInput value={draft} onChangeText={setDraft} placeholder="Message SABI AI offline…" multiline style={styles.input} />
+      {Platform.OS === "android" ? <View style={styles.diagnosticBox}>
+        <Text style={styles.label}>ANDROID BACKGROUND WAKE PHRASE</Text>
+        <Text style={styles.statusLine}>{androidVoiceState === "listening" || androidVoiceState === "starting" ? "Opt-in listener: " + androidVoiceState : androidVoiceState === "wake_detected" ? "Wake phrase detected · open the app and tap Speak" : "Opt-in listener: stopped"}</Text>
+        <Text style={styles.hint}>Uses Android's speech-recognition service with an offline preference where the device supports it. Recognition availability and offline behavior depend on the phone's installed speech service. The microphone runs only after you enable it and remains visible through Android's foreground-service notification.</Text>
+        <View style={styles.buttonRow}>
+          <TouchableOpacity disabled={androidVoiceState === "listening" || androidVoiceState === "starting"} onPress={() => void enableAndroidBackgroundVoice()} style={styles.primaryButton}>
+            <Text style={styles.primaryText}>Enable background listening</Text>
+          </TouchableOpacity>
+          <TouchableOpacity disabled={androidVoiceState === "stopped" || androidVoiceState === "unavailable"} onPress={() => void disableAndroidBackgroundVoice()} style={styles.removeButton}>
+            <Text style={styles.removeText}>Stop listener</Text>
+          </TouchableOpacity>
+        </View>
+      </View> : <View style={styles.diagnosticBox}>
+        <Text style={styles.label}>APPLE VOICE INTEGRATION</Text>
+        <Text style={styles.hint}>Use Siri, App Intents and Shortcuts to open SABI AI. Voice capture and wake phrase detection remain foreground-only while the app is open; iOS does not provide ordinary apps with unrestricted always-listening wake-word access.</Text>
+      </View>}
       <View style={styles.buttonRow}>
         <TouchableOpacity disabled={recognizing || generating} onPress={() => void startVoiceInput()} style={styles.secondaryButton}>
           <Text style={styles.secondaryText}>🎙 Speak</Text>
