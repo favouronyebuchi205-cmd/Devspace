@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 type VoiceEvents = {
   onWakePhrase: (event: { phrase: string; detectedAt: number }) => void;
   onVoiceServiceState: (event: { state: string }) => void;
+  onVoiceCommand: (event: { command: string }) => void;
 };
 type NativeVoice = {
   start(): Promise<boolean>;
@@ -11,10 +12,12 @@ type NativeVoice = {
   isSupported(): boolean;
   getStatus(): string;
   acknowledgeWake(): Promise<boolean>;
+  consumePendingCommand(): Promise<string | null>;
 };
 type TypedVoiceEmitter = {
   addListener(eventName: "onWakePhrase", listener: (event: { phrase: string; detectedAt: number }) => void): { remove(): void };
   addListener(eventName: "onVoiceServiceState", listener: (event: { state: string }) => void): { remove(): void };
+  addListener(eventName: "onVoiceCommand", listener: (event: { command: string }) => void): { remove(): void };
 };
 
 let native: NativeVoice | null = null;
@@ -51,4 +54,13 @@ export function addAndroidVoiceStateListener(listener: VoiceEvents["onVoiceServi
 export async function acknowledgeAndroidWakePhrase(): Promise<boolean> {
   if (!native) return false;
   return native.acknowledgeWake();
+}
+
+export function addAndroidVoiceCommandListener(listener: VoiceEvents["onVoiceCommand"]) {
+  return emitter?.addListener("onVoiceCommand", listener) ?? { remove() {} };
+}
+
+export async function consumeAndroidVoiceCommand(): Promise<string | null> {
+  if (!native) return null;
+  return native.consumePendingCommand();
 }
