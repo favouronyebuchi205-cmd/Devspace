@@ -24,6 +24,7 @@ class SabiVoiceWakeService : Service() {
   private var recognizer: SpeechRecognizer? = null
   private var listening = false
   private var detected = false
+  private var finalState = false
 
   private val restart = Runnable { startRecognition() }
 
@@ -49,6 +50,7 @@ class SabiVoiceWakeService : Service() {
           startForeground(NOTIFICATION_ID, notification)
         }
         if (!isOfflineRecognizerAvailable()) {
+          finalState = true
           publishState("offline_unavailable")
           stopSelf()
           return START_NOT_STICKY
@@ -63,6 +65,7 @@ class SabiVoiceWakeService : Service() {
   private fun startRecognition() {
     if (detected || !isOfflineRecognizerAvailable()) return
     if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+      finalState = true
       publishState("permission_required")
       stopSelf()
       return
@@ -200,7 +203,7 @@ class SabiVoiceWakeService : Service() {
 
   override fun onDestroy() {
     stopListening()
-    if (!detected) publishState("stopped")
+    if (!detected && !finalState) publishState("stopped")
     super.onDestroy()
   }
 
