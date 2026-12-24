@@ -1,6 +1,8 @@
 package expo.modules.sabiandroidvoice
 
 import android.content.Intent
+import android.content.Context
+import android.app.NotificationManager
 import com.facebook.react.HeadlessJsTaskService
 import com.facebook.react.jstasks.HeadlessJsTaskConfig
 import com.facebook.react.bridge.Arguments
@@ -18,5 +20,14 @@ class SabiBackgroundVoiceTaskService : HeadlessJsTaskService() {
       120_000,
       true
     )
+  }
+
+  override fun onHeadlessJsTaskFinish(taskId: Int) {
+    super.onHeadlessJsTaskFinish(taskId)
+    getSharedPreferences("sabi_voice_listener", Context.MODE_PRIVATE)
+      .edit()
+      .putString("state", "background_reply_complete")
+      .apply()
+    (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(8612)
   }
 }
