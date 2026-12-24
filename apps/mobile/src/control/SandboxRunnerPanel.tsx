@@ -80,6 +80,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
   const runnableFiles = useMemo(() => files.filter((file) => /\\.(js|html)$/i.test(file.path)), [files]);
   const [selectedPath, setSelectedPath] = useState("");
   const [document, setDocument] = useState("");
+  const [documentIsHTML, setDocumentIsHTML] = useState(false);
   const [runKey, setRunKey] = useState(0);
   const [output, setOutput] = useState<string[]>([]);
   const executionTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -91,6 +92,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
     if (executionTimeout.current) clearTimeout(executionTimeout.current);
     executionTimeout.current = null;
     setDocument("");
+    setDocumentIsHTML(false);
     setOutput((current) => [...current, "Stopped by user. Preview or execution has been closed."].slice(-40));
     onAudit?.("Sandbox run stopped by user", selected?.path ?? "Workspace");
   };
@@ -118,6 +120,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
     if (executionTimeout.current) clearTimeout(executionTimeout.current);
     setOutput([isHTML ? `Previewing ${selected.path} in a sandboxed WebView frame…` : `Running ${selected.path} in a sandboxed WebView frame…`]);
     onAudit?.(isHTML ? "Sandbox HTML preview started" : "Sandbox execution started", selected.path);
+    setDocumentIsHTML(isHTML);
     setDocument(isHTML ? makeHTMLPreviewDocument(selected.content) : makeRunnerDocument(selected.content));
     setRunKey((value) => value + 1);
     if (!isHTML) {
@@ -167,10 +170,13 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
       )}
       {document ? (
         <>
-        <TouchableOpacity onPress={stop} style={styles.stopButton}>
-          <Text style={styles.stopText}>{selected?.path.toLowerCase().endsWith(".html") ? "Stop preview" : "Stop execution"}</Text>
-        </TouchableOpacity>
-        <View style={[styles.webViewShell, selected?.path.toLowerCase().endsWith(".html") && styles.webViewPreview]}>
+        <View style={styles.runnerActions}>
+          {documentIsHTML ? <TouchableOpacity onPress={() => { setOutput((current) => [...current, "HTML preview refreshed."].slice(-40)); setRunKey((value) => value + 1); onAudit?.("Sandbox HTML preview refreshed", selected?.path ?? "Workspace"); }} style={styles.refreshButton}><Text style={styles.refreshText}>Refresh preview</Text></TouchableOpacity> : null}
+          <TouchableOpacity onPress={stop} style={styles.stopButton}>
+            <Text style={styles.stopText}>{documentIsHTML ? "Stop preview" : "Stop execution"}</Text>
+          </TouchableOpacity>
+        </View>
+        <View style={[styles.webViewShell, documentIsHTML && styles.webViewPreview]}>
           <WebView
             key={runKey}
             source={{ html: document }}
@@ -186,6 +192,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
             mixedContentMode="never"
             onShouldStartLoadWithRequest={(request) => request.url === "about:blank" || request.url === "about:srcdoc"}
             onMessage={onMessage}
+            onLoadEnd={() => { if (documentIsHTML) setOutput((current) => [...current, "HTML preview loaded."].slice(-40)); }}
             onError={() => { setOutput((current) => [...current, "Runner WebView failed to load."].slice(-40)); onAudit?.("Sandbox execution failed", "Runner WebView failed to load"); }}
           />
         </View>
@@ -213,6 +220,9 @@ const styles = StyleSheet.create({
   fileTextActive: { color: "#203B60", fontWeight: "800" },
   runButton: { alignSelf: "flex-start", backgroundColor: "#203B60", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, marginTop: 9 },
   runText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800" },
+  runnerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  refreshButton: { alignSelf: "flex-start", backgroundColor: "#E9EFF8", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, marginTop: 9 },
+  refreshText: { color: "#2F5687", fontSize: 9, fontWeight: "800" },
   stopButton: { alignSelf: "flex-start", backgroundColor: "#F8EEEE", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, marginTop: 9 },
   stopText: { color: "#A04B4B", fontSize: 9, fontWeight: "800" },
   webViewShell: { height: 2, width: 2, opacity: 0.01, overflow: "hidden" },
