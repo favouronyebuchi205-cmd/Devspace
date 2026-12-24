@@ -7,6 +7,7 @@ import { ChatMessage } from "../../packages/shared/src";
 import OfflineAISection from "./src/ai/OfflineAISection";
 import "./src/ai/backgroundVoiceTask";
 import AssistantControlCenter from "./src/control/AssistantControlCenter";
+import FileExplorerPanel from "./src/control/FileExplorerPanel";
 
 const STORAGE_KEY = "devspace.workspace.v1";
 const CHAT_KEY = "sabi.chat-history.v1";
@@ -28,7 +29,6 @@ export default function App() {
   const [chatDraft, setChatDraft] = useState("");
   const [memories, setMemories] = useState<string[]>([]);
   const [memoryDraft, setMemoryDraft] = useState("");
-  const [fileQuery, setFileQuery] = useState("");
   const [newFilePath, setNewFilePath] = useState("");
   const [renamePath, setRenamePath] = useState("");
   const [agentMode, setAgentMode] = useState("general");
@@ -274,24 +274,11 @@ export default function App() {
           </View>
         </View>
 
-        <View style={styles.sectionRow}>
-          <Text style={styles.section}>PROJECT FILES · {files.length}</Text>
-        </View>
-        <TextInput value={fileQuery} onChangeText={setFileQuery} placeholder="Search files and folders…" style={styles.fileSearch} autoCapitalize="none" />
         <View style={styles.createRow}>
           <TextInput value={newFilePath} onChangeText={setNewFilePath} placeholder="New path, e.g. pages/home.html" style={styles.pathInput} autoCapitalize="none" />
           <TouchableOpacity style={styles.smallButton} onPress={createFile}><Text style={styles.smallButtonText}>+ Create</Text></TouchableOpacity>
         </View>
-        <View style={styles.fileList}>
-          {files.filter((file) => file.path.toLowerCase().includes(fileQuery.trim().toLowerCase())).map((file) => (
-            <TouchableOpacity key={file.path} onPress={() => requestSelectFile(file)} style={[styles.fileRow, selectedPath === file.path && styles.fileSelected]}>
-              <Text style={styles.fileIcon}>{file.path.endsWith(".html") ? "◇" : file.path.endsWith(".js") ? "JS" : "▤"}</Text>
-              <Text style={[styles.fileName, selectedPath === file.path && styles.fileNameSelected]}>{file.path}</Text>
-              <Text style={styles.fileArrow}>›</Text>
-            </TouchableOpacity>
-          ))}
-          {files.filter((file) => file.path.toLowerCase().includes(fileQuery.trim().toLowerCase())).length === 0 ? <Text style={styles.emptyText}>No files match this search.</Text> : null}
-        </View>
+        <FileExplorerPanel files={files} selectedPath={selectedPath} onSelect={requestSelectFile} />
 
         <View style={styles.editor}>
           <View style={styles.editorHeader}>
