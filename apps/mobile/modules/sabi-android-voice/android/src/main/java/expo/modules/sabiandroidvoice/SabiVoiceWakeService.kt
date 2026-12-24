@@ -48,8 +48,8 @@ class SabiVoiceWakeService : Service() {
         } else {
           startForeground(NOTIFICATION_ID, notification)
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-          publishState("unavailable")
+        if (!isOfflineRecognizerAvailable()) {
+          publishState("offline_unavailable")
           stopSelf()
           return START_NOT_STICKY
         }
@@ -61,7 +61,7 @@ class SabiVoiceWakeService : Service() {
   }
 
   private fun startRecognition() {
-    if (detected || !SpeechRecognizer.isRecognitionAvailable(this)) return
+    if (detected || !isOfflineRecognizerAvailable()) return
     if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
       publishState("permission_required")
       stopSelf()
@@ -69,7 +69,11 @@ class SabiVoiceWakeService : Service() {
     }
     try {
       recognizer?.destroy()
-      recognizer = SpeechRecognizer.createSpeechRecognizer(applicationContext).also { speech ->
+      recognizer = (if (Build.VERSION.SDK_INT >= 31) {
+        SpeechRecognizer.createOnDeviceSpeechRecognizer(applicationContext)
+      } else {
+        SpeechRecognizer.createSpeechRecognizer(applicationContext)
+      }).also { speech ->
         speech.setRecognitionListener(object : RecognitionListener {
           override fun onReadyForSpeech(params: android.os.Bundle?) { listening = true; publishState("listening") }
           override fun onBeginningOfSpeech() {}
@@ -117,6 +121,10 @@ class SabiVoiceWakeService : Service() {
       stopSelf()
     }
   }
+
+  private fun isOfflineRecognizerAvailable(): Boolean =
+    if (Build.VERSION.SDK_INT >= 31) SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+    else SpeechRecognizer.isRecognitionAvailable(this)
 
   private fun normalize(value: String): String =
     value.lowercase(Locale.US).replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
