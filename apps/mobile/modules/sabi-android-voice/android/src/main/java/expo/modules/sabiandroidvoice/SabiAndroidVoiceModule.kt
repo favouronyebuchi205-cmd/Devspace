@@ -16,13 +16,14 @@ class SabiAndroidVoiceModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("SabiAndroidVoice")
-    Events("onWakePhrase", "onVoiceServiceState")
+    Events("onWakePhrase", "onVoiceServiceState", "onVoiceCommand")
 
     OnCreate {
       val context = appContext.reactContext ?: return@OnCreate
       val filter = IntentFilter().apply {
         addAction(SabiVoiceWakeService.ACTION_WAKE_DETECTED)
         addAction(SabiVoiceWakeService.ACTION_STATE)
+        addAction(SabiVoiceWakeService.ACTION_COMMAND_CAPTURED)
       }
       receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -35,6 +36,10 @@ class SabiAndroidVoiceModule : Module() {
             SabiVoiceWakeService.ACTION_STATE -> sendEvent(
               "onVoiceServiceState",
               mapOf("state" to (intent.getStringExtra(SabiVoiceWakeService.EXTRA_STATE) ?: "unknown"))
+            )
+            SabiVoiceWakeService.ACTION_COMMAND_CAPTURED -> sendEvent(
+              "onVoiceCommand",
+              mapOf("command" to (intent.getStringExtra(SabiVoiceWakeService.EXTRA_COMMAND) ?: ""))
             )
           }
         }
@@ -88,6 +93,14 @@ class SabiAndroidVoiceModule : Module() {
         preferences.edit().putString("state", "stopped").apply()
         true
       } else false
+    }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
+
+    AsyncFunction("consumePendingCommand") {
+      val context = appContext.reactContext ?: return@AsyncFunction null
+      val preferences = context.getSharedPreferences("sabi_voice_listener", Context.MODE_PRIVATE)
+      val command = preferences.getString("pending_command", null)
+      preferences.edit().remove("pending_command").apply()
+      command
     }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
 
     Function("getStatus") {
