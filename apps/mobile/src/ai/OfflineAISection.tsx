@@ -467,6 +467,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
           return;
         }
       }
+      setVoiceConversationMode(true);
+      setAutoSpeak(true);
       await startAndroidBackgroundVoice();
       setAndroidVoiceState("starting");
       setVoiceStatus("Android background listening enabled. A persistent SABI AI notification will remain visible; use it or its Stop action to control the listener.");
