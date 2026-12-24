@@ -2,33 +2,21 @@
   "expo": {
     "name": "SABI AI",
     "slug": "sabi-ai",
+    "scheme": "sabi",
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
-    "android": {
-      "package": "ai.sabi.assistant"
-    },
-    "ios": {
-      "bundleIdentifier": "ai.sabi.assistant"
-    },
+    "android": { "package": "ai.sabi.assistant" },
+    "ios": { "bundleIdentifier": "ai.sabi.assistant" },
     "plugins": [
-      [
-        "llama.rn",
-        {
-          "enableOpenCL": false,
-          "forceCxx20": true
-        }
-      ],
+      ["llama.rn", { "enableOpenCL": false, "forceCxx20": true }],
       "./modules/sabi-screen-capture/app.plugin.js",
       "./modules/sabi-ios-capture/app.plugin.js",
-      [
-        "expo-speech-recognition",
-        {
-          "microphonePermission": "Allow SABI AI to use the microphone for offline voice conversations.",
-          "speechRecognitionPermission": "Allow SABI AI to transcribe your voice on this device."
-        }
-      ],
+      ["expo-speech-recognition", {
+        "microphonePermission": "Allow SABI AI to use the microphone for offline voice conversations.",
+        "speechRecognitionPermission": "Allow SABI AI to transcribe your voice on this device."
+      }],
       "./modules/sabi-android-voice/app.plugin.js"
     ]
   }
