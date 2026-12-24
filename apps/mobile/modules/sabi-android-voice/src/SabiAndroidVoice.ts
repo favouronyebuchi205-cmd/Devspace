@@ -11,13 +11,17 @@ type NativeVoice = {
   isSupported(): boolean;
   getStatus(): string;
 };
+type TypedVoiceEmitter = {
+  addListener(eventName: "onWakePhrase", listener: (event: { phrase: string; detectedAt: number }) => void): { remove(): void };
+  addListener(eventName: "onVoiceServiceState", listener: (event: { state: string }) => void): { remove(): void };
+};
 
 let native: NativeVoice | null = null;
-let emitter: EventEmitter | null = null;
+let emitter: TypedVoiceEmitter | null = null;
 if (Platform.OS === "android") {
   try {
     native = requireNativeModule<NativeVoice>("SabiAndroidVoice");
-    emitter = new EventEmitter(native);
+    emitter = new EventEmitter(native as never) as unknown as TypedVoiceEmitter;
   } catch {
     // Native background listening is available only in a custom Android build.
   }
