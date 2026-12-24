@@ -50,6 +50,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    val preferences = getSharedPreferences(PENDING_COMMAND_PREFS, Context.MODE_PRIVATE)
     when (intent?.action) {
       ACTION_STOP -> stopVoiceService()
       ACTION_SPEAK -> speak(intent.getStringExtra(EXTRA_SPEAK_TEXT).orEmpty(), intent.getStringExtra(EXTRA_LANGUAGE))
@@ -58,9 +59,18 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
         intent.getStringExtra(EXTRA_LANGUAGE),
         intent.getStringExtra(EXTRA_TTS_LANGUAGE)
       )
-      else -> if (!running) startVoiceService()
+      else -> if (!running && preferences.getBoolean(VOICE_ENABLED_KEY, false)) {
+        startVoiceService(
+          preferences.getString(VOICE_INPUT_LANGUAGE_KEY, "en-US"),
+          preferences.getString(VOICE_OUTPUT_LANGUAGE_KEY, "en-US")
+        )
+      } else if (!running) {
+        stopSelf()
+      }
     }
-    return START_NOT_STICKY
+    // Let Android recreate a user-enabled foreground listener after process reclaim.
+    // An explicit Stop action clears VOICE_ENABLED_KEY and prevents a restart.
+    return if (running) START_STICKY else START_NOT_STICKY
   }
 
   private fun startVoiceService(speechLanguageTag: String? = null, outputLanguageTag: String? = null) {
@@ -97,6 +107,11 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     running = true
     serviceActive = true
     waitingForCommand = false
+    getSharedPreferences(PENDING_COMMAND_PREFS, Context.MODE_PRIVATE).edit()
+      .putBoolean(VOICE_ENABLED_KEY, true)
+      .putString(VOICE_INPUT_LANGUAGE_KEY, voiceLocaleTag)
+      .putString(VOICE_OUTPUT_LANGUAGE_KEY, ttsLocaleTag)
+      .commit()
     try {
       val power = getSystemService(Context.POWER_SERVICE) as PowerManager
       wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:SabiBackgroundVoice").apply {
@@ -213,10 +228,16 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     awaitingAppResponse = true
     // Persist until the React Native runtime explicitly consumes it. This prevents
     // losing a captured command when Android temporarily suspends the JS runtime.
-    getSharedPreferences(PENDING_COMMAND_PREFS, Context.MODE_PRIVATE).edit()
+    val saved = getSharedPreferences(PENDING_COMMAND_PREFS, Context.MODE_PRIVATE).edit()
       .putString(PENDING_COMMAND_KEY, safe)
       .putLong(PENDING_COMMAND_TIME_KEY, System.currentTimeMillis())
-      .apply()
+      .commit()
+    if (!saved) {
+      awaitingAppResponse = false
+      publishState("error", "The captured command could not be saved for the offline assistant. Listening will resume.")
+      scheduleRestart()
+      return
+    }
     sendBroadcast(Intent(ACTION_COMMAND).setPackage(packageName))
     publishState("command_received", "Command captured. Waiting for the app runtime to process it.")
   }
@@ -290,6 +311,9 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
   }
 
   private fun stopVoiceService() {
+    getSharedPreferences(PENDING_COMMAND_PREFS, Context.MODE_PRIVATE).edit()
+      .putBoolean(VOICE_ENABLED_KEY, false)
+      .commit()
     running = false
     serviceActive = false
     waitingForCommand = false
@@ -325,10 +349,18 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
       this, 941, Intent(this, SabiBackgroundVoiceService::class.java).setAction(ACTION_STOP),
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
+    val launch = packageManager.getLaunchIntentForPackage(packageName)
+    val openApp = launch?.let {
+      PendingIntent.getActivity(
+        this, 940, it.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+      )
+    }
     return NotificationCompat.Builder(this, CHANNEL_ID)
       .setSmallIcon(android.R.drawable.ic_btn_speak_now)
       .setContentTitle("SABI AI voice assistant is active")
-      .setContentText("Listening for Hey SABI AI. Tap Stop to end microphone access.")
+      .setContentText("Listening for Hey SABI AI. Tap to reopen SABI; Stop ends microphone access.")
+      .setContentIntent(openApp)
       .setOngoing(true)
       .addAction(android.R.drawable.ic_media_pause, "Stop listening", stop)
       .build()
@@ -364,6 +396,9 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     const val EXTRA_LANGUAGE = "speechInputLanguage"
     const val EXTRA_TTS_LANGUAGE = "spokenOutputLanguage"
     const val PENDING_COMMAND_PREFS = "sabi-background-voice"
+    const val VOICE_ENABLED_KEY = "voice-enabled"
+    const val VOICE_INPUT_LANGUAGE_KEY = "voice-input-language"
+    const val VOICE_OUTPUT_LANGUAGE_KEY = "voice-output-language"
     const val PENDING_COMMAND_KEY = "pending-command"
     const val PENDING_COMMAND_TIME_KEY = "pending-command-time"
     private const val CHANNEL_ID = "sabi-background-voice"

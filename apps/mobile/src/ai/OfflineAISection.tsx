@@ -65,6 +65,7 @@ const AUTO_SPEAK_KEY = "sabi.ai.auto-speak.v1";
 const MODEL_DOWNLOAD_KEY = "sabi.ai.model-download.v1";
 const PIDGIN_MODE_KEY = "sabi.ai.pidgin-mode.v1";
 const VOICE_LANGUAGE_KEY = "sabi.ai.voice-language.v1";
+const BACKGROUND_VOICE_ENABLED_KEY = "sabi.ai.background-voice-enabled.v1";
 const VOICE_LANGUAGES = [
   { id: "en-US", label: "Nigerian English", response: "clear Nigerian English" },
   { id: "en-NG", label: "Nigerian Pidgin", response: "natural Nigerian Pidgin" },
@@ -222,6 +223,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       if (state === "error" || state === "stopped") {
         backgroundVoiceActiveRef.current = false;
         setBackgroundVoiceActive(false);
+        void AsyncStorage.removeItem(BACKGROUND_VOICE_ENABLED_KEY).catch(() => undefined);
       }
     });
     return () => {
@@ -383,8 +385,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         // Do not let spoken replies continue after SABI leaves the foreground.
         void Speech.stop();
       } else {
-        // Reconcile the native service after Android resumes the app. The service
-        // may have been stopped by the notification action or reclaimed by the OS.
+        // Reconcile the native service after Android resumes the app. If Android
+        // reclaimed the service, restore it only when the user had enabled it.
         const nativeVoiceActive = Platform.OS === "android" && isBackgroundVoiceActive();
         backgroundVoiceActiveRef.current = nativeVoiceActive;
         setBackgroundVoiceActive(nativeVoiceActive);
@@ -393,8 +395,23 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         // microphone service after capture. This prevents a captured command
         // from being stranded behind a stale JS "active" flag.
         const pendingCommand = consumePendingBackgroundVoiceCommand()?.trim();
-        if (pendingCommand) {
-          handleBackgroundVoiceCommand(pendingCommand);
+        if (pendingCommand) handleBackgroundVoiceCommand(pendingCommand);
+
+        if (Platform.OS === "android" && !nativeVoiceActive) {
+          void AsyncStorage.getItem(BACKGROUND_VOICE_ENABLED_KEY).then(async (enabled) => {
+            if (enabled !== "true" || AppState.currentState !== "active") return;
+            const savedLanguage = await AsyncStorage.getItem(VOICE_LANGUAGE_KEY);
+            const selected = savedLanguage && VOICE_LANGUAGES.some((item) => item.id === savedLanguage) ? savedLanguage : "en-US";
+            await startBackgroundVoice(selected, selected);
+            backgroundVoiceActiveRef.current = true;
+            setBackgroundVoiceActive(true);
+            setVoiceStatus("Background voice service recovered after Android reclaimed it.");
+          }).catch((recoveryError) => {
+            backgroundVoiceActiveRef.current = false;
+            setBackgroundVoiceActive(false);
+            void AsyncStorage.removeItem(BACKGROUND_VOICE_ENABLED_KEY).catch(() => undefined);
+            setVoiceStatus(recoveryError instanceof Error ? "Background voice recovery failed: " + recoveryError.message : "Background voice recovery failed. Re-enable it manually.");
+          });
         }
       }
       if (nextState !== "active" && getSpeechSessionOwner() === "assistant") {
@@ -581,6 +598,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         }
       }
       await startBackgroundVoice(speechLocale, voiceLanguage);
+      await AsyncStorage.setItem(BACKGROUND_VOICE_ENABLED_KEY, "true");
       backgroundVoiceActiveRef.current = true;
       setBackgroundVoiceActive(true);
       setVoiceStatus("Android background wake service started. Keep its persistent notification visible; say Hey SABI AI.");
@@ -594,6 +612,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const stopBackgroundVoiceMode = async () => {
     try {
       await stopBackgroundVoice();
+      await AsyncStorage.removeItem(BACKGROUND_VOICE_ENABLED_KEY);
       backgroundVoiceActiveRef.current = false;
       setBackgroundVoiceActive(false);
       setVoiceStatus("Background wake listening stopped.");
@@ -1183,7 +1202,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
           </TouchableOpacity>
         </View>
       ) : null}
-      {backgroundVoiceActive ? <Text style={styles.hint}>Android microphone foreground service and screen-off wake lock are active with a persistent notification. This uses extra battery and can still be restricted by Android or your phone manufacturer. Commands reach the local model while the app runtime remains alive; test this on your phone.</Text> : null}
+      {backgroundVoiceActive ? <Text style={styles.hint}>Android microphone foreground service and screen-off wake lock are active with a persistent notification. This uses extra battery and can still be restricted by Android or your phone manufacturer. Commands reach the local model while the app runtime remains alive. If Android kills the app process, the captured command is queued and waits for you to reopen SABI AI; the JavaScript-hosted model cannot generate while its runtime is dead.</Text> : null}
+      {Platform.OS !== "android" ? <Text style={styles.hint}>iOS supports foreground voice while SABI AI is open and permitted by iOS. Continuous custom wake-word listening after the app is backgrounded or the phone is locked is not supported by this app; use foreground voice or an iOS-supported system assistant entry point.</Text> : null}
       <Text style={styles.hint}>Voice commands are sent to the loaded local model. Speech recognition and spoken output run on-device where supported. The selected reply language is kept even when the phone must fall back to English speech input or output.</Text>
       <Text style={styles.hint}>{voiceStatus}</Text>
       <Text style={styles.label}>ASSISTANT LANGUAGE & VOICE</Text>

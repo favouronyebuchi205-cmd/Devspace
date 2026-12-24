@@ -71,7 +71,7 @@ class SabiDeviceControlModule : Module() {
         val capturedAt = preferences.getLong(SabiBackgroundVoiceService.PENDING_COMMAND_TIME_KEY, 0L)
         preferences.edit().remove(SabiBackgroundVoiceService.PENDING_COMMAND_KEY)
           .remove(SabiBackgroundVoiceService.PENDING_COMMAND_TIME_KEY).commit()
-        if (command.isNullOrBlank() || System.currentTimeMillis() - capturedAt > 120_000L) null else command
+        if (command.isNullOrBlank() || capturedAt <= 0L || System.currentTimeMillis() - capturedAt > 600_000L) null else command
       }
     }
 
@@ -101,6 +101,7 @@ class SabiDeviceControlModule : Module() {
 
     AsyncFunction("resumeBackgroundVoice") {
       val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
+      if (!SabiBackgroundVoiceService.serviceActive) throw Exception("Background voice service is not active. Enable background wake again.")
       context.startService(Intent(context, SabiBackgroundVoiceService::class.java).setAction(SabiBackgroundVoiceService.ACTION_RESUME))
       true
     }
@@ -108,6 +109,7 @@ class SabiDeviceControlModule : Module() {
     AsyncFunction("speakBackgroundVoice") { text: String, languageTag: String ->
       if (text.isBlank() || text.length > 2500) throw Exception("Speech text is empty or too long.")
       val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
+      if (!SabiBackgroundVoiceService.serviceActive) throw Exception("Background voice service is not active. Re-enable background wake before speaking.")
       context.startService(
         Intent(context, SabiBackgroundVoiceService::class.java)
           .setAction(SabiBackgroundVoiceService.ACTION_SPEAK)
