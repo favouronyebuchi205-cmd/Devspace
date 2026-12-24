@@ -98,6 +98,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [voiceConversationMode, setVoiceConversationMode] = useState(false);
   const [voiceConversationLoaded, setVoiceConversationLoaded] = useState(false);
   const sendVoicePromptRef = useRef<(prompt: string) => void>(() => undefined);
+  const lastBackgroundCommandRef = useRef<{ command: string; at: number } | null>(null);
   const voiceConversationModeRef = useRef(false);
   voiceConversationModeRef.current = voiceConversationMode;
   const [voiceStatus, setVoiceStatus] = useState("Voice input uses on-device speech recognition when supported.");
@@ -151,18 +152,22 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       setVoiceStatus("“Hey SABI AI” detected. Listening for your command…");
     });
     const commandSubscription = addAndroidVoiceCommandListener((event) => {
-      if (appStateRef.current === "active" && event.command.trim()) {
-        void consumeAndroidVoiceCommand().then((saved) => {
-          const command = (saved || event.command).trim();
-          if (!command) return;
-          setDraft(command);
-          if (voiceConversationModeRef.current) {
-            setVoiceStatus("Command captured. Sending it to the offline assistant…");
-            sendVoicePromptRef.current(command);
-          } else {
-            setVoiceStatus("Command captured. Review it and tap Send to offline AI.");
-          }
-        });
+      const command = event.command.trim();
+      if (!command) return;
+
+      // The native foreground service keeps the app process alive while the screen is
+      // locked. Process the command immediately instead of waiting for AppState=active.
+      // The native SharedPreferences copy remains a recovery path if JS was suspended.
+      const previous = lastBackgroundCommandRef.current;
+      if (previous?.command === command && Date.now() - previous.at < 10000) return;
+      lastBackgroundCommandRef.current = { command, at: Date.now() };
+      void consumeAndroidVoiceCommand().catch(() => null);
+      setDraft(command);
+      if (voiceConversationModeRef.current && contextRef.current) {
+        setVoiceStatus("Command captured. Running the offline assistant…");
+        sendVoicePromptRef.current(command);
+      } else {
+        setVoiceStatus("Command captured. Open SABI AI, load the offline model, and enable voice conversation to hear a reply.");
       }
     });
     const stateSubscription = addAndroidVoiceStateListener((event) => {
@@ -277,13 +282,17 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   useEffect(() => {
     if (Platform.OS !== "android" || !appIsActive || !voiceConversationLoaded) return;
     void consumeAndroidVoiceCommand().then((command) => {
-      if (!command?.trim()) return;
-      setDraft(command.trim());
-      if (voiceConversationModeRef.current) {
+      const prompt = command?.trim();
+      if (!prompt) return;
+      const previous = lastBackgroundCommandRef.current;
+      if (previous?.command === prompt && Date.now() - previous.at < 10000) return;
+      lastBackgroundCommandRef.current = { command: prompt, at: Date.now() };
+      setDraft(prompt);
+      if (voiceConversationModeRef.current && contextRef.current) {
         setVoiceStatus("Background command received. Sending it to the offline assistant…");
-        sendVoicePromptRef.current(command.trim());
+        sendVoicePromptRef.current(prompt);
       } else {
-        setVoiceStatus("Background command received. Review it and tap Send to offline AI.");
+        setVoiceStatus("Background command received. Load the offline model and enable voice conversation to hear a reply.");
       }
     });
   }, [appIsActive, voiceConversationLoaded]);
