@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { LocalSandbox, SandboxFile } from "../../packages/sandbox/src";
 import { ChatMessage } from "../../packages/shared/src";
@@ -124,6 +124,26 @@ export default function App() {
     setNotice("Editing " + file.path);
   };
 
+  const requestSelectFile = (file: SandboxFile) => {
+    if (file.path === selectedPath || !isDraftDirty) {
+      selectFile(file);
+      return;
+    }
+    Alert.alert("Unsaved changes", "Save your edits before switching files?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Discard", style: "destructive", onPress: () => selectFile(file) },
+      { text: "Save & switch", onPress: () => {
+        try {
+          workspace.write(selectedPath, draft);
+          setFiles(workspace.list());
+          selectFile(file);
+        } catch (error) {
+          setNotice(error instanceof Error ? error.message : "Could not save the current file.");
+        }
+      } }
+    ]);
+  };
+
   const saveFile = () => {
     try {
       workspace.write(selectedPath, draft);
@@ -152,6 +172,10 @@ export default function App() {
   };
 
   const renameSelectedFile = () => {
+    if (isDraftDirty) {
+      setNotice("Save or discard your unsaved edits before renaming this file.");
+      return;
+    }
     const nextPath = renamePath.trim();
     if (!nextPath || nextPath === selectedPath) { setRenamePath(""); return; }
     try {
@@ -198,11 +222,17 @@ export default function App() {
       setNotice("Keep at least one file in your workspace.");
       return;
     }
-    workspace.remove(selectedPath);
-    const remaining = workspace.list();
-    setFiles(remaining);
-    selectFile(remaining[0]);
-    setNotice("Deleted " + selectedPath);
+    const pathToDelete = selectedPath;
+    Alert.alert("Delete file?", "This permanently removes " + pathToDelete + " from this device's workspace.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => {
+        workspace.remove(pathToDelete);
+        const remaining = workspace.list();
+        setFiles(remaining);
+        selectFile(remaining[0]);
+        setNotice("Deleted " + pathToDelete);
+      } }
+    ]);
   };
 
   return (
@@ -239,7 +269,7 @@ export default function App() {
         </View>
         <View style={styles.fileList}>
           {files.filter((file) => file.path.toLowerCase().includes(fileQuery.trim().toLowerCase())).map((file) => (
-            <TouchableOpacity key={file.path} onPress={() => selectFile(file)} style={[styles.fileRow, selectedPath === file.path && styles.fileSelected]}>
+            <TouchableOpacity key={file.path} onPress={() => requestSelectFile(file)} style={[styles.fileRow, selectedPath === file.path && styles.fileSelected]}>
               <Text style={styles.fileIcon}>{file.path.endsWith(".html") ? "◇" : file.path.endsWith(".js") ? "JS" : "▤"}</Text>
               <Text style={[styles.fileName, selectedPath === file.path && styles.fileNameSelected]}>{file.path}</Text>
               <Text style={styles.fileArrow}>›</Text>
