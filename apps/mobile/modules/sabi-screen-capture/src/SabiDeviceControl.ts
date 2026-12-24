@@ -3,6 +3,7 @@ import { EventEmitter, requireNativeModule } from "expo-modules-core";
 
 type NativeDeviceControl = {
   isBackgroundVoiceActive(): boolean;
+  consumePendingBackgroundVoiceCommand(): string | null;
   startBackgroundVoice(speechLanguageTag: string, outputLanguageTag: string): Promise<boolean>;
   stopBackgroundVoice(): Promise<boolean>;
   speakBackgroundVoice(text: string, languageTag: string): Promise<boolean>;
@@ -41,7 +42,7 @@ if (Platform.OS === "android") {
 
 type MessageEvents = {
   addListener(eventName: "onMessageNotificationsUpdated", listener: () => void): { remove(): void };
-  addListener(eventName: "onBackgroundVoiceCommand", listener: (event: { command: string }) => void): { remove(): void };
+  addListener(eventName: "onBackgroundVoiceCommandAvailable", listener: () => void): { remove(): void };
   addListener(eventName: "onBackgroundVoiceState", listener: (event: { state: string; detail: string }) => void): { remove(): void };
 };
 const emitter = native
@@ -53,8 +54,12 @@ export function addMessageNotificationListener(listener: () => void) {
 }
 
 
-export function addBackgroundVoiceCommandListener(listener: (command: string) => void) {
-  return emitter?.addListener("onBackgroundVoiceCommand", (event) => listener(event.command)) ?? { remove() {} };
+export function addBackgroundVoiceCommandListener(listener: () => void) {
+  return emitter?.addListener("onBackgroundVoiceCommandAvailable", listener) ?? { remove() {} };
+}
+
+export function consumePendingBackgroundVoiceCommand(): string | null {
+  return native?.consumePendingBackgroundVoiceCommand() ?? null;
 }
 
 export function addBackgroundVoiceStateListener(listener: (state: string, detail: string) => void) {
