@@ -14,6 +14,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
+import com.facebook.react.HeadlessJsTaskService
 import android.speech.SpeechRecognizer
 import androidx.core.app.NotificationCompat
 import java.util.Locale
@@ -165,7 +166,18 @@ class SabiVoiceWakeService : Service() {
       .putString("pending_command", command)
       .apply()
     sendBroadcast(Intent(ACTION_COMMAND_CAPTURED).setPackage(packageName).putExtra(EXTRA_COMMAND, command))
-    updateNotification("Command captured · tap to open SABI AI", listening = false)
+    // Start a React Native Headless JS task while this user-started foreground
+    // microphone service still owns execution. The task loads the saved local
+    // model, generates a reply, persists it, and speaks it without opening the UI.
+    try {
+      val taskIntent = Intent(applicationContext, SabiBackgroundVoiceTaskService::class.java)
+        .putExtra(EXTRA_COMMAND, command)
+      HeadlessJsTaskService.acquireWakeLockNow(applicationContext)
+      applicationContext.startService(taskIntent)
+    } catch (_: Exception) {
+      // Keep pending_command persisted so the app can recover the request on resume.
+    }
+    updateNotification("Command captured · preparing offline reply", listening = false)
     publishState("command_captured")
     stopForeground(STOP_FOREGROUND_DETACH)
     stopSelf()
