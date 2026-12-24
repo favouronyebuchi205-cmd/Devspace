@@ -155,9 +155,13 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       const command = event.command.trim();
       if (!command) return;
 
-      // The native foreground service keeps the app process alive while the screen is
-      // locked. Process the command immediately instead of waiting for AppState=active.
-      // The native SharedPreferences copy remains a recovery path if JS was suspended.
+      // Keep the native persisted copy until the app is foregrounded. Android may
+      // suspend the React Native JS runtime while the screen is locked, so model
+      // inference and TTS are deliberately resumed from the app-state recovery path.
+      if (appStateRef.current !== "active") {
+        setVoiceStatus("Command captured and saved. Bring SABI AI to the foreground to process it.");
+        return;
+      }
       const previous = lastBackgroundCommandRef.current;
       if (previous?.command === command && Date.now() - previous.at < 10000) return;
       lastBackgroundCommandRef.current = { command, at: Date.now() };
@@ -167,7 +171,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         setVoiceStatus("Command captured. Running the offline assistant…");
         sendVoicePromptRef.current(command);
       } else {
-        setVoiceStatus("Command captured. Open SABI AI, load the offline model, and enable voice conversation to hear a reply.");
+        setVoiceStatus("Command captured. Load the offline model and enable voice conversation to hear a reply.");
       }
     });
     const stateSubscription = addAndroidVoiceStateListener((event) => {
