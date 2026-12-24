@@ -166,6 +166,7 @@ class SabiVoiceWakeService : Service() {
       .putString("pending_command", command)
       .apply()
     sendBroadcast(Intent(ACTION_COMMAND_CAPTURED).setPackage(packageName).putExtra(EXTRA_COMMAND, command))
+    publishState("command_captured")
     // Start a React Native Headless JS task while this user-started foreground
     // microphone service still owns execution. The task loads the saved local
     // model, generates a reply, persists it, and speaks it without opening the UI.
@@ -176,9 +177,9 @@ class SabiVoiceWakeService : Service() {
       applicationContext.startService(taskIntent)
     } catch (_: Exception) {
       // Keep pending_command persisted so the app can recover the request on resume.
+      publishState("background_task_unavailable")
     }
     updateNotification("Command captured · preparing offline reply", listening = false)
-    publishState("command_captured")
     stopForeground(STOP_FOREGROUND_DETACH)
     stopSelf()
   }
