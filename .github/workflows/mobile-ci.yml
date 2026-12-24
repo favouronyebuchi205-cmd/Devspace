@@ -68,7 +68,9 @@ jobs:
           test -f apps/mobile/ios/SabiScreenBroadcast/SampleHandler.swift
           test -f apps/mobile/ios/SabiScreenBroadcast/Info.plist
           test -f apps/mobile/ios/SabiScreenBroadcast/SabiScreenBroadcast.entitlements
-          grep -q "SabiStartVoiceIntent" apps/mobile/modules/sabi-ios-assistant/ios/SabiIOSAssistantModule.swift\n          grep -q "sabi://voice" apps/mobile/modules/sabi-ios-assistant/ios/SabiIOSAssistantModule.swift\n          grep -q '"scheme": "sabi"' apps/mobile/app.json
+          grep -q "SabiStartVoiceIntent" apps/mobile/modules/sabi-ios-assistant/ios/SabiIOSAssistantModule.swift
+          grep -q "sabi://voice" apps/mobile/modules/sabi-ios-assistant/ios/SabiIOSAssistantModule.swift
+          grep -q '"scheme": "sabi"' apps/mobile/app.json
           python -c "import plistlib; plistlib.load(open('apps/mobile/ios/SabiScreenBroadcast/Info.plist', 'rb')); plistlib.load(open('apps/mobile/ios/SabiScreenBroadcast/SabiScreenBroadcast.entitlements', 'rb'))"
 
 
