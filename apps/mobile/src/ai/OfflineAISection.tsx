@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, AppState, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Directory, File, Paths } from "expo-file-system";
 import * as LegacyFileSystem from "expo-file-system/legacy";
@@ -137,6 +137,26 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       setVoiceStatus("Voice captured. Review the text, then send it to Qwen.");
     }
   });
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active" || getSpeechSessionOwner() !== "assistant") return;
+      ExpoSpeechRecognitionModule.stop();
+      clearSpeechSessionOwner("assistant");
+      setRecognizing(false);
+      setWakePhraseMode(false);
+      setVoiceStatus("Voice listening stopped because SABI AI left the foreground. Start listening again when the app is open.");
+      void Speech.stop();
+    });
+    return () => {
+      subscription.remove();
+      if (getSpeechSessionOwner() === "assistant") {
+        ExpoSpeechRecognitionModule.stop();
+        clearSpeechSessionOwner("assistant");
+      }
+      void Speech.stop();
+    };
+  }, []);
+
   useSpeechRecognitionEvent("error", (event) => {
     if (getSpeechSessionOwner() !== "assistant") return;
     setRecognizing(false);
