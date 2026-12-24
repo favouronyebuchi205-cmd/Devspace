@@ -106,7 +106,8 @@ export interface AgentRunOptions {
 /** Reject malformed or oversized plans before any registered tool can run. */
 export function validateAgentPlan(plan: AgentPlan, tools: readonly AgentTool[]): string | null {
   if (!plan.id.trim() || !plan.agentId.trim() || !plan.goal.trim()) return "Plan id, agent id, and goal are required.";
-  if (plan.steps.length === 0) return "An agent plan must contain at least one step.";
+  if (plan.id.length > 128 || plan.agentId.length > 128 || plan.goal.length > 1000) return "Plan metadata exceeds the allowed size.";
+  if (!Array.isArray(plan.steps) || plan.steps.length === 0) return "An agent plan must contain at least one step.";
   if (plan.steps.length > 50) return "An agent plan cannot contain more than 50 steps.";
   const stepIds = new Set<string>();
   for (const step of plan.steps) {
@@ -114,9 +115,10 @@ export function validateAgentPlan(plan: AgentPlan, tools: readonly AgentTool[]):
     if (stepIds.has(step.id)) return "Plan step ids must be unique.";
     stepIds.add(step.id);
   }
+  if (tools.length > 100) return "A run cannot register more than 100 tools.";
   const toolIds = new Set<string>();
   for (const tool of tools) {
-    if (!tool.id.trim()) return "Registered tools must have an id.";
+    if (!tool.id.trim() || tool.id.length > 128) return "Registered tools must have a valid id.";
     if (toolIds.has(tool.id)) return "Registered tool ids must be unique.";
     toolIds.add(tool.id);
   }
@@ -153,8 +155,18 @@ export async function runAgentPlan(
       results.push({ stepId: step.id, status: "blocked", reason: "unknown_tool" });
       continue;
     }
-    if (!tool.validate(step.input)) {
+    let inputIsValid = false;
+    try {
+      inputIsValid = tool.validate(step.input);
+    } catch {
+      inputIsValid = false;
+    }
+    if (!inputIsValid) {
       results.push({ stepId: step.id, status: "blocked", reason: "invalid_input" });
+      options.onAudit?.({
+        id: `${plan.id}:${step.id}:invalid_input`, at: now(), agentId: plan.agentId,
+        toolId: tool.id, outcome: "blocked", detail: "Tool input validation failed."
+      });
       continue;
     }
 
