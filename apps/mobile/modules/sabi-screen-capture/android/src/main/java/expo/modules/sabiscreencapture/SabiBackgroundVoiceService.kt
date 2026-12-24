@@ -267,7 +267,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
 
   private fun hasPendingCommand(): Boolean {
     val preferences = getSharedPreferences(PENDING_COMMAND_PREFS, Context.MODE_PRIVATE)
-    synchronized(preferences) {
+    return synchronized(preferences) {
       val raw = preferences.getString(PENDING_COMMAND_QUEUE_KEY, "[]") ?: "[]"
       val queued = try { org.json.JSONArray(raw).length() > 0 } catch (_: Exception) { false }
       queued || !preferences.getString(PENDING_COMMAND_KEY, null).isNullOrBlank()
