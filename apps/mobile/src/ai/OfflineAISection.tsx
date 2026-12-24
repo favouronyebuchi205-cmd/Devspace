@@ -250,7 +250,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     // the app returns to the foreground in case the JS event loop was suspended.
     consumeCommand();
     const stateSubscription = addBackgroundVoiceStateListener((state, detail) => {
-      const active = state === "listening" || state === "awake" || state === "command_received" || state === "speech_unavailable" || state === "speech_initializing" || state === "language_fallback";
+      const active = state === "listening" || state === "awake" || state === "command_received" || state === "speech_unavailable" || state === "speech_initializing" || state === "speech_timeout" || state === "language_fallback";
       backgroundVoiceActiveRef.current = active;
       setBackgroundVoiceActive(active);
       if (detail) setVoiceStatus("Background voice · " + detail);
