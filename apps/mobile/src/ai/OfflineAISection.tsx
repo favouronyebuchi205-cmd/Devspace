@@ -9,7 +9,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-spe
 import type { ChatMessage } from "../../../../packages/shared/src";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
 import { clearSpeechSessionOwner, getSpeechSessionOwner, setSpeechSessionOwner } from "../voice/speechSession";
-import { acknowledgeAndroidWakePhrase, addAndroidWakePhraseListener, addAndroidVoiceStateListener, getAndroidBackgroundVoiceStatus, isAndroidBackgroundVoiceSupported, startAndroidBackgroundVoice, stopAndroidBackgroundVoice } from "../../modules/sabi-android-voice/src/SabiAndroidVoice";
+import { acknowledgeAndroidWakePhrase, addAndroidWakePhraseListener, addAndroidVoiceCommandListener, addAndroidVoiceStateListener, consumeAndroidVoiceCommand, getAndroidBackgroundVoiceStatus, isAndroidBackgroundVoiceSupported, startAndroidBackgroundVoice, stopAndroidBackgroundVoice } from "../../modules/sabi-android-voice/src/SabiAndroidVoice";
 import { addIOSAudioInterruptionListener, addIOSAudioRouteChangeListener } from "../../modules/sabi-ios-assistant/src/SabiIOSAssistant";
 
 type ModelDefinition = {
@@ -142,21 +142,38 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     const initialState = getAndroidBackgroundVoiceStatus();
     setAndroidVoiceState(initialState);
     if (initialState === "wake_detected") {
-      setVoiceStatus("“Hey SABI AI” was detected. The microphone has stopped; tap Speak to give your command.");
+      setVoiceStatus("“Hey SABI AI” was detected. The microphone is now capturing your command.");
     } else if (initialState === "offline_unavailable") {
       setVoiceStatus("This phone does not currently have an on-device English speech recognizer. Install its offline speech pack and try again.");
     }
     const wakeSubscription = addAndroidWakePhraseListener(() => {
       setAndroidVoiceState("wake_detected");
-      setVoiceStatus("“Hey SABI AI” detected by the Android background listener. The microphone has stopped; tap Speak to give your command.");
+      setVoiceStatus("“Hey SABI AI” detected. Listening for your command…");
+    });
+    const commandSubscription = addAndroidVoiceCommandListener((event) => {
+      if (appStateRef.current === "active" && event.command.trim()) {
+        void consumeAndroidVoiceCommand().then((saved) => {
+          const command = (saved || event.command).trim();
+          if (!command) return;
+          setDraft(command);
+          if (voiceConversationModeRef.current) {
+            setVoiceStatus("Command captured. Sending it to the offline assistant…");
+            sendVoicePromptRef.current(command);
+          } else {
+            setVoiceStatus("Command captured. Review it and tap Send to offline AI.");
+          }
+        });
+      }
     });
     const stateSubscription = addAndroidVoiceStateListener((event) => {
       setAndroidVoiceState(event.state);
       if (event.state === "listening") setVoiceStatus("Background listening is active using the phone’s on-device speech service. Stop it from this screen or the notification.");
+      if (event.state === "capturing_command") setVoiceStatus("Wake phrase detected. Speak your command now.");
+      if (event.state === "command_captured") setVoiceStatus("Command captured. Open SABI AI to continue.");
       if (event.state === "offline_unavailable") setVoiceStatus("This phone does not currently have an on-device English speech recognizer. Install its offline speech pack and try again.");
       if (event.state === "permission_required") setVoiceStatus("Microphone permission is missing. Allow it in Android Settings, then enable listening again.");
     });
-    return () => { wakeSubscription.remove(); stateSubscription.remove(); };
+    return () => { wakeSubscription.remove(); commandSubscription.remove(); stateSubscription.remove(); };
   }, []);
 
   useEffect(() => {
@@ -246,6 +263,18 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     const subscription = AppState.addEventListener("change", (nextState) => {
       appStateRef.current = nextState;
       setAppIsActive(nextState === "active");
+      if (nextState === "active" && Platform.OS === "android") {
+        void consumeAndroidVoiceCommand().then((command) => {
+          if (!command?.trim()) return;
+          setDraft(command.trim());
+          if (voiceConversationModeRef.current) {
+            setVoiceStatus("Background command received. Sending it to the offline assistant…");
+            sendVoicePromptRef.current(command.trim());
+          } else {
+            setVoiceStatus("Background command received. Review it and tap Send to offline AI.");
+          }
+        });
+      }
       if (nextState !== "active" && voiceSessionRef.current) {
         stopAssistantVoice("Voice session paused because SABI AI is no longer in the foreground. Reopen the app and tap Speak or Hey SABI AI to resume.");
       }
@@ -882,8 +911,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       <TextInput value={draft} onChangeText={setDraft} placeholder="Message SABI AI offline…" multiline style={styles.input} />
       {Platform.OS === "android" ? <View style={styles.diagnosticBox}>
         <Text style={styles.label}>ANDROID BACKGROUND WAKE PHRASE</Text>
-        <Text style={styles.statusLine}>{androidVoiceState === "listening" || androidVoiceState === "starting" ? "Opt-in listener: " + androidVoiceState : androidVoiceState === "wake_detected" ? "Wake phrase detected · open the app and tap Speak" : androidVoiceState === "offline_unavailable" ? "On-device speech recognition is unavailable on this phone." : androidVoiceState === "permission_required" ? "Microphone permission is required." : androidVoiceState === "unavailable" ? "Speech recognition is unavailable." : "Opt-in listener: stopped"}</Text>
-        <Text style={styles.hint}>Android 12 or newer is required for this background listener. It uses the phone's on-device speech recognizer to detect the phrase, not a separate low-power keyword chip. If offline recognition is unavailable, it will not start. The microphone runs only after you enable it and stays visible through Android's foreground-service notification.</Text>
+        <Text style={styles.statusLine}>{androidVoiceState === "listening" || androidVoiceState === "starting" ? "Opt-in listener: " + androidVoiceState : androidVoiceState === "wake_detected" ? "Wake phrase detected · speak your command, then open SABI AI" : androidVoiceState === "offline_unavailable" ? "On-device speech recognition is unavailable on this phone." : androidVoiceState === "permission_required" ? "Microphone permission is required." : androidVoiceState === "unavailable" ? "Speech recognition is unavailable." : "Opt-in listener: stopped"}</Text>
+        <Text style={styles.hint}>Android 12 or newer and an installed offline English speech service are required. After the wake phrase, SABI captures one command and saves it for the app to process when it is open. The listener is visible in Android notifications and can be stopped there.</Text>
         <View style={styles.buttonRow}>
           <TouchableOpacity disabled={androidVoiceState === "listening" || androidVoiceState === "starting"} onPress={() => void enableAndroidBackgroundVoice()} style={styles.primaryButton}>
             <Text style={styles.primaryText}>Enable background listening</Text>
@@ -926,7 +955,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       }} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Voice conversation mode: {voiceConversationMode ? "ON" : "OFF"}</Text>
       </TouchableOpacity>
-      <Text style={styles.hint}>When enabled, SABI sends each spoken message to the offline model, reads the answer aloud, then listens for your next message again while the app stays open. Use End voice conversation to stop both speech playback and the next listening cycle. Android background wake phrase can hand off to foreground listening after you open the app; it does not keep capturing your command in the background.</Text>
+      <Text style={styles.hint}>When enabled, SABI sends captured speech to the offline model and reads replies aloud while the app is active. Android background mode can now capture one command after the wake phrase and hand it to SABI when the app is opened. AI generation and spoken replies still require SABI to be brought to the foreground.</Text>
       <TouchableOpacity onPress={endVoiceConversation} style={styles.diagnosticButton}><Text style={styles.diagnosticButtonText}>End voice conversation</Text></TouchableOpacity>
       <TouchableOpacity onPress={() => setAutoSpeak((current) => !current)} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Automatic voice replies: {autoSpeak ? "ON" : "OFF"}</Text>
