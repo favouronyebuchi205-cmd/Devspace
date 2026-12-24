@@ -51,6 +51,7 @@ const MODELS: ModelDefinition[] = [
 
 const ACTIVE_MODEL_KEY = "sabi.ai.active-model.v1";
 const AUTO_SPEAK_KEY = "sabi.ai.auto-speak.v1";
+const VOICE_CONVERSATION_KEY = "sabi.ai.voice-conversation.v1";
 const MODEL_DOWNLOAD_KEY = "sabi.ai.model-download.v1";
 type ResumableDownload = ReturnType<typeof LegacyFileSystem.createDownloadResumable>;
 type SavedDownload = ReturnType<ResumableDownload["savable"]> & { modelId: string };
@@ -94,6 +95,9 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [wakePhraseMode, setWakePhraseMode] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [autoSpeakLoaded, setAutoSpeakLoaded] = useState(false);
+  const [voiceConversationMode, setVoiceConversationMode] = useState(false);
+  const [voiceConversationLoaded, setVoiceConversationLoaded] = useState(false);
+  const sendVoicePromptRef = useRef<(prompt: string) => void>(() => undefined);
   const [voiceStatus, setVoiceStatus] = useState("Voice input uses on-device speech recognition when supported.");
   const [androidVoiceState, setAndroidVoiceState] = useState("stopped");
   const contextRef = useRef<LlamaContext | null>(null);
@@ -165,6 +169,24 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     if (autoSpeakLoaded) void AsyncStorage.setItem(AUTO_SPEAK_KEY, String(autoSpeak)).catch(() => undefined);
   }, [autoSpeak, autoSpeakLoaded]);
 
+  useEffect(() => {
+    let active = true;
+    void AsyncStorage.getItem(VOICE_CONVERSATION_KEY)
+      .then((value) => {
+        if (!active) return;
+        const enabled = value === "true";
+        setVoiceConversationMode(enabled);
+        if (enabled) setAutoSpeak(true);
+      })
+      .catch(() => undefined)
+      .finally(() => { if (active) setVoiceConversationLoaded(true); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (voiceConversationLoaded) void AsyncStorage.setItem(VOICE_CONVERSATION_KEY, String(voiceConversationMode)).catch(() => undefined);
+  }, [voiceConversationMode, voiceConversationLoaded]);
+
   useSpeechRecognitionEvent("start", () => {
     if (getSpeechSessionOwner() !== "assistant" || !voiceSessionRef.current) return;
     clearVoiceRetry();
@@ -205,13 +227,15 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         setWakePhraseMode(false);
         if (command) { clearVoiceRetry(); voiceSessionRef.current = false; clearSpeechSessionOwner("assistant"); try { ExpoSpeechRecognitionModule.stop(); } catch { /* Recognition may have ended already. */ } }
         setVoiceStatus(command
-          ? "Wake phrase detected. Review your command, then send it to Qwen."
+          ? (voiceConversationMode ? "Wake phrase detected. Sending your command to the offline assistant…" : "Wake phrase detected. Review your command, then send it to Qwen.")
           : "Wake phrase detected. Speak your command now, then tap Stop listening.");
+        if (command && voiceConversationMode) sendVoicePromptRef.current(command);
         return;
       }
       setDraft((current) => current.trim() ? current.trimEnd() + " " + transcript : transcript);
-      setVoiceStatus("Voice captured. Review the text, then send it to Qwen.");
-      if (!wakePhraseMode) stopAssistantVoice("Voice captured. Review the text, then send it to Qwen.");
+      setVoiceStatus(voiceConversationMode ? "Voice captured. Sending to the offline assistant…" : "Voice captured. Review the text, then send it to Qwen.");
+      if (!wakePhraseMode) stopAssistantVoice(voiceConversationMode ? "Voice captured. Sending to the offline assistant…" : "Voice captured. Review the text, then send it to Qwen.");
+      if (!wakePhraseMode && voiceConversationMode) sendVoicePromptRef.current(transcript);
     }
   });
   useEffect(() => {
@@ -652,8 +676,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     setStatus(loadedModelId === activeModel.id ? "Healthy · offline model loaded" : file.exists ? "Model downloaded · not loaded" : "No model available");
   };
 
-  const send = async () => {
-    const prompt = draft.trim();
+  const send = async (voicePrompt?: string) => {
+    const prompt = (voicePrompt ?? draft).trim();
     const context = contextRef.current;
     if (!prompt || generating) return;
     if (!context || loadedModelId !== activeModelId) {
@@ -741,6 +765,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     }
   };
 
+  sendVoicePromptRef.current = (prompt: string) => { void send(prompt); };
+
   return (
     <View style={styles.card}>
       <View style={styles.titleRow}>
@@ -816,7 +842,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       {Platform.OS === "android" ? <View style={styles.diagnosticBox}>
         <Text style={styles.label}>ANDROID BACKGROUND WAKE PHRASE</Text>
         <Text style={styles.statusLine}>{androidVoiceState === "listening" || androidVoiceState === "starting" ? "Opt-in listener: " + androidVoiceState : androidVoiceState === "wake_detected" ? "Wake phrase detected · open the app and tap Speak" : androidVoiceState === "offline_unavailable" ? "On-device speech recognition is unavailable on this phone." : androidVoiceState === "permission_required" ? "Microphone permission is required." : androidVoiceState === "unavailable" ? "Speech recognition is unavailable." : "Opt-in listener: stopped"}</Text>
-        <Text style={styles.hint}>Android 12+ requires the system on-device speech recognizer; older Android versions use the platform recognizer with an offline preference. If on-device recognition is unavailable, background listening will not start. This is speech-recognition-based phrase detection, not a lightweight dedicated keyword-spotting model. The microphone runs only after you enable it and remains visible through Android's foreground-service notification.</Text>
+        <Text style={styles.hint}>Android 12 or newer is required for this background listener. It uses the phone's on-device speech recognizer to detect the phrase, not a separate low-power keyword chip. If offline recognition is unavailable, it will not start. The microphone runs only after you enable it and stays visible through Android's foreground-service notification.</Text>
         <View style={styles.buttonRow}>
           <TouchableOpacity disabled={androidVoiceState === "listening" || androidVoiceState === "starting"} onPress={() => void enableAndroidBackgroundVoice()} style={styles.primaryButton}>
             <Text style={styles.primaryText}>Enable background listening</Text>
@@ -845,6 +871,16 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       {permissionBlocked ? <TouchableOpacity onPress={() => void Linking.openSettings().catch(() => setVoiceStatus("Could not open Settings. Open your phone Settings manually and allow microphone and speech recognition for SABI AI."))} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Open microphone permissions in Settings</Text>
       </TouchableOpacity> : null}
+      <TouchableOpacity onPress={() => {
+        setVoiceConversationMode((current) => {
+          const next = !current;
+          if (next) setAutoSpeak(true);
+          return next;
+        });
+      }} style={styles.diagnosticButton}>
+        <Text style={styles.diagnosticButtonText}>Voice conversation mode: {voiceConversationMode ? "ON" : "OFF"}</Text>
+      </TouchableOpacity>
+      <Text style={styles.hint}>When enabled, SABI sends each captured spoken message to the offline model automatically and reads the answer aloud. Turn it off to review your transcript before sending.</Text>
       <TouchableOpacity onPress={() => setAutoSpeak((current) => !current)} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Automatic voice replies: {autoSpeak ? "ON" : "OFF"}</Text>
       </TouchableOpacity>
