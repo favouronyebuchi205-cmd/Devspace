@@ -54,7 +54,7 @@ class SabiAndroidVoiceModule : Module() {
         throw SecurityException("Microphone permission is required before enabling background listening.")
       }
       if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-        // Android still runs the foreground service; notification visibility may be limited by the OS.
+        throw SecurityException("Notification permission is required so the microphone foreground service remains visible.")
       }
       val intent = Intent(context, SabiVoiceWakeService::class.java).apply {
         action = SabiVoiceWakeService.ACTION_START
