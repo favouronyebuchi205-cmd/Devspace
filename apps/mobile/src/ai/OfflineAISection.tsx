@@ -12,6 +12,7 @@ import { clearSpeechSessionOwner, getSpeechSessionOwner, setSpeechSessionOwner }
 import {
   addBackgroundVoiceCommandListener,
   addBackgroundVoiceStateListener,
+  consumePendingBackgroundVoiceCommand,
   isBackgroundVoiceActive,
   resumeBackgroundVoice,
   speakBackgroundVoice,
@@ -174,13 +175,24 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     const alreadyActive = isBackgroundVoiceActive();
     backgroundVoiceActiveRef.current = alreadyActive;
     setBackgroundVoiceActive(alreadyActive);
-    const commandSubscription = addBackgroundVoiceCommandListener((command) => {
-      const value = command.trim();
-      if (!value) return;
-      setVoiceStatus("Background wake phrase detected. Sending command to the local model…");
-      voiceReplyPendingRef.current = true;
-      submitVoiceCommandRef.current(value);
-    });
+    let consumingPendingCommand = false;
+    const consumeCommand = () => {
+      if (consumingPendingCommand) return;
+      consumingPendingCommand = true;
+      try {
+        const value = consumePendingBackgroundVoiceCommand()?.trim();
+        if (!value) return;
+        setVoiceStatus("Background wake phrase detected. Sending the saved command to the local model…");
+        voiceReplyPendingRef.current = true;
+        submitVoiceCommandRef.current(value);
+      } finally {
+        consumingPendingCommand = false;
+      }
+    };
+    const commandSubscription = addBackgroundVoiceCommandListener(consumeCommand);
+    // The native service stores the command before broadcasting. Drain it when
+    // the app returns to the foreground in case the JS event loop was suspended.
+    consumeCommand();
     const stateSubscription = addBackgroundVoiceStateListener((state, detail) => {
       const active = state === "listening" || state === "awake" || state === "command_received" || state === "speech_unavailable" || state === "speech_initializing" || state === "language_fallback";
       backgroundVoiceActiveRef.current = active;
@@ -349,6 +361,14 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       if (nextState !== "active") {
         // Do not let spoken replies continue after SABI leaves the foreground.
         void Speech.stop();
+      } else if (backgroundVoiceActiveRef.current) {
+        // Recover a captured background command after Android resumes the JS runtime.
+        const pendingCommand = consumePendingBackgroundVoiceCommand()?.trim();
+        if (pendingCommand) {
+          setVoiceStatus("Recovered a background voice command. Sending it to the local model…");
+          voiceReplyPendingRef.current = true;
+          submitVoiceCommandRef.current(pendingCommand);
+        }
       }
       if (nextState !== "active" && getSpeechSessionOwner() === "assistant") {
         ExpoSpeechRecognitionModule.stop();
