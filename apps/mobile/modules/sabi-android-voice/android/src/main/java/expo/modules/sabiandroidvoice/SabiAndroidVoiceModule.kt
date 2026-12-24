@@ -75,6 +75,11 @@ class SabiAndroidVoiceModule : Module() {
 
     Function("isSupported") { Build.VERSION.SDK_INT >= Build.VERSION_CODES.O }
 
+    Function("getStatus") {
+      val context = appContext.reactContext ?: return@Function "unavailable"
+      context.getSharedPreferences("sabi_voice_listener", Context.MODE_PRIVATE).getString("state", "stopped") ?: "stopped"
+    }
+
     OnDestroy {
       val context = appContext.reactContext
       try {
