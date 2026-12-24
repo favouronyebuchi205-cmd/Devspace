@@ -382,8 +382,16 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       if (nextState !== "active") {
         // Do not let spoken replies continue after SABI leaves the foreground.
         void Speech.stop();
-      } else if (backgroundVoiceActiveRef.current) {
-        // Recover a captured background command after Android resumes the JS runtime.
+      } else {
+        // Reconcile the native service after Android resumes the app. The service
+        // may have been stopped by the notification action or reclaimed by the OS.
+        const nativeVoiceActive = Platform.OS === "android" && isBackgroundVoiceActive();
+        backgroundVoiceActiveRef.current = nativeVoiceActive;
+        setBackgroundVoiceActive(nativeVoiceActive);
+
+        // Drain the durable native command queue even if Android stopped the
+        // microphone service after capture. This prevents a captured command
+        // from being stranded behind a stale JS "active" flag.
         const pendingCommand = consumePendingBackgroundVoiceCommand()?.trim();
         if (pendingCommand) {
           handleBackgroundVoiceCommand(pendingCommand);
