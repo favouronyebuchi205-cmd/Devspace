@@ -2,7 +2,7 @@ name: SABI AI feature validation
 
 on:
   push:
-    branches: [main, mobile-first-sabi]
+    branches: [main, mobile-first-sabi, sabi-offline-model-integrity]
     paths:
       - "apps/mobile/**"
       - "packages/**"
@@ -20,8 +20,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sabi-feature-validation-v3-${{ github.ref }}
-  cancel-in-progress: true
+  group: sabi-feature-validation-${{ github.sha }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -82,15 +82,16 @@ jobs:
           npm exec --workspace @sabi/mobile -- expo prebuild --platform ios
       - name: Build iOS app for simulator
         run: |
-          PROJECT=$(find apps/mobile/ios -maxdepth 2 -name "*.xcodeproj" -print -quit)
-          test -n "$PROJECT"
-          xcodebuild -list -project "$PROJECT"
-          SCHEME=$(xcodebuild -list -project "$PROJECT" | awk '/Schemes:/ {getline; gsub(/^[[:space:]]+/, ""); print; exit}')
+          WORKSPACE=$(find apps/mobile/ios -maxdepth 2 -name "*.xcworkspace" -print -quit)
+          test -n "$WORKSPACE"
+          xcodebuild -list -workspace "$WORKSPACE"
+          SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" | awk '/Schemes:/ {getline; gsub(/^[[:space:]]+/, ""); print; exit}')
           test -n "$SCHEME"
-          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
       - name: Build ReplayKit broadcast extension for simulator
         run: |
-          PROJECT=$(find apps/mobile/ios -maxdepth 2 -name "*.xcodeproj" -print -quit)
+          PROJECT=$(find apps/mobile/ios -maxdepth 3 -name "*.xcodeproj" -print -quit)
+          test -n "$PROJECT"
           xcodebuild -project "$PROJECT" -target "SabiScreenBroadcast" -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
 
   android-debug-build:

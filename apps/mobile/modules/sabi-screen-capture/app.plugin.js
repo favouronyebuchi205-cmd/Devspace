@@ -91,6 +91,9 @@ includeBuild(expoAutolinking.reactNativeGradlePlugin)
     const required = [
       "android.permission.FOREGROUND_SERVICE",
       "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+      "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+      "android.permission.RECORD_AUDIO",
+      "android.permission.WAKE_LOCK",
       "android.permission.POST_NOTIFICATIONS"
     ];
     for (const name of required) {
@@ -119,6 +122,17 @@ includeBuild(expoAutolinking.reactNativeGradlePlugin)
     const application = manifest.application?.[0];
     if (!application) throw new Error("SABI screen capture requires an Android application manifest.");
     application.service = application.service ?? [];
+    const voiceServiceName = "expo.modules.sabiscreencapture.SabiBackgroundVoiceService";
+    if (!application.service.some((item) => item.$?.["android:name"] === voiceServiceName)) {
+      application.service.push({
+        $: {
+          "android:name": voiceServiceName,
+          "android:exported": "false",
+          "android:foregroundServiceType": "microphone"
+        }
+      });
+    }
+
     const serviceName = "expo.modules.sabiscreencapture.ScreenCaptureService";
     if (!application.service.some((item) => item.$?.["android:name"] === serviceName)) {
       application.service.push({

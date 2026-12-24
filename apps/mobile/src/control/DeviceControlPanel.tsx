@@ -144,6 +144,7 @@ export default function DeviceControlPanel({ permissionEnabled, messagingEnabled
 
   const typeText = (value = text) => {
     if (!value.trim()) return;
+    if (value.length > 2000) { setMessage("Text entry is limited to 2,000 characters."); return; }
     Alert.alert("Confirm text entry", "SABI AI will insert this text into the currently focused field in the app you are using. Check the destination before continuing.", [
       { text: "Cancel", style: "cancel" },
       { text: "Insert text", onPress: () => {
@@ -191,7 +192,17 @@ export default function DeviceControlPanel({ permissionEnabled, messagingEnabled
       telegram: "org.telegram.messenger",
       "youtube": "com.google.android.youtube",
       chrome: "com.android.chrome",
-      messages: "com.google.android.apps.messaging"
+      messages: "com.google.android.apps.messaging",
+      gmail: "com.google.android.gm",
+      maps: "com.google.android.apps.maps",
+      "play store": "com.android.vending",
+      photos: "com.google.android.apps.photos",
+      gallery: "com.miui.gallery",
+      camera: "com.android.camera",
+      calculator: "com.google.android.calculator",
+      files: "com.google.android.documentsui",
+      clock: "com.google.android.deskclock",
+      calendar: "com.google.android.calendar"
     };
     if (normalized.startsWith("open ")) {
       const appName = normalized.slice(5).trim();
@@ -212,11 +223,11 @@ export default function DeviceControlPanel({ permissionEnabled, messagingEnabled
       const splitAt = draft.indexOf(" ");
       const phone = splitAt > 0 ? draft.slice(0, splitAt).replace(/[^0-9+]/g, "") : "";
       const body = splitAt > 0 ? draft.slice(splitAt + 1).trim() : "";
-      if (!/[0-9]/.test(phone) || !body) {
-        setMessage("Say “message contact” to choose a contact, or say “message [phone number] [message text]”.");
+      if (!/^\+?[0-9]{5,20}$/.test(phone) || !body || body.length > 2000) {
+        setMessage("Use “message [valid phone number] [message text]”. Message drafts are limited to 2,000 characters.");
         return;
       }
-      Alert.alert("Open SMS composer", `Create an SMS draft to ${phone}? SABI AI will not send it.`, [
+      Alert.alert("Review SMS draft", "Recipient: " + phone + "\n\nMessage:\n" + body + "\n\nSABI AI will open your SMS app but will not send this message.", [
         { text: "Cancel", style: "cancel" },
         { text: "Open composer", onPress: () => {
           void Linking.openURL("sms:" + encodeURIComponent(phone) + "?body=" + encodeURIComponent(body))
@@ -228,7 +239,7 @@ export default function DeviceControlPanel({ permissionEnabled, messagingEnabled
     }
     if (normalized.startsWith("call ")) {
       const phone = command.slice(5).trim().replace(/[^0-9+]/g, "");
-      if (!/[0-9]/.test(phone)) { setMessage("Say “call contact” to choose a saved contact, or say “call” followed by a phone number."); return; }
+      if (!/^\+?[0-9]{5,20}$/.test(phone)) { setMessage("Say “call contact” to choose a saved contact, or say “call” followed by a valid phone number."); return; }
       Alert.alert("Open dialer", `Open the dialer for ${phone}?`, [
         { text: "Cancel", style: "cancel" },
         { text: "Open dialer", onPress: () => {
@@ -282,6 +293,24 @@ export default function DeviceControlPanel({ permissionEnabled, messagingEnabled
   useEffect(() => {
     if (!permissionEnabled && voiceCommandListening) stopVoiceCommand();
   }, [permissionEnabled, voiceCommandListening]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState !== "active" && getSpeechSessionOwner() === "device") {
+        ExpoSpeechRecognitionModule.stop();
+        clearSpeechSessionOwner("device");
+        setVoiceCommandListening(false);
+        setMessage("Device voice listening stopped because SABI AI left the foreground.");
+      }
+    });
+    return () => {
+      subscription.remove();
+      if (getSpeechSessionOwner() === "device") {
+        ExpoSpeechRecognitionModule.stop();
+        clearSpeechSessionOwner("device");
+      }
+    };
+  }, []);
 
   const startVoiceCommand = async () => {
     if (getSpeechSessionOwner() !== null) { setMessage("Another voice session is active. Stop it before starting device commands."); return; }

@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.provider.ContactsContract
 import android.service.notification.NotificationListenerService
 import android.text.TextUtils
+import org.json.JSONArray
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -24,24 +25,120 @@ class SabiDeviceControlModule : Module() {
   private var notificationReceiver: BroadcastReceiver? = null
   override fun definition() = ModuleDefinition {
     Name("SabiDeviceControl")
-    Events("onMessageNotificationsUpdated")
+    Events("onMessageNotificationsUpdated", "onBackgroundVoiceCommandAvailable", "onBackgroundVoiceState")
 
     OnCreate {
       val context = appContext.reactContext
       if (context != null) {
         val receiver = object : BroadcastReceiver() {
           override fun onReceive(context: Context?, intent: Intent?) {
-            this@SabiDeviceControlModule.sendEvent("onMessageNotificationsUpdated")
+            when (intent?.action) {
+              SabiNotificationListenerService.ACTION_UPDATED ->
+                this@SabiDeviceControlModule.sendEvent("onMessageNotificationsUpdated")
+              SabiBackgroundVoiceService.ACTION_COMMAND ->
+                this@SabiDeviceControlModule.sendEvent("onBackgroundVoiceCommandAvailable")
+              SabiBackgroundVoiceService.ACTION_STATE ->
+                this@SabiDeviceControlModule.sendEvent(
+                  "onBackgroundVoiceState",
+                  mapOf(
+                    "state" to (intent.getStringExtra(SabiBackgroundVoiceService.EXTRA_STATE) ?: "unknown"),
+                    "detail" to (intent.getStringExtra(SabiBackgroundVoiceService.EXTRA_DETAIL) ?: "")
+                  )
+                )
+            }
           }
         }
         notificationReceiver = receiver
-        val filter = IntentFilter(SabiNotificationListenerService.ACTION_UPDATED)
+        val filter = IntentFilter().apply {
+          addAction(SabiNotificationListenerService.ACTION_UPDATED)
+          addAction(SabiBackgroundVoiceService.ACTION_COMMAND)
+          addAction(SabiBackgroundVoiceService.ACTION_STATE)
+        }
         if (Build.VERSION.SDK_INT >= 33) {
           context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
           context.registerReceiver(receiver, filter)
         }
       }
+    }
+
+    Function("isBackgroundVoiceActive") { SabiBackgroundVoiceService.serviceActive }
+
+    Function("consumePendingBackgroundVoiceCommand") {
+      val context = appContext.reactContext ?: return@Function null
+      val preferences = context.getSharedPreferences(SabiBackgroundVoiceService.PENDING_COMMAND_PREFS, Context.MODE_PRIVATE)
+      synchronized(preferences) {
+        val now = System.currentTimeMillis()
+        val raw = preferences.getString(SabiBackgroundVoiceService.PENDING_COMMAND_QUEUE_KEY, "[]") ?: "[]"
+        val queue = try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+        val remaining = JSONArray()
+        var nextCommand: String? = null
+        for (index in 0 until queue.length()) {
+          val item = queue.optJSONObject(index) ?: continue
+          val command = item.optString("command").trim()
+          val capturedAt = item.optLong("capturedAt", 0L)
+          if (command.isBlank() || capturedAt <= 0L || now - capturedAt > 600_000L) continue
+          if (nextCommand == null) nextCommand = command else remaining.put(item)
+        }
+        val legacyCommand = preferences.getString(SabiBackgroundVoiceService.PENDING_COMMAND_KEY, null)
+        val legacyTime = preferences.getLong(SabiBackgroundVoiceService.PENDING_COMMAND_TIME_KEY, 0L)
+        if (nextCommand == null && !legacyCommand.isNullOrBlank() && legacyTime > 0L && now - legacyTime <= 600_000L) {
+          nextCommand = legacyCommand
+        }
+        preferences.edit()
+          .putString(SabiBackgroundVoiceService.PENDING_COMMAND_QUEUE_KEY, remaining.toString())
+          .remove(SabiBackgroundVoiceService.PENDING_COMMAND_KEY)
+          .remove(SabiBackgroundVoiceService.PENDING_COMMAND_TIME_KEY)
+          .commit()
+        if (remaining.length() > 0) {
+          context.sendBroadcast(Intent(SabiBackgroundVoiceService.ACTION_COMMAND).setPackage(context.packageName))
+        }
+        nextCommand
+      }
+    }
+
+    AsyncFunction("startBackgroundVoice") { speechLanguageTag: String, outputLanguageTag: String ->
+      val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
+      if (Build.VERSION.SDK_INT >= 23 &&
+        context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED
+      ) {
+        throw Exception("Grant microphone permission in SABI AI before enabling background voice.")
+      }
+      val supportedTag = Regex("^(en|ha|yo|ig)(-[A-Za-z]{2})?$")
+      val safeSpeechLanguage = if (speechLanguageTag.matches(supportedTag)) speechLanguageTag else "en-US"
+      val safeOutputLanguage = if (outputLanguageTag.matches(supportedTag)) outputLanguageTag else safeSpeechLanguage
+      val intent = Intent(context, SabiBackgroundVoiceService::class.java)
+        .setAction(SabiBackgroundVoiceService.ACTION_START)
+        .putExtra(SabiBackgroundVoiceService.EXTRA_LANGUAGE, safeSpeechLanguage)
+        .putExtra(SabiBackgroundVoiceService.EXTRA_TTS_LANGUAGE, safeOutputLanguage)
+      if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
+      true
+    }
+
+    AsyncFunction("stopBackgroundVoice") {
+      val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
+      context.startService(Intent(context, SabiBackgroundVoiceService::class.java).setAction(SabiBackgroundVoiceService.ACTION_STOP))
+      true
+    }
+
+    AsyncFunction("resumeBackgroundVoice") {
+      val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
+      if (!SabiBackgroundVoiceService.serviceActive) throw Exception("Background voice service is not active. Enable background wake again.")
+      val intent = Intent(context, SabiBackgroundVoiceService::class.java).setAction(SabiBackgroundVoiceService.ACTION_RESUME)
+      if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
+      true
+    }
+
+    AsyncFunction("speakBackgroundVoice") { text: String, languageTag: String ->
+      if (text.isBlank() || text.length > 2500) throw Exception("Speech text is empty or too long.")
+      val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
+      if (!SabiBackgroundVoiceService.serviceActive) throw Exception("Background voice service is not active. Re-enable background wake before speaking.")
+      val intent = Intent(context, SabiBackgroundVoiceService::class.java)
+        .setAction(SabiBackgroundVoiceService.ACTION_SPEAK)
+        .putExtra(SabiBackgroundVoiceService.EXTRA_SPEAK_TEXT, text)
+        .putExtra(SabiBackgroundVoiceService.EXTRA_LANGUAGE, if (languageTag.matches(Regex("^(en|ha|yo|ig)(-[A-Za-z]{2})?$"))) languageTag else "en-US")
+      if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
+      true
     }
 
     AsyncFunction("openAccessibilitySettings") {

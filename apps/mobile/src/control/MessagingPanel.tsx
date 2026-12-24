@@ -18,6 +18,7 @@ export default function MessagingPanel({ permissionEnabled, onAudit }: Props) {
   const [items, setItems] = useState<MessageNotification[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [status, setStatus] = useState("");
+  const [replyingKey, setReplyingKey] = useState<string | null>(null);
 
   const refresh = useCallback(() => {
     const enabled = isDeviceControlAvailable && isNotificationAccessEnabled();
@@ -27,13 +28,13 @@ export default function MessagingPanel({ permissionEnabled, onAudit }: Props) {
 
   useEffect(() => {
     setMessagingProcessingEnabled(permissionEnabled && Platform.OS === "android");
-    if (!permissionEnabled) setItems([]);
+    if (!permissionEnabled) { setItems([]); setDrafts({}); setReplyingKey(null); setStatus("Messaging access disabled; previews and unsent drafts cleared."); }
   }, [permissionEnabled]);
 
   useEffect(() => {
     refresh();
     const appStateSub = AppState.addEventListener("change", (state) => {
-      if (state === "active") refresh();
+      if (state === "active") refresh(); else { setItems([]); setDrafts({}); setReplyingKey(null); }
     });
     const notificationSub = addMessageNotificationListener(refresh);
     return () => { appStateSub.remove(); notificationSub.remove(); };
@@ -56,17 +57,21 @@ export default function MessagingPanel({ permissionEnabled, onAudit }: Props) {
       return;
     }
     if (!draft.trim()) return;
+    if (draft.length > 2000) { setStatus("Replies are limited to 2,000 characters."); return; }
+    if (replyingKey) return;
     Alert.alert("Confirm message reply", `Send this reply to ${item.title} using the notification's supported reply action?`, [
       { text: "Cancel", style: "cancel" },
       { text: "Send reply", onPress: () => {
-        void replyToNotification(item.key, draft)
+        setReplyingKey(item.key);
+        void replyToNotification(item.key, draft.trim())
           .then((ok) => {
             setStatus(ok ? "Reply submitted to the messaging app." : "The messaging app did not accept this quick reply.");
             onAudit?.(ok ? "Message reply submitted" : "Message reply failed", item.packageName + " · reply text not logged");
             if (ok) setDrafts((current) => ({ ...current, [item.key]: "" }));
             refresh();
           })
-          .catch((error) => setStatus(error instanceof Error ? error.message : "Reply failed."));
+          .catch((error) => setStatus(error instanceof Error ? error.message : "Reply failed."))
+          .finally(() => setReplyingKey(null));
       } }
     ]);
   };
@@ -102,10 +107,12 @@ export default function MessagingPanel({ permissionEnabled, onAudit }: Props) {
                     value={drafts[item.key] ?? ""}
                     onChangeText={(value) => setDrafts((current) => ({ ...current, [item.key]: value }))}
                     placeholder="Write a reply…"
+                    maxLength={2000}
+                    editable={replyingKey !== item.key}
                     style={styles.input}
                   />
-                  <TouchableOpacity style={styles.replyButton} onPress={() => sendReply(item)}>
-                    <Text style={styles.replyText}>Confirm and reply</Text>
+                  <TouchableOpacity style={styles.replyButton} disabled={replyingKey !== null} onPress={() => sendReply(item)}>
+                    <Text style={styles.replyText}>{replyingKey === item.key ? "Sending…" : "Confirm and reply"}</Text>
                   </TouchableOpacity>
                 </>
               ) : <Text style={styles.notice}>No quick-reply action is available for this notification.</Text>}

@@ -64,7 +64,7 @@ export default function IOSScreenCapturePanel({ permissionEnabled, onText }: Pro
     }
     Alert.alert(
       "Start iOS screen understanding",
-      "ReplayKit will ask for system approval. This initial integration processes SABI AI's foreground app screen only; system-wide sharing of other apps requires a separate Broadcast Upload Extension.",
+      "ReplayKit will ask for system approval. This button captures SABI AI's foreground screen only. To share other apps system-wide, use the broadcast picker above; its extension performs OCR locally.",
       [
         { text: "Cancel", style: "cancel" },
         { text: "Continue", onPress: () => {

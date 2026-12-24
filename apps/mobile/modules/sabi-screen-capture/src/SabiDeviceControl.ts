@@ -2,6 +2,12 @@ import { Platform } from "react-native";
 import { EventEmitter, requireNativeModule } from "expo-modules-core";
 
 type NativeDeviceControl = {
+  isBackgroundVoiceActive(): boolean;
+  consumePendingBackgroundVoiceCommand(): string | null;
+  startBackgroundVoice(speechLanguageTag: string, outputLanguageTag: string): Promise<boolean>;
+  stopBackgroundVoice(): Promise<boolean>;
+  speakBackgroundVoice(text: string, languageTag: string): Promise<boolean>;
+  resumeBackgroundVoice(): Promise<boolean>;
   openAccessibilitySettings(): Promise<boolean>;
   isAccessibilityEnabled(): boolean;
   performGlobalAction(action: "back" | "home" | "recents" | "notifications" | "quick_settings"): Promise<boolean>;
@@ -36,6 +42,8 @@ if (Platform.OS === "android") {
 
 type MessageEvents = {
   addListener(eventName: "onMessageNotificationsUpdated", listener: () => void): { remove(): void };
+  addListener(eventName: "onBackgroundVoiceCommandAvailable", listener: () => void): { remove(): void };
+  addListener(eventName: "onBackgroundVoiceState", listener: (event: { state: string; detail: string }) => void): { remove(): void };
 };
 const emitter = native
   ? new EventEmitter(native as never) as unknown as MessageEvents
@@ -45,6 +53,43 @@ export function addMessageNotificationListener(listener: () => void) {
   return emitter?.addListener("onMessageNotificationsUpdated", listener) ?? { remove() {} };
 }
 
+
+export function addBackgroundVoiceCommandListener(listener: () => void) {
+  return emitter?.addListener("onBackgroundVoiceCommandAvailable", listener) ?? { remove() {} };
+}
+
+export function consumePendingBackgroundVoiceCommand(): string | null {
+  return native?.consumePendingBackgroundVoiceCommand() ?? null;
+}
+
+export function addBackgroundVoiceStateListener(listener: (state: string, detail: string) => void) {
+  return emitter?.addListener("onBackgroundVoiceState", (event) => listener(event.state, event.detail)) ?? { remove() {} };
+}
+
+export function isBackgroundVoiceActive(): boolean {
+  return native?.isBackgroundVoiceActive() ?? false;
+}
+
+export async function startBackgroundVoice(speechLanguageTag = "en-US", outputLanguageTag = speechLanguageTag): Promise<boolean> {
+  if (!native) throw new Error("Background voice requires the installed Android native build.");
+  return native.startBackgroundVoice(speechLanguageTag, outputLanguageTag);
+}
+
+export async function stopBackgroundVoice(): Promise<boolean> {
+  if (!native) throw new Error("Background voice requires the installed Android native build.");
+  return native.stopBackgroundVoice();
+}
+
+export async function resumeBackgroundVoice(): Promise<boolean> {
+  if (!native) throw new Error("Background voice requires the installed Android native build.");
+  return native.resumeBackgroundVoice();
+}
+
+export async function speakBackgroundVoice(text: string, languageTag = "en-US"): Promise<boolean> {
+  if (!native) throw new Error("Background voice output requires the installed Android native build.");
+  if (!text.trim() || text.length > 2500) throw new Error("Speech text is empty or too long.");
+  return native.speakBackgroundVoice(text, languageTag);
+}
 
 export const isDeviceControlAvailable = Platform.OS === "android" && native !== null;
 

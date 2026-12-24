@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Alert, Linking, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert, Linking, Platform, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
 import type { PermissionScope } from "../../../../packages/shared/src";
@@ -11,12 +11,14 @@ import SandboxRunnerPanel from "./SandboxRunnerPanel";
 import IOSScreenCapturePanel from "./IOSScreenCapturePanel";
 import SiriAssistantPanel from "./SiriAssistantPanel";
 import LocalAgentPanel from "./LocalAgentPanel";
+import { stopBackgroundVoice } from "../../modules/sabi-screen-capture/src/SabiDeviceControl";
 
 type Props = {
   files: SandboxFile[];
   onApplyProposal: (path: string, content: string) => void;
   onModeChange: (mode: string) => void;
   onScreenText: (text: string) => void;
+  onWorkspaceReadPermissionChange?: (enabled: boolean) => void;
 };
 
 type LogEntry = { id: string; at: number; event: string; detail: string };
@@ -27,7 +29,7 @@ const PERMISSIONS: { scope: PermissionScope; label: string; detail: string }[] =
   { scope: "write_files", label: "Write workspace files", detail: "Changes still require an individually approved development proposal." },
   { scope: "device_actions", label: "Direct device control", detail: "Allow optional Android Accessibility actions such as app launch, navigation, taps and focused text entry. Each action still needs confirmation." },
   { scope: "messaging", label: "Supported message notifications and replies", detail: "Allow SABI to process supported Android messaging notifications and offer confirmed quick replies. You can revoke this separately in Android Settings." },
-  { scope: "screen_access", label: "Screen understanding consent", detail: "Allow user-started Android MediaProjection or iOS ReplayKit capture. The iOS implementation currently captures SABI AI foreground content only." },
+  { scope: "screen_access", label: "Screen understanding consent", detail: "Allow user-started Android MediaProjection or iOS ReplayKit capture. iOS system-wide sharing uses the Broadcast Upload Extension and Apple's approval; the in-app fallback captures SABI AI only." },
   { scope: "run_local_code", label: "Run local JavaScript", detail: "Allow small JavaScript files to run in a restricted WebView frame. This is not yet a hardened hostile-code container." }
 ];
 
@@ -37,10 +39,15 @@ const AGENTS = [
   { id: "research", name: "Research analyst", description: "Organises local notes and explains what can be established offline." },
   { id: "developer", name: "Developer agent", description: "Reviews selected workspace code and proposes changes." },
   { id: "writer", name: "Writing assistant", description: "Drafts, rewrites and structures content." },
-  { id: "planner", name: "Planning agent", description: "Breaks goals into steps, checklists and milestones." }
+  { id: "planner", name: "Planning agent", description: "Breaks goals into steps, checklists and milestones." },
+  { id: "tutor", name: "Learning tutor", description: "Teaches a topic step by step, checks understanding and gives practice." },
+  { id: "analyst", name: "Data analyst", description: "Explains supplied tables, numbers, trends and assumptions." },
+  { id: "device", name: "Device assistant", description: "Plans phone actions and asks before any sensitive action." },
+  { id: "screen", name: "Screen assistant", description: "Explains user-approved screen text and suggests next steps." },
+  { id: "memory", name: "Memory assistant", description: "Uses only user-approved local memory and helps organise it." }
 ];
 
-export default function AssistantControlCenter({ files, onApplyProposal, onModeChange, onScreenText }: Props) {
+export default function AssistantControlCenter({ files, onApplyProposal, onModeChange, onScreenText, onWorkspaceReadPermissionChange }: Props) {
   const [grants, setGrants] = useState<Partial<Record<PermissionScope, boolean>>>({});
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [proposals, setProposals] = useState<Proposal[]>([]);
@@ -60,16 +67,35 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
       if (raw) {
         try {
           const saved = JSON.parse(raw) as { grants?: Partial<Record<PermissionScope, boolean>>; logs?: LogEntry[]; proposals?: Proposal[]; mode?: string };
-          setGrants(saved.grants ?? {});
-          setLogs(saved.logs ?? []);
-          setProposals(saved.proposals ?? []);
-          if (saved.mode) { setMode(saved.mode); onModeChange(saved.mode); }
+          const safeGrants = Object.fromEntries(
+            Object.entries(saved.grants ?? {}).filter(([scope, value]) =>
+              PERMISSIONS.some((permission) => permission.scope === scope) && typeof value === "boolean"
+            )
+          ) as Partial<Record<PermissionScope, boolean>>;
+          const safeLogs = Array.isArray(saved.logs) ? saved.logs.filter((entry) =>
+            entry && typeof entry.id === "string" && Number.isFinite(entry.at) &&
+            typeof entry.event === "string" && typeof entry.detail === "string"
+          ).slice(0, 100) : [];
+          const safeProposals = Array.isArray(saved.proposals) ? saved.proposals.filter((proposal) =>
+            proposal && typeof proposal.id === "string" && typeof proposal.path === "string" &&
+            typeof proposal.content === "string" && typeof proposal.note === "string" &&
+            ["pending", "approved", "rejected", "applied"].includes(proposal.status) &&
+            Number.isFinite(proposal.createdAt)
+          ) : [];
+          setGrants(safeGrants);
+          onWorkspaceReadPermissionChange?.(!!safeGrants.read_files);
+          setLogs(safeLogs);
+          setProposals(safeProposals);
+          if (saved.mode && AGENTS.some((agent) => agent.id === saved.mode)) {
+            setMode(saved.mode);
+            onModeChange(saved.mode);
+          }
         } catch { /* Keep safe defaults when local state is corrupt. */ }
       }
       setLoaded(true);
     }).catch(() => setLoaded(true));
     return () => { active = false; };
-  }, [onModeChange]);
+  }, [onModeChange, onWorkspaceReadPermissionChange]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -80,8 +106,25 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
     setLogs((current) => [{ id: String(Date.now()) + Math.random().toString(16).slice(2), at: Date.now(), event, detail }, ...current].slice(0, 100));
   };
 
+  const exportActivity = async () => {
+    try {
+      const report = {
+        format: "sabi-security-activity",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        permissions: Object.fromEntries(PERMISSIONS.map(({ scope }) => [scope, !!grants[scope]])),
+        events: logs.map(({ at, event, detail }) => ({ at: new Date(at).toISOString(), event, detail }))
+      };
+      await Share.share({ title: "SABI AI security activity", message: JSON.stringify(report, null, 2) });
+      record("Activity history exported", "Local security report shared by user");
+    } catch (error) {
+      record("Activity export failed", error instanceof Error ? error.message : "Unable to export activity");
+    }
+  };
+
   const togglePermission = (scope: PermissionScope, enabled: boolean) => {
     setGrants((current) => ({ ...current, [scope]: enabled }));
+    if (scope === "read_files") onWorkspaceReadPermissionChange?.(enabled);
     record(enabled ? "Permission granted" : "Permission revoked", scope);
   };
 
@@ -128,9 +171,9 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
 
   const matchingFiles = useMemo(() => {
     const query = researchQuery.trim().toLowerCase();
-    if (!query) return [];
+    if (!grants.read_files || !query) return [];
     return files.filter((file) => (file.path + "\n" + file.content).toLowerCase().includes(query)).slice(0, 8);
-  }, [files, researchQuery]);
+  }, [files, researchQuery, grants.read_files]);
 
   const createProposal = () => {
     if (!proposalPath.trim() || !proposalContent.trim()) {
@@ -197,6 +240,25 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
         </View>
       ))}
 
+      <TouchableOpacity
+        style={styles.revokeAll}
+        onPress={() => Alert.alert(
+          "Revoke all SABI permissions?",
+          "This turns off every SABI permission in this app, including file access, messaging, screen understanding, device actions and local code execution. Android/iOS system permissions may also need to be revoked in system Settings.",
+          [
+            { text: "Cancel", style: "cancel" },
+            { text: "Revoke all", style: "destructive", onPress: () => {
+              setGrants({});
+              onWorkspaceReadPermissionChange?.(false);
+              void stopBackgroundVoice().catch(() => undefined);
+              record("All SABI permissions revoked", "Every in-app permission scope was disabled; background microphone listening was stopped");
+            } }
+          ]
+        )}
+      >
+        <Text style={styles.revokeAllText}>Revoke all SABI permissions</Text>
+      </TouchableOpacity>
+
       <Text style={styles.section}>DIRECT DEVICE CONTROL</Text>
       <DeviceControlPanel permissionEnabled={!!grants.device_actions} messagingEnabled={!!grants.messaging} onAudit={record} />
 
@@ -235,7 +297,7 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
       <Text style={styles.section}>OFFLINE RESEARCH</Text>
       <Text style={styles.optionDetail}>Searches files already in your local DevSpace workspace. This is not internet research.</Text>
       <TextInput value={researchQuery} onChangeText={setResearchQuery} placeholder="Search local project files…" style={styles.input} />
-      {researchQuery.trim() ? matchingFiles.length ? matchingFiles.map((file) => (
+      {researchQuery.trim() && !grants.read_files ? <Text style={styles.optionDetail}>Enable Read workspace files in Privacy & Permissions to search local project content.</Text> : researchQuery.trim() ? matchingFiles.length ? matchingFiles.map((file) => (
         <View key={file.path} style={styles.result}>
           <Text style={styles.optionTitle}>{file.path}</Text>
           <Text style={styles.optionDetail}>{file.content.slice(0, 220).replace(/\n/g, " ")}</Text>
@@ -272,7 +334,7 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
           <Text style={styles.optionDetail}>{entry.detail} · {new Date(entry.at).toLocaleString()}</Text>
         </View>
       )) : <Text style={styles.optionDetail}>No activity recorded yet.</Text>}
-      <TouchableOpacity onPress={() => Alert.alert("Clear activity history?", "This only clears the local audit log.", [{ text: "Cancel", style: "cancel" }, { text: "Clear", style: "destructive", onPress: () => setLogs([]) }])} style={styles.clear}><Text style={styles.rejectText}>Clear activity history</Text></TouchableOpacity>
+      <View style={styles.actionRow}><TouchableOpacity onPress={() => void exportActivity()} style={styles.primary}><Text style={styles.primaryText}>Export security report</Text></TouchableOpacity><TouchableOpacity onPress={() => Alert.alert("Clear activity history?", "This only clears the local audit log.", [{ text: "Cancel", style: "cancel" }, { text: "Clear", style: "destructive", onPress: () => setLogs([]) }])} style={styles.clear}><Text style={styles.rejectText}>Clear history</Text></TouchableOpacity></View>
     </View>
   );
 }
@@ -311,5 +373,7 @@ const styles = StyleSheet.create({
   capabilityTitle: { color: "#30425A", fontSize: 10, fontWeight: "800", flex: 1 },
   capabilityState: { color: "#7C899B", fontSize: 8, fontWeight: "800" },
   capabilityNext: { color: "#5375A4", fontSize: 9, lineHeight: 14, marginTop: 6 },
-  clear: { alignSelf: "flex-start", paddingVertical: 10 }
+  clear: { alignSelf: "flex-start", paddingVertical: 10 },
+  revokeAll: { alignSelf: "flex-start", borderWidth: 1, borderColor: "#E3B9B9", backgroundColor: "#FFF8F8", borderRadius: 8, paddingHorizontal: 11, paddingVertical: 9, marginTop: 10 },
+  revokeAllText: { color: "#A04B4B", fontSize: 9, fontWeight: "800" }
 });

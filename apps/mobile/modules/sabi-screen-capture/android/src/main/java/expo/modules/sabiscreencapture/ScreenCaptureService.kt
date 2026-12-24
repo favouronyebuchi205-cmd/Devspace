@@ -111,6 +111,7 @@ class ScreenCaptureService : Service() {
       return
     }
     var bitmap: Bitmap? = null
+    var padded: Bitmap? = null
     try {
       val plane = image.planes.firstOrNull() ?: return
       val buffer = plane.buffer
@@ -118,14 +119,15 @@ class ScreenCaptureService : Service() {
       val rowStride = plane.rowStride
       val rowPadding = rowStride - pixelStride * image.width
       val paddedWidth = image.width + rowPadding / pixelStride
-      val padded = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
-      padded.copyPixelsFromBuffer(buffer)
-      bitmap = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
-      padded.recycle()
+      val paddedBitmap = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
+      padded = paddedBitmap
+      paddedBitmap.copyPixelsFromBuffer(buffer)
+      bitmap = Bitmap.createBitmap(paddedBitmap, 0, 0, image.width, image.height)
     } catch (_: Exception) {
       bitmap?.recycle()
       bitmap = null
     } finally {
+      padded?.recycle()
       image.close()
     }
 

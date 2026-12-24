@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Alert, PermissionsAndroid, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, AppState, PermissionsAndroid, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import {
   addCaptureStateListener,
   addScreenTextListener,
@@ -9,6 +9,14 @@ import {
 } from "../../modules/sabi-screen-capture/src";
 
 type Props = { permissionEnabled: boolean; onText?: (text: string) => void };
+
+function redactScreenContext(value: string): string {
+  return value
+    .replace(/\b((?:otp|verification code|one[- ]time code|passcode|password)\s*[:=-]?\s*)[A-Z0-9-]{4,}\b/gi, "$1[REDACTED]")
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[EMAIL REDACTED]")
+    .replace(/\b(?:\+?\d[\d ()-]{7,}\d)\b/g, "[PHONE REDACTED]")
+    .replace(/\b(?:sk-[A-Z0-9_-]{16,}|gh[pousr]_[A-Z0-9]{20,}|AIza[0-9A-Za-z_-]{30,})\b/g, "[TOKEN REDACTED]");
+}
 
 export default function ScreenCapturePanel({ permissionEnabled, onText }: Props) {
   const [state, setState] = useState("stopped");
@@ -22,18 +30,31 @@ export default function ScreenCapturePanel({ permissionEnabled, onText }: Props)
     });
     const textSubscription = addScreenTextListener((event) => {
       setRecognizedText(event.text);
-      onText?.(event.text);
+      onText?.(redactScreenContext(event.text));
+    });
+    const appStateSubscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState !== "active") {
+        setRecognizedText("");
+        onText?.("");
+        void stopScreenCapture();
+      }
     });
     return () => {
       stateSubscription.remove();
       textSubscription.remove();
+      appStateSubscription.remove();
       onText?.("");
     };
   }, [onText]);
 
   useEffect(() => {
-    if (!permissionEnabled && state === "active") void stopScreenCapture();
-  }, [permissionEnabled, state]);
+    if (!permissionEnabled) {
+      setRecognizedText("");
+      setError("");
+      onText?.("");
+      if (state === "active" || state === "starting" || state === "requesting") void stopScreenCapture();
+    }
+  }, [permissionEnabled, state, onText]);
 
   const start = async () => {
     if (!permissionEnabled) {
@@ -94,6 +115,7 @@ export default function ScreenCapturePanel({ permissionEnabled, onText }: Props)
             <View style={styles.transcript}>
               <Text style={styles.transcriptLabel}>ON-DEVICE OCR · LATEST FRAME</Text>
               <Text style={styles.transcriptText}>{recognizedText}</Text>
+              <Text style={styles.description}>Sensitive-looking email addresses, phone numbers, passcodes and common API tokens are redacted before OCR context reaches the assistant.</Text>
             </View>
           ) : state === "active" ? (
             <Text style={styles.description}>Screen capture is active. Waiting for readable text on the screen…</Text>
