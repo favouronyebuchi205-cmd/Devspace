@@ -31,7 +31,11 @@ export function validateSandboxPath(path: string): boolean {
 }
 
 export function validateSandboxFile(file: SandboxFile, limits = DEFAULT_SANDBOX_LIMITS): string | null {
-  if (!validateSandboxPath(file.path)) return "Invalid or unsafe file path.";
+  if (!file || typeof file.path !== "string" || !validateSandboxPath(file.path)) {
+    return "Invalid or unsafe file path.";
+  }
+  if (typeof file.content !== "string") return "File content must be text.";
+  if (!Number.isFinite(file.updatedAt) || file.updatedAt < 0) return "Invalid file timestamp.";
   const extension = file.path.includes(".") ? "." + file.path.split(".").pop()!.toLowerCase() : "";
   if (!limits.allowedExtensions.includes(extension)) return "File type is not allowed.";
   if (utf8Bytes(file.content) > limits.maxFileBytes) return "File exceeds the per-file size limit.";
@@ -52,6 +56,16 @@ function utf8Bytes(value: string): number {
   return bytes;
 }
 
+/**
+ * Filesystems cannot represent a file and a directory at the same path.
+ * Reject both "src" + "src/index.ts" and the reverse insertion order.
+ */
+function conflictsWithExistingPath(path: string, existingPaths: Iterable<string>): boolean {
+  return [...existingPaths].some((existing) =>
+    existing !== path && (existing.startsWith(path + "/") || path.startsWith(existing + "/"))
+  );
+}
+
 /** A deterministic local workspace manager. Persistence is supplied by the host app. */
 export class LocalSandbox {
   private files = new Map<string, SandboxFile>();
@@ -61,6 +75,9 @@ export class LocalSandbox {
       const error = validateSandboxFile(file, limits);
       if (error) throw new Error(error);
       if (this.files.has(file.path)) throw new Error("Duplicate sandbox path.");
+      if (conflictsWithExistingPath(file.path, this.files.keys())) {
+        throw new Error("A file cannot also be used as a directory.");
+      }
       this.files.set(file.path, { ...file });
     }
     if (this.projectBytes() > limits.maxProjectBytes) throw new Error("Project exceeds the total size limit.");
@@ -79,6 +96,9 @@ export class LocalSandbox {
     const next = { path, content, updatedAt: now };
     const error = validateSandboxFile(next, this.limits);
     if (error) throw new Error(error);
+    if (conflictsWithExistingPath(path, this.files.keys())) {
+      throw new Error("A file cannot also be used as a directory.");
+    }
     const previous = this.files.get(path);
     const nextBytes = this.projectBytes() - (previous ? this.bytes(previous.content) : 0) + this.bytes(content);
     if (nextBytes > this.limits.maxProjectBytes) throw new Error("Project exceeds the total size limit.");
