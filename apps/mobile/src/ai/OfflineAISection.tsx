@@ -337,6 +337,25 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
 
   const stopListening = () => stopAssistantVoice("Voice listening stopped. Tap Speak or Hey SABI AI to start again.");
 
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    let active = true;
+    const handleVoiceLink = (url: string | null) => {
+      if (active && url?.toLowerCase().startsWith("sabi://voice")) {
+        setVoiceStatus("Siri or Shortcuts opened SABI AI. Requesting microphone access for a foreground voice session…");
+        void startVoiceInput();
+      }
+    };
+    void Linking.getInitialURL().then(handleVoiceLink).catch(() => undefined);
+    const subscription = Linking.addEventListener("url", ({ url }) => handleVoiceLink(url));
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
+
+
+
   const enableAndroidBackgroundVoice = async () => {
     if (Platform.OS !== "android" || !isAndroidBackgroundVoiceSupported) {
       setVoiceStatus("Android background listening is available only in the installed custom Android build.");
