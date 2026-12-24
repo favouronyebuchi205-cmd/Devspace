@@ -175,12 +175,14 @@ class SabiVoiceWakeService : Service() {
   }
 
   private fun publishState(state: String) {
+    getSharedPreferences("sabi_voice_listener", Context.MODE_PRIVATE).edit().putString("state", state).apply()
     sendBroadcast(Intent(ACTION_STATE).setPackage(packageName).putExtra(EXTRA_STATE, state))
   }
 
   override fun onTaskRemoved(rootIntent: Intent?) {
     // User swiping the app away is not treated as consent to keep listening.
     stopListening()
+    publishState("stopped")
     stopForeground(STOP_FOREGROUND_REMOVE)
     stopSelf()
     super.onTaskRemoved(rootIntent)
@@ -188,6 +190,7 @@ class SabiVoiceWakeService : Service() {
 
   override fun onDestroy() {
     stopListening()
+    if (!detected) publishState("stopped")
     super.onDestroy()
   }
 
