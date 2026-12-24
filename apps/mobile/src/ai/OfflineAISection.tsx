@@ -9,7 +9,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-spe
 import type { ChatMessage } from "../../../../packages/shared/src";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
 import { clearSpeechSessionOwner, getSpeechSessionOwner, setSpeechSessionOwner } from "../voice/speechSession";
-import { acknowledgeAndroidWakePhrase, addAndroidWakePhraseListener, addAndroidVoiceCommandListener, addAndroidVoiceStateListener, consumeAndroidVoiceCommand, getAndroidBackgroundVoiceStatus, isAndroidBackgroundVoiceSupported, startAndroidBackgroundVoice, stopAndroidBackgroundVoice } from "../../modules/sabi-android-voice/src/SabiAndroidVoice";
+import { acknowledgeAndroidWakePhrase, addAndroidWakePhraseListener, addAndroidVoiceCommandListener, addAndroidVoiceStateListener, getAndroidBackgroundVoiceStatus, isAndroidBackgroundVoiceSupported, startAndroidBackgroundVoice, stopAndroidBackgroundVoice } from "../../modules/sabi-android-voice/src/SabiAndroidVoice";
 import { addIOSAudioInterruptionListener, addIOSAudioRouteChangeListener } from "../../modules/sabi-ios-assistant/src/SabiIOSAssistant";
 
 type ModelDefinition = {
@@ -155,30 +155,26 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       const command = event.command.trim();
       if (!command) return;
 
-      // Keep the native persisted copy until the app is foregrounded. Android may
-      // suspend the React Native JS runtime while the screen is locked, so model
-      // inference and TTS are deliberately resumed from the app-state recovery path.
-      if (appStateRef.current !== "active") {
-        setVoiceStatus("Command captured and saved. Bring SABI AI to the foreground to process it.");
-        return;
-      }
-      const previous = lastBackgroundCommandRef.current;
-      if (previous?.command === command && Date.now() - previous.at < 10000) return;
-      lastBackgroundCommandRef.current = { command, at: Date.now() };
-      void consumeAndroidVoiceCommand().catch(() => null);
+      // Native Headless JS owns background inference for this command. Do not
+      // consume it or run a second foreground generation here.
       setDraft(command);
-      if (voiceConversationModeRef.current && contextRef.current) {
-        setVoiceStatus("Command captured. Running the offline assistant…");
-        sendVoicePromptRef.current(command);
-      } else {
-        setVoiceStatus("Command captured. Load the offline model and enable voice conversation to hear a reply.");
-      }
+      setVoiceStatus("Command captured. SABI AI is preparing your offline spoken reply.");
     });
     const stateSubscription = addAndroidVoiceStateListener((event) => {
       setAndroidVoiceState(event.state);
       if (event.state === "listening") setVoiceStatus("Background listening is active using the phone’s on-device speech service. Stop it from this screen or the notification.");
       if (event.state === "capturing_command") setVoiceStatus("Wake phrase detected. Speak your command now.");
-      if (event.state === "command_captured") setVoiceStatus("Command captured. Open SABI AI to continue.");
+      if (event.state === "command_captured") setVoiceStatus("Command captured. Starting the offline assistant…");
+      if (event.state === "background_processing") setVoiceStatus("SABI AI is generating and speaking your offline reply in the background.");
+      if (event.state === "background_reply_complete") {
+        setVoiceStatus("Background reply completed. Your conversation has been updated.");
+        void AsyncStorage.getItem("sabi.chat-history.v1").then((saved) => {
+          if (!saved) return;
+          const parsed: unknown = JSON.parse(saved);
+          if (Array.isArray(parsed)) setMessages(parsed as ChatMessage[]);
+        }).catch(() => setVoiceStatus("Background reply completed, but chat history could not be refreshed."));
+      }
+      if (event.state === "background_task_unavailable") setVoiceStatus("The background reply service could not start. Open SABI AI to recover the saved command.");
       if (event.state === "offline_unavailable") setVoiceStatus("This phone does not currently have an on-device English speech recognizer. Install its offline speech pack and try again.");
       if (event.state === "permission_required") setVoiceStatus("Microphone permission is missing. Allow it in Android Settings, then enable listening again.");
     });
@@ -282,24 +278,6 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       stopAssistantVoice();
     };
   }, []);
-
-  useEffect(() => {
-    if (Platform.OS !== "android" || !appIsActive || !voiceConversationLoaded) return;
-    void consumeAndroidVoiceCommand().then((command) => {
-      const prompt = command?.trim();
-      if (!prompt) return;
-      const previous = lastBackgroundCommandRef.current;
-      if (previous?.command === prompt && Date.now() - previous.at < 10000) return;
-      lastBackgroundCommandRef.current = { command: prompt, at: Date.now() };
-      setDraft(prompt);
-      if (voiceConversationModeRef.current && contextRef.current) {
-        setVoiceStatus("Background command received. Sending it to the offline assistant…");
-        sendVoicePromptRef.current(prompt);
-      } else {
-        setVoiceStatus("Background command received. Load the offline model and enable voice conversation to hear a reply.");
-      }
-    });
-  }, [appIsActive, voiceConversationLoaded]);
 
   useEffect(() => {
     if (Platform.OS !== "ios") return;
