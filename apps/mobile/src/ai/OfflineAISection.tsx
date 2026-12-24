@@ -113,10 +113,12 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       clearSpeechSessionOwner("assistant");
       try { ExpoSpeechRecognitionModule.stop(); } catch { /* Native session may already be stopped. */ }
     }
-    setRecognizing(false);
-    setWakePhraseMode(false);
+    if (mountedRef.current) {
+      setRecognizing(false);
+      setWakePhraseMode(false);
+      if (message) setVoiceStatus(message);
+    }
     void Speech.stop();
-    if (message) setVoiceStatus(message);
   };
   const downloadTaskRef = useRef<ResumableDownload | null>(null);
   const downloadModelIdRef = useRef<string | null>(null);
