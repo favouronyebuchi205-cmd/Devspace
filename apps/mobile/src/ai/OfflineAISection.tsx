@@ -929,7 +929,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       {Platform.OS === "android" ? <View style={styles.diagnosticBox}>
         <Text style={styles.label}>ANDROID BACKGROUND WAKE PHRASE</Text>
         <Text style={styles.statusLine}>{androidVoiceState === "listening" || androidVoiceState === "starting" ? "Opt-in listener: " + androidVoiceState : androidVoiceState === "capturing_command" ? "Wake phrase heard · listening for your command" : androidVoiceState === "command_captured" ? "Command captured · open SABI AI to process it" : androidVoiceState === "wake_detected" ? "Wake phrase detected · listening for your command" : androidVoiceState === "offline_unavailable" ? "On-device speech recognition is unavailable on this phone." : androidVoiceState === "permission_required" ? "Microphone permission is required." : androidVoiceState === "unavailable" ? "Speech recognition is unavailable." : "Opt-in listener: stopped"}</Text>
-        <Text style={styles.hint}>Android 12 or newer and an installed offline English speech service are required. After the wake phrase, SABI captures one command and saves it for the app to process when it is open. The listener is visible in Android notifications and can be stopped there.</Text>
+        <Text style={styles.hint}>Android 12 or newer and an installed offline English speech service are required. After the wake phrase, SABI captures one command and runs the selected downloaded offline model in a background task, then speaks and saves the reply. The listener is visible in Android notifications and can be stopped there.</Text>
         <View style={styles.buttonRow}>
           <TouchableOpacity disabled={androidVoiceState === "listening" || androidVoiceState === "starting" || androidVoiceState === "capturing_command"} onPress={() => void enableAndroidBackgroundVoice()} style={styles.primaryButton}>
             <Text style={styles.primaryText}>Enable background listening</Text>
@@ -972,7 +972,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       }} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Voice conversation mode: {voiceConversationMode ? "ON" : "OFF"}</Text>
       </TouchableOpacity>
-      <Text style={styles.hint}>When enabled, SABI sends captured speech to the offline model and reads replies aloud while the app is active. Android background mode can now capture one command after the wake phrase and hand it to SABI when the app is opened. AI generation and spoken replies still require SABI to be brought to the foreground.</Text>
+      <Text style={styles.hint}>When enabled, SABI sends captured speech to the offline model and reads replies aloud while the app is active. Android background mode can now capture one command after the wake phrase and hand it to SABI when the app is opened. Android uses a background task to load the selected downloaded model, generate a reply, save it to chat history, and speak it without opening the app. Reliability still depends on Android allowing the microphone and background task to run.</Text>
       <TouchableOpacity onPress={endVoiceConversation} style={styles.diagnosticButton}><Text style={styles.diagnosticButtonText}>End voice conversation</Text></TouchableOpacity>
       <TouchableOpacity onPress={() => setAutoSpeak((current) => !current)} style={styles.diagnosticButton}>
         <Text style={styles.diagnosticButtonText}>Automatic voice replies: {autoSpeak ? "ON" : "OFF"}</Text>
