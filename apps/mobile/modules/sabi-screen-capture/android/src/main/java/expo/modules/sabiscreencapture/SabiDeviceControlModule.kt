@@ -124,7 +124,8 @@ class SabiDeviceControlModule : Module() {
     AsyncFunction("resumeBackgroundVoice") {
       val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
       if (!SabiBackgroundVoiceService.serviceActive) throw Exception("Background voice service is not active. Enable background wake again.")
-      context.startService(Intent(context, SabiBackgroundVoiceService::class.java).setAction(SabiBackgroundVoiceService.ACTION_RESUME))
+      val intent = Intent(context, SabiBackgroundVoiceService::class.java).setAction(SabiBackgroundVoiceService.ACTION_RESUME)
+      if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
       true
     }
 
@@ -132,12 +133,11 @@ class SabiDeviceControlModule : Module() {
       if (text.isBlank() || text.length > 2500) throw Exception("Speech text is empty or too long.")
       val context = appContext.reactContext ?: throw Exception("App context is unavailable.")
       if (!SabiBackgroundVoiceService.serviceActive) throw Exception("Background voice service is not active. Re-enable background wake before speaking.")
-      context.startService(
-        Intent(context, SabiBackgroundVoiceService::class.java)
-          .setAction(SabiBackgroundVoiceService.ACTION_SPEAK)
-          .putExtra(SabiBackgroundVoiceService.EXTRA_SPEAK_TEXT, text)
-          .putExtra(SabiBackgroundVoiceService.EXTRA_LANGUAGE, if (languageTag.matches(Regex("^(en|ha|yo|ig)(-[A-Za-z]{2})?$"))) languageTag else "en-US")
-      )
+      val intent = Intent(context, SabiBackgroundVoiceService::class.java)
+        .setAction(SabiBackgroundVoiceService.ACTION_SPEAK)
+        .putExtra(SabiBackgroundVoiceService.EXTRA_SPEAK_TEXT, text)
+        .putExtra(SabiBackgroundVoiceService.EXTRA_LANGUAGE, if (languageTag.matches(Regex("^(en|ha|yo|ig)(-[A-Za-z]{2})?$"))) languageTag else "en-US")
+      if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
       true
     }
 

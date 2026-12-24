@@ -97,6 +97,8 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [diagnostic, setDiagnostic] = useState("Install a model to run the offline diagnostics.");
   const [busy, setBusy] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const generatingRef = useRef(false);
+  generatingRef.current = generating;
   const [downloadState, setDownloadState] = useState("");
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
@@ -200,11 +202,14 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   }, [voiceLanguage, voiceLanguageLoaded, pidginMode]);
 
   useEffect(() => {
-    if (!modelReadyForVoiceRef.current) return;
+    // Only remove a command from Android's durable queue when the local model
+    // is ready and no response is in progress. The native FIFO remains the
+    // source of truth while the app is loading or generating.
+    if (!modelReadyForVoiceRef.current || generatingRef.current) return;
     const command = pendingBackgroundCommandRef.current ?? consumePendingBackgroundVoiceCommand()?.trim() ?? null;
     pendingBackgroundCommandRef.current = null;
     if (command) handleBackgroundVoiceCommand(command);
-  }, [loadedModelId, activeModelId]);
+  }, [loadedModelId, activeModelId, generating]);
 
   useEffect(() => {
     if (generating || !queuedVoiceCommandRef.current) return;
@@ -220,7 +225,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     setBackgroundVoiceActive(alreadyActive);
     let consumingPendingCommand = false;
     const consumeCommand = () => {
-      if (consumingPendingCommand || !modelReadyForVoiceRef.current) {
+      if (consumingPendingCommand || !modelReadyForVoiceRef.current || generatingRef.current) {
         if (!modelReadyForVoiceRef.current) setVoiceStatus("A captured command is safely queued until the offline model finishes loading.");
         return;
       }
@@ -423,7 +428,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         // Drain the durable native command queue even if Android stopped the
         // microphone service after capture. This prevents a captured command
         // from being stranded behind a stale JS "active" flag.
-        if (modelReadyForVoiceRef.current) {
+        if (modelReadyForVoiceRef.current && !generatingRef.current) {
           const pendingCommand = consumePendingBackgroundVoiceCommand()?.trim();
           if (pendingCommand) handleBackgroundVoiceCommand(pendingCommand);
         } else {
@@ -970,7 +975,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     const prompt = (overridePrompt ?? draft).trim();
     const context = contextRef.current;
     if (!prompt) return;
-    if (generating) {
+    if (generatingRef.current) {
       if (overridePrompt) {
         queuedVoiceCommandRef.current.push(prompt);
         setVoiceStatus("Voice command received while the offline model was busy. It has been queued.");
@@ -992,6 +997,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     let generatedText = "";
     const history = [...messages, userMessage];
     setMessages([...history, assistantMessage].slice(-2000));
+    generatingRef.current = true;
     setGenerating(true);
     stopRequestedRef.current = false;
     setStatus("Generating locally…");
@@ -1108,6 +1114,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       }
     } finally {
       voiceReplyPendingRef.current = false;
+      generatingRef.current = false;
       setGenerating(false);
     }
   };
@@ -1115,7 +1122,9 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   submitVoiceCommandRef.current = (value: string) => {
     voiceReplyPendingRef.current = true;
     setDraft(value);
-    setTimeout(() => { void send(value); }, 0);
+    // Start synchronously so the next native FIFO event cannot be consumed
+    // before this request has marked the model as busy.
+    void send(value);
   };
 
   return (

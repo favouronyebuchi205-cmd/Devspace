@@ -42,6 +42,7 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
   private var ttsLocaleTag = "en-US"
   private var didRecognitionFallback = false
   private var pendingSpeech: Pair<String, String?>? = null
+  private var speechTimeout: Runnable? = null
 
   override fun onCreate() {
     super.onCreate()
@@ -303,15 +304,20 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
       val speakResult = tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "sabi-background-reply")
       // A few vendor TTS engines fail to send a completion callback. Recover
       // the microphone session rather than leaving the listener paused forever.
-      handler.postDelayed({
+      speechTimeout?.let { handler.removeCallbacks(it) }
+      speechTimeout = Runnable {
         if (running && awaitingAppResponse) {
           try { tts?.stop() } catch (_: Exception) {}
           awaitingAppResponse = false
+          speechTimeout = null
           publishState("speech_timeout", "Spoken reply timed out. Background wake listening has resumed.")
           startRecognizer()
         }
-      }, 60_000L)
+      }
+      handler.postDelayed(speechTimeout!!, 60_000L)
       if (speakResult == TextToSpeech.ERROR) {
+        speechTimeout?.let { handler.removeCallbacks(it) }
+        speechTimeout = null
         awaitingAppResponse = false
         publishState("speech_unavailable", "The installed text-to-speech engine rejected this reply. Check its voice data and default engine.")
         scheduleRestart()
@@ -328,9 +334,9 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     if (ttsReady) {
       tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
         override fun onStart(utteranceId: String?) {}
-        override fun onDone(utteranceId: String?) { handler.post { awaitingAppResponse = false; if (running) startRecognizer() } }
+        override fun onDone(utteranceId: String?) { handler.post { speechTimeout?.let { handler.removeCallbacks(it) }; speechTimeout = null; awaitingAppResponse = false; if (running) startRecognizer() } }
         @Deprecated("Deprecated in Java")
-        override fun onError(utteranceId: String?) { handler.post { awaitingAppResponse = false; if (running) startRecognizer() } }
+        override fun onError(utteranceId: String?) { handler.post { speechTimeout?.let { handler.removeCallbacks(it) }; speechTimeout = null; awaitingAppResponse = false; if (running) startRecognizer() } }
       })
       handler.post {
         val queued = pendingSpeech
@@ -360,6 +366,10 @@ class SabiBackgroundVoiceService : Service(), TextToSpeech.OnInitListener {
     waitingForCommand = false
     awaitingAppResponse = false
     pendingSpeech = null
+    speechTimeout?.let { handler.removeCallbacks(it) }
+    speechTimeout = null
+    speechTimeout?.let { handler.removeCallbacks(it) }
+    speechTimeout = null
     handler.removeCallbacksAndMessages(null)
     try { recognizer?.cancel() } catch (_: Exception) {}
     try { recognizer?.destroy() } catch (_: Exception) {}
