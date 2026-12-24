@@ -81,6 +81,15 @@ class SabiAndroidVoiceModule : Module() {
       Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     }
 
+    AsyncFunction("acknowledgeWake") {
+      val context = appContext.reactContext ?: return@AsyncFunction false
+      val preferences = context.getSharedPreferences("sabi_voice_listener", Context.MODE_PRIVATE)
+      if (preferences.getString("state", "stopped") == "wake_detected") {
+        preferences.edit().putString("state", "stopped").apply()
+        true
+      } else false
+    }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
+
     Function("getStatus") {
       val context = appContext.reactContext
       if (context == null) "unavailable" else context.getSharedPreferences("sabi_voice_listener", Context.MODE_PRIVATE).getString("state", "stopped") ?: "stopped"
