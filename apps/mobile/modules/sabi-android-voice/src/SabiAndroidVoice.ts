@@ -10,6 +10,7 @@ type NativeVoice = {
   stop(): Promise<boolean>;
   isSupported(): boolean;
   getStatus(): string;
+  acknowledgeWake(): Promise<boolean>;
 };
 type TypedVoiceEmitter = {
   addListener(eventName: "onWakePhrase", listener: (event: { phrase: string; detectedAt: number }) => void): { remove(): void };
@@ -45,4 +46,9 @@ export function addAndroidWakePhraseListener(listener: VoiceEvents["onWakePhrase
 }
 export function addAndroidVoiceStateListener(listener: VoiceEvents["onVoiceServiceState"]) {
   return emitter?.addListener("onVoiceServiceState", listener) ?? { remove() {} };
+}
+
+export async function acknowledgeAndroidWakePhrase(): Promise<boolean> {
+  if (!native) return false;
+  return native.acknowledgeWake();
 }
