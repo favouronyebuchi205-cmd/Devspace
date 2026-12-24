@@ -94,6 +94,30 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
   const [voiceStatus, setVoiceStatus] = useState("Voice input uses on-device speech recognition when supported.");
   const contextRef = useRef<LlamaContext | null>(null);
   const stopRequestedRef = useRef(false);
+  const voiceStartingRef = useRef(false);
+  const voiceSessionRef = useRef(false);
+  const mountedRef = useRef(true);
+  const appStateRef = useRef(AppState.currentState);
+  const voiceRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearVoiceRetry = () => {
+    if (voiceRetryRef.current) clearTimeout(voiceRetryRef.current);
+    voiceRetryRef.current = null;
+  };
+
+  const stopAssistantVoice = (message?: string) => {
+    clearVoiceRetry();
+    voiceSessionRef.current = false;
+    voiceStartingRef.current = false;
+    if (getSpeechSessionOwner() === "assistant") {
+      clearSpeechSessionOwner("assistant");
+      try { ExpoSpeechRecognitionModule.stop(); } catch { /* Native session may already be stopped. */ }
+    }
+    setRecognizing(false);
+    setWakePhraseMode(false);
+    void Speech.stop();
+    if (message) setVoiceStatus(message);
+  };
   const downloadTaskRef = useRef<ResumableDownload | null>(null);
   const downloadModelIdRef = useRef<string | null>(null);
   const [downloadProgress, setDownloadProgress] = useState(0);
@@ -113,8 +137,31 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     if (autoSpeakLoaded) void AsyncStorage.setItem(AUTO_SPEAK_KEY, String(autoSpeak)).catch(() => undefined);
   }, [autoSpeak, autoSpeakLoaded]);
 
-  useSpeechRecognitionEvent("start", () => { if (getSpeechSessionOwner() !== "assistant") return; setRecognizing(true); setVoiceStatus(wakePhraseMode ? "Listening for “Hey SABI AI” in the foreground…" : "Listening on this device…"); });
-  useSpeechRecognitionEvent("end", () => { if (getSpeechSessionOwner() !== "assistant") return; setRecognizing(false); setWakePhraseMode(false); clearSpeechSessionOwner("assistant"); });
+  useSpeechRecognitionEvent("start", () => {
+    if (getSpeechSessionOwner() !== "assistant" || !voiceSessionRef.current) return;
+    clearVoiceRetry();
+    void Speech.stop();
+    setRecognizing(true);
+    setVoiceStatus(wakePhraseMode ? "Listening for “Hey SABI AI” in the foreground…" : "Listening on this device…");
+  });
+  useSpeechRecognitionEvent("end", () => {
+    if (getSpeechSessionOwner() !== "assistant" || !voiceSessionRef.current) return;
+    setRecognizing(false);
+    if (wakePhraseMode && appStateRef.current === "active") {
+      clearVoiceRetry();
+      voiceRetryRef.current = setTimeout(() => {
+        if (!voiceSessionRef.current || getSpeechSessionOwner() !== "assistant" || appStateRef.current !== "active") return;
+        try {
+          ExpoSpeechRecognitionModule.start({ lang: "en-US", interimResults: true, continuous: true, requiresOnDeviceRecognition: true, addsPunctuation: true });
+          setVoiceStatus("Reconnecting foreground wake-phrase listening…");
+        } catch {
+          stopAssistantVoice("Voice listening ended unexpectedly. Tap Hey SABI AI to restart.");
+        }
+      }, 350);
+      return;
+    }
+    stopAssistantVoice("Voice session ended. Tap Speak to start another session.");
+  });
   useSpeechRecognitionEvent("result", (event) => {
     if (getSpeechSessionOwner() !== "assistant") return;
     const transcript = event.results[0]?.transcript;
@@ -128,6 +175,7 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         const command = transcript.slice(phraseIndex + "hey sabi ai".length).trim();
         if (command) setDraft((current) => current.trim() ? current.trimEnd() + " " + command : command);
         setWakePhraseMode(false);
+        if (command) { clearVoiceRetry(); voiceSessionRef.current = false; clearSpeechSessionOwner("assistant"); try { ExpoSpeechRecognitionModule.stop(); } catch { /* Recognition may have ended already. */ } }
         setVoiceStatus(command
           ? "Wake phrase detected. Review your command, then send it to Qwen."
           : "Wake phrase detected. Speak your command now, then tap Stop listening.");
@@ -135,34 +183,39 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
       }
       setDraft((current) => current.trim() ? current.trimEnd() + " " + transcript : transcript);
       setVoiceStatus("Voice captured. Review the text, then send it to Qwen.");
+      if (!wakePhraseMode) stopAssistantVoice("Voice captured. Review the text, then send it to Qwen.");
     }
   });
   useEffect(() => {
+    mountedRef.current = true;
     const subscription = AppState.addEventListener("change", (nextState) => {
-      if (nextState === "active" || getSpeechSessionOwner() !== "assistant") return;
-      ExpoSpeechRecognitionModule.stop();
-      clearSpeechSessionOwner("assistant");
-      setRecognizing(false);
-      setWakePhraseMode(false);
-      setVoiceStatus("Voice listening stopped because SABI AI left the foreground. Start listening again when the app is open.");
-      void Speech.stop();
+      appStateRef.current = nextState;
+      if (nextState !== "active" && voiceSessionRef.current) {
+        stopAssistantVoice("Voice session paused because SABI AI is no longer in the foreground. Reopen the app and tap Speak or Hey SABI AI to resume.");
+      }
     });
     return () => {
+      mountedRef.current = false;
       subscription.remove();
-      if (getSpeechSessionOwner() === "assistant") {
-        ExpoSpeechRecognitionModule.stop();
-        clearSpeechSessionOwner("assistant");
-      }
-      void Speech.stop();
+      stopAssistantVoice();
     };
   }, []);
 
   useSpeechRecognitionEvent("error", (event) => {
     if (getSpeechSessionOwner() !== "assistant") return;
-    setRecognizing(false);
-    setWakePhraseMode(false);
-    setVoiceStatus("Voice error: " + event.message + ". On-device recognition must be supported and its language pack installed.");
-    clearSpeechSessionOwner("assistant");
+    const code = String((event as { error?: string }).error ?? "unknown");
+    const detail = event.message || "No additional details were provided.";
+    const guidance: Record<string, string> = {
+      "not-allowed": "Allow microphone and speech recognition access in your phone settings.",
+      "service-not-allowed": "The phone's speech recognition service is unavailable or disabled.",
+      "audio-capture": "Another app may be using the microphone. Close it and try again.",
+      "network": "The recognition service reported a network error. Check whether this device's offline English pack is installed.",
+      "no-speech": "No speech was detected. Move closer to the microphone and try again.",
+      "aborted": "Voice listening was interrupted. Start it again when ready.",
+      "language-not-supported": "English (United States) is not available on this device. Install its speech language pack or use text chat.",
+      "service-timeout": "The speech service timed out. Try starting voice input again."
+    };
+    stopAssistantVoice("Voice error (" + code + "): " + (guidance[code] ?? detail));
   });
 
   const downloadVoiceLanguage = async () => {
@@ -178,42 +231,63 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
     }
   };
 
-  const startVoiceInput = async () => {
-    if (getSpeechSessionOwner() !== null) { setVoiceStatus("Another voice session is active. Stop it before starting assistant voice input."); return; }
+  const prepareVoiceSession = async () => {
+    if (voiceStartingRef.current || voiceSessionRef.current) return false;
+    if (appStateRef.current !== "active") {
+      setVoiceStatus("Bring SABI AI to the foreground before starting voice input.");
+      return false;
+    }
+    if (getSpeechSessionOwner() !== null) {
+      setVoiceStatus("Another voice session is active. Stop it before starting assistant voice input.");
+      return false;
+    }
+    voiceStartingRef.current = true;
     try {
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if (!permission.granted) {
-        setVoiceStatus("Microphone or speech permission was not granted.");
-        return;
+        const canAskAgain = (permission as { canAskAgain?: boolean }).canAskAgain;
+        setVoiceStatus(canAskAgain === false
+          ? "Microphone or speech permission is blocked. Open phone Settings, allow SABI AI microphone and speech recognition access, then retry."
+          : "Microphone or speech permission was not granted. Allow access when prompted, then retry.");
+        return false;
       }
-      const onDevice = ExpoSpeechRecognitionModule.supportsOnDeviceRecognition();
-      if (!onDevice) {
+      if (!ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()) {
         setVoiceStatus("This device does not report on-device speech recognition support. Text chat remains available.");
-        return;
+        return false;
       }
+      await Speech.stop();
       setSpeechSessionOwner("assistant");
-      ExpoSpeechRecognitionModule.start({ lang: "en-US", interimResults: false, continuous: false, requiresOnDeviceRecognition: true, addsPunctuation: true });
+      voiceSessionRef.current = true;
+      return true;
     } catch (e) {
       clearSpeechSessionOwner("assistant");
-      setVoiceStatus(e instanceof Error ? e.message : "Could not start voice input.");
+      voiceSessionRef.current = false;
+      setVoiceStatus(e instanceof Error ? e.message : "Could not prepare voice input.");
+      return false;
+    } finally {
+      voiceStartingRef.current = false;
+    }
+  };
+
+  const startVoiceInput = async () => {
+    const ready = await prepareVoiceSession();
+    if (!ready) return;
+    try {
+      ExpoSpeechRecognitionModule.start({ lang: "en-US", interimResults: false, continuous: false, requiresOnDeviceRecognition: true, addsPunctuation: true });
+      setVoiceStatus("Starting on-device voice input…");
+    } catch (e) {
+      stopAssistantVoice("Could not start voice input: " + (e instanceof Error ? e.message : "Unknown speech service error"));
     }
   };
 
   const startWakePhraseMode = async () => {
-    if (getSpeechSessionOwner() !== null) { setVoiceStatus("Another voice session is active. Stop it before starting wake phrase mode."); return; }
+    const ready = await prepareVoiceSession();
+    if (!ready) return;
     try {
-      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-      if (!permission.granted) {
-        setVoiceStatus("Microphone or speech permission was not granted.");
-        return;
-      }
-      if (!ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()) {
-        setVoiceStatus("This device does not report offline speech recognition support.");
-        return;
-      }
-      setSpeechSessionOwner("assistant");
       setWakePhraseMode(true);
-      setVoiceStatus("Listening for “Hey SABI AI” in the foreground. Keep SABI AI open; this is not background wake-word listening.");
+      setVoiceStatus(Platform.OS === "ios"
+        ? "Foreground wake phrase listening is active while this screen stays open. iOS does not support unrestricted always-listening background wake words for ordinary apps."
+        : "Foreground wake phrase listening is active while SABI AI stays open. Background wake-word service is not enabled in this build.");
       ExpoSpeechRecognitionModule.start({
         lang: "en-US",
         interimResults: true,
@@ -222,18 +296,11 @@ export default function OfflineAISection({ messages, setMessages, memories, agen
         addsPunctuation: true
       });
     } catch (e) {
-      setWakePhraseMode(false);
-      clearSpeechSessionOwner("assistant");
-      setVoiceStatus(e instanceof Error ? e.message : "Could not start foreground wake phrase mode.");
+      stopAssistantVoice("Could not start foreground wake phrase mode: " + (e instanceof Error ? e.message : "Unknown speech service error"));
     }
   };
 
-  const stopListening = () => {
-    setWakePhraseMode(false);
-    clearSpeechSessionOwner("assistant");
-    ExpoSpeechRecognitionModule.stop();
-    setVoiceStatus("Voice listening stopped.");
-  };
+  const stopListening = () => stopAssistantVoice("Voice listening stopped. Tap Speak or Hey SABI AI to start again.");
 
   const refreshModels = useCallback(() => {
     const present = MODELS.filter((model) => modelFile(model).exists).map((model) => model.id);
