@@ -20,8 +20,8 @@ struct SabiAssistantShortcuts: AppShortcutsProvider {
       intent: SabiOpenAssistantIntent(),
       phrases: [
         "Open assistant in \(.applicationName)",
-        "Start \(.applicationName)"
-        "Start a voice conversation in \\(.applicationName)"
+        "Start \(.applicationName)",
+        "Start a voice conversation in \(.applicationName)"
       ],
       shortTitle: "Open assistant",
       systemImageName: "sparkles"
@@ -69,7 +69,6 @@ public final class SabiIOSAssistantModule: Module {
       return [
         "Open assistant in SABI AI",
         "Start SABI AI",
-        "Start a voice conversation in SABI AI"
         "Start a voice conversation in SABI AI"
       ]
     }
