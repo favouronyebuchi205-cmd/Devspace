@@ -2,7 +2,7 @@ import {
   LocalSandbox,
   validateSandboxFile,
   type SandboxFile
-} from "./index";
+} from "./sandbox-core";
 
 export type DevelopmentTaskStatus = "planned" | "awaiting_approval" | "completed" | "failed" | "cancelled";
 export type DevelopmentProposalStatus = "pending" | "approved" | "rejected" | "applied";
