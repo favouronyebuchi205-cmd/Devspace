@@ -41,7 +41,7 @@ export interface DevelopmentWorkerEvent {
   taskId: string;
   proposalId?: string;
   at: number;
-  type: "task_created" | "proposal_created" | "proposal_approved" | "proposal_rejected" | "proposal_applied" | "task_completed" | "task_failed";
+  type: "task_created" | "proposal_created" | "proposal_approved" | "proposal_rejected" | "proposal_applied" | "task_completed" | "task_failed" | "task_cancelled";
   detail: string;
 }
 
@@ -149,7 +149,7 @@ export class SandboxDevelopmentWorker {
 
   rejectProposal(proposalId: string): SandboxChangeProposal {
     const proposal = this.requireProposal(proposalId);
-    if (proposal.status !== "pending") throw new Error("Only pending proposals can be rejected.");
+    if (proposal.status !== "pending" && proposal.status !== "approved") throw new Error("Only pending or approved proposals can be rejected.");
     proposal.status = "rejected";
     proposal.reviewedAt = this.now();
     const task = this.requireTask(proposal.taskId);
@@ -206,7 +206,7 @@ export class SandboxDevelopmentWorker {
     if (task.status === "completed") throw new Error("Completed tasks cannot be cancelled.");
     task.status = "cancelled";
     task.updatedAt = this.now();
-    this.emit(taskId, "task_failed", "Task cancelled by the user.");
+    this.emit(taskId, "task_cancelled", "Task cancelled by the user.");
     return this.copyTask(task);
   }
 
