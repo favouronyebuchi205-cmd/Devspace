@@ -73,7 +73,6 @@ jobs:
           grep -q '"scheme": "sabi"' apps/mobile/app.json
           python -c "import plistlib; plistlib.load(open('apps/mobile/ios/SabiScreenBroadcast/Info.plist', 'rb')); plistlib.load(open('apps/mobile/ios/SabiScreenBroadcast/SabiScreenBroadcast.entitlements', 'rb'))"
 
-
   ios-simulator-build:
     needs: feature-validation
     runs-on: macos-15
@@ -100,7 +99,7 @@ jobs:
           test -n "$PROJECT"
           xcodebuild -project "$PROJECT" -target "SabiScreenBroadcast" -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
 
-  android-debug-build:
+  android-release-build:
     needs: feature-validation
     runs-on: ubuntu-latest
     steps:
@@ -129,13 +128,19 @@ jobs:
           grep -q "FOREGROUND_SERVICE_MICROPHONE" "$MANIFEST"
           grep -q "android.permission.RECORD_AUDIO" "$MANIFEST"
           grep -q 'android:foregroundServiceType="microphone"' "$MANIFEST"
-      - name: Build debug APK
+      - name: Build standalone release APK (embeds the JavaScript bundle)
         working-directory: apps/mobile/android
-        run: ./gradlew assembleDebug --no-daemon
-      - name: Upload debug APK
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Verify release APK contains the embedded React Native bundle
+        working-directory: apps/mobile/android
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          unzip -l "$APK" | grep -E 'assets/index.android.bundle'
+      - name: Upload standalone release APK
         uses: actions/upload-artifact@v4
         with:
-          name: sabi-ai-android-debug
-          path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          name: sabi-ai-android-release
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
