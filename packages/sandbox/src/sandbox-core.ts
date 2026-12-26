@@ -75,6 +75,17 @@ export class LocalSandbox {
     return file ? { ...file } : null;
   }
 
+  /** Validate a set of writes against this workspace's exact limits without mutating it. */
+  validateBatch(files: readonly { path: string; content: string }[], now = Date.now()): string | null {
+    try {
+      const candidate = new LocalSandbox(this.list(), this.limits);
+      for (const file of files) candidate.write(file.path, file.content, now);
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : "Batch validation failed.";
+    }
+  }
+
   write(path: string, content: string, now = Date.now()): SandboxFile {
     const next = { path, content, updatedAt: now };
     const error = validateSandboxFile(next, this.limits);
