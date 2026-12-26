@@ -140,6 +140,7 @@ export class SandboxDevelopmentWorker {
 
   approveProposal(proposalId: string): SandboxChangeProposal {
     const proposal = this.requireProposal(proposalId);
+    if (this.requireTask(proposal.taskId).status === "cancelled") throw new Error("Cancelled tasks cannot be approved.");
     if (proposal.status !== "pending") throw new Error("Only pending proposals can be approved.");
     proposal.status = "approved";
     proposal.reviewedAt = this.now();
@@ -153,7 +154,10 @@ export class SandboxDevelopmentWorker {
     proposal.status = "rejected";
     proposal.reviewedAt = this.now();
     const task = this.requireTask(proposal.taskId);
-    task.status = "planned";
+    task.status = task.proposalIds.some((id) => {
+      const item = this.proposals.get(id);
+      return item?.status === "pending" || item?.status === "approved";
+    }) ? "awaiting_approval" : "planned";
     task.updatedAt = this.now();
     this.emit(task.id, "proposal_rejected", "User rejected the proposed sandbox changes.", proposal.id);
     return this.copyProposal(proposal);
@@ -166,6 +170,7 @@ export class SandboxDevelopmentWorker {
   applyApprovedProposal(proposalId: string): SandboxChangeProposal {
     const proposal = this.requireProposal(proposalId);
     if (proposal.status !== "approved") throw new Error("User approval is required before applying changes.");
+    if (this.requireTask(proposal.taskId).status === "cancelled") throw new Error("Cancelled tasks cannot be applied.");
 
     for (const change of proposal.changes) {
       const current = this.workspace.read(change.path);
@@ -181,9 +186,9 @@ export class SandboxDevelopmentWorker {
       if (validationError) throw new Error(`${change.path}: ${validationError}`);
     }
 
-    // Validate aggregate workspace limits on a candidate copy before mutating the real workspace.
-    const candidate = new LocalSandbox(this.workspace.list());
-    for (const change of proposal.changes) candidate.write(change.path, change.content, this.now());
+    // Validate aggregate workspace limits using the workspace's own configured limits before mutating it.
+    const batchError = this.workspace.validateBatch(proposal.changes, this.now());
+    if (batchError) throw new Error(batchError);
 
     for (const change of proposal.changes) this.workspace.write(change.path, change.content, this.now());
     proposal.status = "applied";
