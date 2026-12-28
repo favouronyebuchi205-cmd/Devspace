@@ -29,6 +29,8 @@ export default function App() {
   const [chatDraft, setChatDraft] = useState("");
   const [memories, setMemories] = useState<string[]>([]);
   const [memoryDraft, setMemoryDraft] = useState("");
+  const [memoryQuery, setMemoryQuery] = useState("");
+  const [editingMemoryIndex, setEditingMemoryIndex] = useState<number | null>(null);
   const [newFilePath, setNewFilePath] = useState("");
   const [renamePath, setRenamePath] = useState("");
   const [agentMode, setAgentMode] = useState("general");
@@ -129,9 +131,20 @@ export default function App() {
   const addMemory = () => {
     const value = memoryDraft.trim();
     if (!value) return;
-    setMemories((current) => [...current, value]);
+    if (editingMemoryIndex !== null) {
+      setMemories((current) => current.map((item, index) => index === editingMemoryIndex ? value : item));
+      setEditingMemoryIndex(null);
+      setNotice("Local memory updated on this device.");
+    } else {
+      setMemories((current) => [...current, value]);
+      setNotice("Local memory saved on this device.");
+    }
     setMemoryDraft("");
   };
+
+  const visibleMemories = memories
+    .map((memory, index) => ({ memory, index }))
+    .filter(({ memory }) => memory.toLowerCase().includes(memoryQuery.trim().toLowerCase()));
 
   const selectFile = (file: SandboxFile) => {
     setSelectedPath(file.path);
@@ -310,15 +323,22 @@ export default function App() {
         <View style={styles.featureCard}>
           <Text style={styles.section}>LOCAL MEMORY CONTROLS</Text>
           <Text style={styles.cardDetail}>Add notes for SABI AI to use when its local model is connected. Notes remain on this device. Remove any note or clear all notes whenever you want.</Text>
-          <TextInput value={memoryDraft} onChangeText={setMemoryDraft} placeholder="Add a memory note..." multiline style={styles.chatInput} />
-          <TouchableOpacity style={styles.saveButton} onPress={addMemory}><Text style={styles.saveText}>+ Add memory</Text></TouchableOpacity>
-          {memories.length === 0 ? <Text style={styles.emptyText}>No local memory notes saved.</Text> : memories.map((memory, index) => (
+          <TextInput value={memoryDraft} onChangeText={setMemoryDraft} placeholder={editingMemoryIndex === null ? "Add a memory note..." : "Edit selected memory..."} multiline style={styles.chatInput} />
+          <View style={styles.memoryActions}>
+            <TouchableOpacity style={styles.saveButton} onPress={addMemory}><Text style={styles.saveText}>{editingMemoryIndex === null ? "+ Add memory" : "Save changes"}</Text></TouchableOpacity>
+            {editingMemoryIndex !== null ? <TouchableOpacity style={styles.memoryCancel} onPress={() => { setEditingMemoryIndex(null); setMemoryDraft(""); }}><Text style={styles.memoryCancelText}>Cancel edit</Text></TouchableOpacity> : null}
+          </View>
+          {memories.length > 0 ? <TextInput value={memoryQuery} onChangeText={setMemoryQuery} placeholder="Search saved memories..." style={styles.memorySearch} /> : null}
+          {memories.length === 0 ? <Text style={styles.emptyText}>No local memory notes saved.</Text> : visibleMemories.length === 0 ? <Text style={styles.emptyText}>No memories match that search.</Text> : visibleMemories.map(({ memory, index }) => (
             <View key={String(index) + memory} style={styles.memoryRow}>
               <Text style={styles.memoryText}>{memory}</Text>
-              <TouchableOpacity onPress={() => setMemories((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Text style={styles.deleteText}>Remove</Text></TouchableOpacity>
+              <View style={styles.memoryItemActions}>
+                <TouchableOpacity onPress={() => { setEditingMemoryIndex(index); setMemoryDraft(memory); }}><Text style={styles.memoryEdit}>Edit</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => { setMemories((current) => current.filter((_, itemIndex) => itemIndex !== index)); if (editingMemoryIndex === index) { setEditingMemoryIndex(null); setMemoryDraft(""); } }}><Text style={styles.deleteText}>Remove</Text></TouchableOpacity>
+              </View>
             </View>
           ))}
-          {memories.length > 0 ? <TouchableOpacity onPress={() => setMemories([])} style={styles.clearMemory}><Text style={styles.deleteText}>Clear all local memory</Text></TouchableOpacity> : null}
+          {memories.length > 0 ? <TouchableOpacity onPress={() => { setMemories([]); setEditingMemoryIndex(null); setMemoryDraft(""); setMemoryQuery(""); }} style={styles.clearMemory}><Text style={styles.deleteText}>Clear all local memory</Text></TouchableOpacity> : null}
         </View>
 
         <OfflineAISection messages={messages} setMessages={setMessages} memories={memories} agentMode={agentMode} workspaceFiles={files} screenContext={screenContext} />
@@ -382,6 +402,12 @@ const styles = StyleSheet.create({
   memoryRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, borderBottomWidth: 1, borderBottomColor: "#EEF1F5", paddingVertical: 11 },
   memoryText: { color: "#40516A", fontSize: 11, flex: 1 },
   clearMemory: { alignSelf: "flex-start", paddingTop: 12 },
+  memoryActions: { flexDirection: "row", alignItems: "center", gap: 9 },
+  memorySearch: { minHeight: 38, borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 9, paddingHorizontal: 10, color: "#30425A", backgroundColor: "#FFFFFF", fontSize: 10, marginTop: 10, marginBottom: 4 },
+  memoryItemActions: { flexDirection: "row", alignItems: "center", gap: 12 },
+  memoryEdit: { color: "#2F5687", fontSize: 10, fontWeight: "700" },
+  memoryCancel: { paddingHorizontal: 10, paddingVertical: 8, marginTop: 8 },
+  memoryCancelText: { color: "#65738A", fontSize: 10, fontWeight: "700" },
   nextCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 15, padding: 15, marginTop: 4 },
   cardTitle: { color: "#263A55", fontSize: 13, fontWeight: "700", marginTop: 9 },
   cardDetail: { color: "#7C899B", fontSize: 11, lineHeight: 17, marginTop: 6 },
