@@ -33,3 +33,9 @@ Date: 2026-12-28
 - Keep the foreground-service notification ongoing and its Stop listening action visible while the headless offline inference/TTS task is running.
 - Do not cancel the microphone service notification when the headless task finishes; the voice service updates it and decides whether to resume continuous listening.
 - Validation remains pending: Android CI build, typecheck, and physical device checks are required before claiming the locked-screen pipeline is complete.
+
+### Voice capture and task-start failure fixes
+- The wake phrase detector now passes the exact transcript that matched “Hey SABI AI” into command parsing, avoiding loss of trailing words when recognition alternatives differ.
+- If Android refuses to start the React Native headless task, the native listener receives a completion signal so continuous mode can recover instead of remaining stuck in the captured-command state.
+- The native pending command remains available for foreground recovery when background task startup fails.
+- Automated build validation and physical-device tests are still pending; these changes are not yet certified as a working locked-screen release.
