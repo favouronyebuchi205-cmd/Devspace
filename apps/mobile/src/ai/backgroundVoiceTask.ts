@@ -44,9 +44,6 @@ async function runBackgroundVoiceTask(data: BackgroundVoiceData): Promise<void> 
   const assistantId = String(now + 1) + "-background-assistant";
 
   try {
-    // Remove the recovery copy only after the headless JS runtime has started.
-    await consumeAndroidVoiceCommand().catch(() => null);
-
     const modelId = await AsyncStorage.getItem(ACTIVE_MODEL_KEY);
     const filename = modelId ? MODELS[modelId] : undefined;
     if (!filename) throw new Error("No offline model is selected. Open SABI AI, download Qwen and load it once before using locked-screen voice replies.");
@@ -99,6 +96,9 @@ async function runBackgroundVoiceTask(data: BackgroundVoiceData): Promise<void> 
     const chats = latestChats ? JSON.parse(latestChats) as Array<{ id: string; role: "user" | "assistant"; content: string; createdAt: number }> : [];
     const updated = chats.map((item) => item.id === assistantId ? { ...item, content: answer } : item);
     await AsyncStorage.setItem(CHAT_KEY, JSON.stringify(updated.slice(-100)));
+    // Acknowledge the native recovery copy only after the assistant reply is safely saved.
+    // If inference fails or Android kills this task, the command remains recoverable.
+    await consumeAndroidVoiceCommand().catch(() => null);
     await speakAndWait(answer);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Background offline inference failed.";
