@@ -179,7 +179,13 @@ class SabiVoiceWakeService : Service() {
       // the recognizer for the command-capture phase.
       val trailingCommand = matched.substringAfter(WAKE_PHRASE_NORMALIZED, "").trim()
       if (trailingCommand.isNotBlank()) {
-        captureCommand(bundle)
+        // Feed the exact transcript that contained the wake phrase into the
+        // command parser. The partial-results bundle may contain several
+        // alternatives, and a later alternative can omit the trailing words.
+        val commandBundle = android.os.Bundle().apply {
+          putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(matched))
+        }
+        captureCommand(commandBundle)
       } else {
         handler.postDelayed(restart, COMMAND_CAPTURE_DELAY_MS)
       }
