@@ -19,7 +19,7 @@ const PROVIDERS: Record<ProviderId, Provider> = {
   gemini: { id: "gemini", keyName: "GEMINI_API_KEY", modelName: Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash", endpoint: "https://generativelanguage.googleapis.com/v1beta/models", kind: "gemini" },
   groq: { id: "groq", keyName: "GROQ_API_KEY", modelName: Deno.env.get("GROQ_MODEL") ?? "llama-3.3-70b-versatile", endpoint: "https://api.groq.com/openai/v1/chat/completions", kind: "openai" },
   openrouter: { id: "openrouter", keyName: "OPENROUTER_API_KEY", modelName: Deno.env.get("OPENROUTER_MODEL") ?? "openai/gpt-4.1-mini", endpoint: "https://openrouter.ai/api/v1/chat/completions", kind: "openai" },
-  anthropic: { id: "anthropic", keyName: "ANTHROPIC_API_KEY", modelName: Deno.env.get("ANTHROPIC_MODEL") ?? "claude-3-5-haiku-latest", endpoint: "https://api.anthropic.com/v1/messages", kind: "anthropic" },
+  anthropic: { id: "anthropic", keyName: "ANTHROPIC_API_KEY", modelName: Deno.env.get("ANTHROPIC_MODEL") ?? "claude-haiku-4-5-20251001", endpoint: "https://api.anthropic.com/v1/messages", kind: "anthropic" },
   mistral: { id: "mistral", keyName: "MISTRAL_API_KEY", modelName: Deno.env.get("MISTRAL_MODEL") ?? "mistral-small-latest", endpoint: "https://api.mistral.ai/v1/chat/completions", kind: "openai" },
 };
 
