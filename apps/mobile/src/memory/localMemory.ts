@@ -52,8 +52,7 @@ export function searchMemories(memories: readonly string[], query: string): Memo
 
 /** Retrieve a small, relevance-ranked context slice for local inference. */
 export function selectRelevantMemories(memories: readonly string[], prompt: string): string[] {
-  const ranked = searchMemories(memories, prompt);
-  const candidates = ranked.length ? ranked : normalizeMemories(memories).map((text, index) => ({ text, score: 0, index }));
+  const candidates = searchMemories(memories, prompt);
   const selected: string[] = [];
   let remaining = MAX_CONTEXT_CHARACTERS;
   for (const item of candidates) {
