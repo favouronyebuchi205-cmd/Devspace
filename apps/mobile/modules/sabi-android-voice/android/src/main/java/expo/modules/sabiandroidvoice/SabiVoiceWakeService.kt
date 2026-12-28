@@ -173,7 +173,16 @@ class SabiVoiceWakeService : Service() {
       publishWakeDetected()
       updateNotification("Wake phrase heard · listening for your command", listening = true)
       publishState("capturing_command")
-      handler.postDelayed(restart, COMMAND_CAPTURE_DELAY_MS)
+      // SpeechRecognizer may return the wake phrase and the user's command in
+      // the same partial/final transcript (for example, "Hey SABI AI, call...").
+      // Preserve that trailing speech instead of throwing it away when we reset
+      // the recognizer for the command-capture phase.
+      val trailingCommand = matched.substringAfter(WAKE_PHRASE_NORMALIZED, "").trim()
+      if (trailingCommand.isNotBlank()) {
+        captureCommand(bundle)
+      } else {
+        handler.postDelayed(restart, COMMAND_CAPTURE_DELAY_MS)
+      }
     }
   }
 
