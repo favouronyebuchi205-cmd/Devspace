@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.89.0";
-import { DEFAULT_PROVIDER_ORDER, isRetryableProviderStatus, providerCooldownMs, orderAutomaticProviders, type AIProviderId, type ProviderCandidate, type ProviderHealth } from "../../../packages/agent/src/providers.ts";
+import { DEFAULT_PROVIDER_ORDER, isRetryableProviderStatus, providerCooldownMs, orderAutomaticProviders, type AIProviderId, type ProviderCandidate, type ProviderHealth } from "../_shared/providers.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
