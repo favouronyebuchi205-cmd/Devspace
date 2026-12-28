@@ -11,6 +11,7 @@ import FileExplorerPanel from "./src/control/FileExplorerPanel";
 import SpecialistAgentPanel from "./src/control/SpecialistAgentPanel";
 import ResearchNotebook from "./src/research/ResearchNotebook";
 import { restoreWorkspaceSnapshot, saveWorkspaceSnapshot } from "./src/storage/workspaceStorage";
+import { addMemory as addLocalMemory, normalizeMemories, removeMemory } from "./src/memory/localMemory";
 
 const STORAGE_KEY = "devspace.workspace.v1";
 const CHAT_KEY = "sabi.chat-history.v1";
@@ -32,6 +33,7 @@ export default function App() {
   const [chatDraft, setChatDraft] = useState("");
   const [memories, setMemories] = useState<string[]>([]);
   const [memoryDraft, setMemoryDraft] = useState("");
+  const [memorySearch, setMemorySearch] = useState("");
   const [newFilePath, setNewFilePath] = useState("");
   const [renamePath, setRenamePath] = useState("");
   const [agentMode, setAgentMode] = useState("general");
@@ -57,7 +59,7 @@ export default function App() {
         }
         if (savedMemories) {
           const parsedMemories: unknown = JSON.parse(savedMemories);
-          if (Array.isArray(parsedMemories) && parsedMemories.every((item) => typeof item === "string")) setMemories(parsedMemories as string[]);
+          setMemories(normalizeMemories(parsedMemories));
         }
         if (saved) {
           const restoredResult = restoreWorkspaceSnapshot(saved);
@@ -132,8 +134,13 @@ export default function App() {
   const addMemory = () => {
     const value = memoryDraft.trim();
     if (!value) return;
-    setMemories((current) => [...current, value]);
-    setMemoryDraft("");
+    try {
+      setMemories((current) => addLocalMemory(current, value));
+      setMemoryDraft("");
+      setNotice("Memory saved locally and ready for relevant retrieval.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not save memory.");
+    }
   };
 
   const selectFile = (file: SandboxFile) => {
@@ -315,12 +322,14 @@ export default function App() {
           <Text style={styles.cardDetail}>Add notes for SABI AI to use when its local model is connected. Notes remain on this device. Remove any note or clear all notes whenever you want.</Text>
           <TextInput value={memoryDraft} onChangeText={setMemoryDraft} placeholder="Add a memory note..." multiline style={styles.chatInput} />
           <TouchableOpacity style={styles.saveButton} onPress={addMemory}><Text style={styles.saveText}>+ Add memory</Text></TouchableOpacity>
-          {memories.length === 0 ? <Text style={styles.emptyText}>No local memory notes saved.</Text> : memories.map((memory, index) => (
+          <TextInput value={memorySearch} onChangeText={setMemorySearch} placeholder="Search saved memories..." style={styles.pathInput} autoCapitalize="none" />
+          {memories.length === 0 ? <Text style={styles.emptyText}>No local memory notes saved.</Text> : memories.map((memory, index) => ({ memory, index })).filter(({ memory }) => !memorySearch.trim() || memory.toLocaleLowerCase().includes(memorySearch.trim().toLocaleLowerCase())).map(({ memory, index }) => (
             <View key={String(index) + memory} style={styles.memoryRow}>
               <Text style={styles.memoryText}>{memory}</Text>
-              <TouchableOpacity onPress={() => setMemories((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Text style={styles.deleteText}>Remove</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => setMemories((current) => removeMemory(current, index))}><Text style={styles.deleteText}>Remove</Text></TouchableOpacity>
             </View>
           ))}
+          {memories.length > 0 && memorySearch.trim() && !memories.some((memory) => memory.toLocaleLowerCase().includes(memorySearch.trim().toLocaleLowerCase())) ? <Text style={styles.emptyText}>No matching memories.</Text> : null}
           {memories.length > 0 ? <TouchableOpacity onPress={() => setMemories([])} style={styles.clearMemory}><Text style={styles.deleteText}>Clear all local memory</Text></TouchableOpacity> : null}
         </View>
 
