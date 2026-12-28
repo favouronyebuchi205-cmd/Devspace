@@ -281,11 +281,13 @@ class SabiVoiceWakeService : Service() {
       .setContentTitle("SABI AI voice listening")
       .setContentText(message)
       .setContentIntent(pending)
-      .setOngoing(listening)
-      .setAutoCancel(!listening)
+      // Keep the foreground-service notification persistent and stoppable
+      // while the headless task is generating/speaking, not only while listening.
+      .setOngoing(true)
+      .setAutoCancel(false)
       .setCategory(NotificationCompat.CATEGORY_SERVICE)
       .setPriority(NotificationCompat.PRIORITY_LOW)
-      .apply { if (listening) addAction(0, "Stop listening", stop) }
+      .addAction(0, "Stop listening", stop)
       .build()
   }
 
