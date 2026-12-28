@@ -208,7 +208,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
               onAudit?.("Sandbox preview HTTP error", detail);
             }}
             onRenderProcessGone={(event) => {
-              const detail = event.nativeEvent?.description || "Android WebView renderer stopped unexpectedly.";
+              const detail = event.nativeEvent?.didCrash ? "Android WebView renderer crashed unexpectedly." : "Android WebView renderer exited unexpectedly.";
               setOutput((current) => [...current, "Preview renderer stopped: " + detail, "Tap Preview selected HTML to restart it."].slice(-40));
               setDocument("");
               onAudit?.("Sandbox preview renderer terminated", detail);
