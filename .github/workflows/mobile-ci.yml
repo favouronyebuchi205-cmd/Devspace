@@ -10,12 +10,14 @@ on:
       - "package-lock.json"
       - ".github/workflows/mobile-ci.yml"
   pull_request:
-    branches: [main]
+    branches: [main, feature/sabi-integration-phase-1]
     paths:
       - "apps/mobile/**"
       - "packages/**"
       - "package.json"
       - "package-lock.json"
+      - "supabase/functions/**"
+      - "docs/**"
       - ".github/workflows/mobile-ci.yml"
   workflow_dispatch:
 
