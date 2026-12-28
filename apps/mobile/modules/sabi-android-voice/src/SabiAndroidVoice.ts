@@ -9,6 +9,7 @@ type VoiceEvents = {
 type NativeVoice = {
   start(): Promise<boolean>;
   stop(): Promise<boolean>;
+  setContinuousMode(enabled: boolean): Promise<boolean>;
   isSupported(): boolean;
   getStatus(): string;
   acknowledgeWake(): Promise<boolean>;
@@ -36,6 +37,10 @@ export const isAndroidBackgroundVoiceSupported = Platform.OS === "android" && !!
 export async function startAndroidBackgroundVoice(): Promise<boolean> {
   if (!native) throw new Error("Background voice requires the installed native Android build.");
   return native.start();
+}
+export async function setAndroidContinuousVoiceMode(enabled: boolean): Promise<boolean> {
+  if (!native) return false;
+  return native.setContinuousMode(enabled);
 }
 export async function stopAndroidBackgroundVoice(): Promise<boolean> {
   if (!native) return false;

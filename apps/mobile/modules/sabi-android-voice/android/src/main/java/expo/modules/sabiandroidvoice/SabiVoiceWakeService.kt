@@ -30,12 +30,35 @@ class SabiVoiceWakeService : Service() {
   private var awaitingCommand = false
   private var finalState = false
   private var retryCount = 0
+  private val maxConsecutiveRetries = 12
 
   private val restart = Runnable { startRecognition() }
+  private val taskFinishedReceiver = object : BroadcastReceiver() {
+    override fun onReceive(context: Context?, intent: Intent?) {
+      if (intent?.action != ACTION_BACKGROUND_TASK_FINISHED) return
+      val continuous = getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getBoolean(KEY_CONTINUOUS, false)
+      if (continuous) {
+        finalState = false
+        detected = false
+        awaitingCommand = false
+        updateNotification("Reply complete · listening for “Hey SABI AI”", listening = true)
+        startRecognition()
+      } else {
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+      }
+    }
+  }
 
   override fun onCreate() {
     super.onCreate()
     createNotificationChannel()
+    val filter = IntentFilter(ACTION_BACKGROUND_TASK_FINISHED)
+    if (Build.VERSION.SDK_INT >= 33) registerReceiver(taskFinishedReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+    else {
+      @Suppress("DEPRECATION")
+      registerReceiver(taskFinishedReceiver, filter)
+    }
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -50,7 +73,7 @@ class SabiVoiceWakeService : Service() {
         detected = false
         awaitingCommand = false
         finalState = false
-        getSharedPreferences("sabi_voice_listener", Context.MODE_PRIVATE).edit().remove("pending_command").apply()
+        getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().remove("pending_command").apply()
         retryCount = 0
         val notification = buildNotification("Listening for “Hey SABI AI” · tap to open or stop")
         if (Build.VERSION.SDK_INT >= 34) {
@@ -180,8 +203,8 @@ class SabiVoiceWakeService : Service() {
       publishState("background_task_unavailable")
     }
     updateNotification("Command captured · preparing offline reply", listening = false)
-    stopForeground(STOP_FOREGROUND_DETACH)
-    stopSelf()
+    // Keep the user-started microphone foreground service alive while the offline
+    // model speaks. The headless task completion broadcast restarts listening.
   }
 
   private fun isOfflineRecognizerAvailable(): Boolean =
@@ -193,6 +216,14 @@ class SabiVoiceWakeService : Service() {
   private fun scheduleRestart() {
     if (detected || finalState) return
     retryCount += 1
+    if (retryCount > maxConsecutiveRetries) {
+      finalState = true
+      publishState("recognition_unavailable")
+      updateNotification("Offline speech recognition stopped · open SABI AI to retry", listening = false)
+      stopForeground(STOP_FOREGROUND_DETACH)
+      stopSelf()
+      return
+    }
     // Back off when the OS speech service is unavailable instead of spinning the microphone.
     val delay = (RESTART_DELAY_MS * retryCount.coerceAtMost(5)).coerceAtMost(MAX_RESTART_DELAY_MS)
     handler.removeCallbacks(restart)
@@ -265,6 +296,7 @@ class SabiVoiceWakeService : Service() {
 
   override fun onDestroy() {
     stopListening(publishStopped = !detected && !finalState)
+    try { unregisterReceiver(taskFinishedReceiver) } catch (_: IllegalArgumentException) {}
     super.onDestroy()
   }
 
@@ -276,6 +308,9 @@ class SabiVoiceWakeService : Service() {
     const val ACTION_WAKE_DETECTED = "expo.modules.sabiandroidvoice.WAKE_DETECTED"
     const val ACTION_STATE = "expo.modules.sabiandroidvoice.STATE"
     const val ACTION_COMMAND_CAPTURED = "expo.modules.sabiandroidvoice.COMMAND_CAPTURED"
+    const val ACTION_BACKGROUND_TASK_FINISHED = "expo.modules.sabiandroidvoice.BACKGROUND_TASK_FINISHED"
+    const val PREFERENCES = "sabi_voice_listener"
+    const val KEY_CONTINUOUS = "continuous_voice_enabled"
     const val EXTRA_STATE = "state"
     const val EXTRA_COMMAND = "command"
     private const val CHANNEL_ID = "sabi_voice_listener"

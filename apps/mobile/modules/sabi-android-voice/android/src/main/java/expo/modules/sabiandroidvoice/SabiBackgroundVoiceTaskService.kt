@@ -42,6 +42,7 @@ class SabiBackgroundVoiceTaskService : HeadlessJsTaskService() {
   override fun onHeadlessJsTaskFinish(taskId: Int) {
     super.onHeadlessJsTaskFinish(taskId)
     publishState("background_reply_complete")
+    sendBroadcast(Intent(SabiVoiceWakeService.ACTION_BACKGROUND_TASK_FINISHED).setPackage(packageName))
     (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(8612)
   }
 }
