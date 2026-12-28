@@ -6,7 +6,7 @@ const MAX_CONTEXT_CHARACTERS = 1800;
 export type MemoryMatch = { text: string; score: number; index: number };
 
 function tokens(value: string): string[] {
-  return value.toLocaleLowerCase().match(/[\\p{L}\\p{N}]{2,}/gu) ?? [];
+  return value.toLocaleLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? [];
 }
 
 export function normalizeMemories(value: unknown): string[] {
