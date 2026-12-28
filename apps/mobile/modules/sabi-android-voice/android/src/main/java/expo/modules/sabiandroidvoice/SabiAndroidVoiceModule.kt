@@ -74,6 +74,13 @@ class SabiAndroidVoiceModule : Module() {
       true
     }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
 
+    AsyncFunction("setContinuousMode") { enabled: Boolean ->
+      val context = appContext.reactContext ?: return@AsyncFunction false
+      context.getSharedPreferences(SabiVoiceWakeService.PREFERENCES, Context.MODE_PRIVATE)
+        .edit().putBoolean(SabiVoiceWakeService.KEY_CONTINUOUS, enabled).apply()
+      true
+    }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
+
     AsyncFunction("stop") {
       val context = appContext.reactContext ?: return@AsyncFunction false
       context.startService(Intent(context, SabiVoiceWakeService::class.java).apply {
@@ -88,7 +95,7 @@ class SabiAndroidVoiceModule : Module() {
 
     AsyncFunction("acknowledgeWake") {
       val context = appContext.reactContext ?: return@AsyncFunction false
-      val preferences = context.getSharedPreferences("sabi_voice_listener", Context.MODE_PRIVATE)
+      val preferences = context.getSharedPreferences(SabiVoiceWakeService.PREFERENCES, Context.MODE_PRIVATE)
       if (preferences.getString("state", "stopped") == "wake_detected") {
         preferences.edit().putString("state", "stopped").apply()
         true
