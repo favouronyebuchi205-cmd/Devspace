@@ -234,6 +234,10 @@ class SabiVoiceWakeService : Service() {
     } catch (_: Exception) {
       // Keep pending_command persisted so the app can recover the request on resume.
       publishState("background_task_unavailable")
+      // Release the listener state machine from the captured-command state.
+      // Continuous mode can resume; otherwise the saved command is restored
+      // when the user next opens the app.
+      sendBroadcast(Intent(ACTION_BACKGROUND_TASK_FINISHED).setPackage(packageName))
     }
     updateNotification("Command captured · preparing offline reply", listening = false)
     // Keep the user-started microphone foreground service alive while the offline
