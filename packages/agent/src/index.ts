@@ -271,3 +271,5 @@ export class LocalAgentMemory {
 
 export * from "./specialists";
 export * from "./research";
+
+export * from "./routing";
