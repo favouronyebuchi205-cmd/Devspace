@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { searchSabiResearch } from "./researchClient";
 import { Linking, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 type ResearchNote = {
@@ -20,6 +21,7 @@ export default function ResearchNotebook() {
   const [sourceUrl, setSourceUrl] = useState("");
   const [sources, setSources] = useState<Array<{ title: string; url: string }>>([]);
   const [ready, setReady] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [notice, setNotice] = useState("Saved research notes stay on this device.");
 
   useEffect(() => {
@@ -57,6 +59,22 @@ export default function ResearchNotebook() {
     }
   };
 
+  const runLiveSearch = async () => {
+    const prompt = question.trim();
+    if (!prompt) { setNotice("Enter a research question first."); return; }
+    setSearching(true);
+    setNotice("Searching the web through SABI's secured research service…");
+    try {
+      const result = await searchSabiResearch(prompt, 8);
+      const nextSources = result.sources.map((source) => ({ title: source.title, url: source.url }));
+      setSources(nextSources);
+      setSummary(result.sources.map((source, index) => (index + 1) + ". " + source.title + "\\n" + source.snippet).join("\\n\\n"));
+      setNotice(result.sources.length ? "Found " + result.sources.length + " source(s). Review the original pages before relying on important claims, then save the report." : "The search returned no usable sources.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Live research failed. Try again.");
+    } finally { setSearching(false); }
+  };
+
   const saveNote = () => {
     const prompt = question.trim();
     const body = summary.trim();
@@ -74,8 +92,9 @@ export default function ResearchNotebook() {
     <View style={styles.panel}>
       <Text style={styles.eyebrow}>RESEARCH LIBRARY</Text>
       <Text style={styles.title}>Save sourced research</Text>
-      <Text style={styles.description}>This is a local notebook, not a live search engine. Add findings you have checked and attach the original source links. SABI's live web-search provider is still to be connected.</Text>
+      <Text style={styles.description}>This is a local notebook, not a live search engine. Add findings you have checked and attach the original source links. Live search uses the authenticated Supabase Edge Function. The Tavily API key stays on the server; search snippets are not an AI-verified final report.</Text>
       <TextInput value={question} onChangeText={setQuestion} placeholder="Research question / topic" style={styles.input} />
+      <TouchableOpacity disabled={searching} style={[styles.secondaryButton, searching && { opacity: 0.6 }]} onPress={() => void runLiveSearch()}><Text style={styles.secondaryText}>{searching ? "Searching…" : "Search the web with SABI"}</Text></TouchableOpacity>
       <TextInput value={summary} onChangeText={setSummary} placeholder="Your findings and key details…" multiline textAlignVertical="top" style={[styles.input, styles.summary]} />
       <Text style={styles.subheading}>SOURCE LINKS</Text>
       <TextInput value={sourceTitle} onChangeText={setSourceTitle} placeholder="Source title" style={styles.input} />
