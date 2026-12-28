@@ -1,0 +1,22 @@
+# Development Log
+
+## Android background voice service recovery
+
+Date: 2026-12-28
+
+### Implemented
+- Persist an explicit user opt-in flag when background voice listening is enabled.
+- Return Android `START_STICKY` while the user-opted-in microphone foreground service is active, allowing Android to recreate the service after process reclamation.
+- On service recreation, restore the visible foreground notification and on-device recognizer only when the persisted opt-in flag is still enabled.
+- Do not clear a pending captured command during system-driven service recreation.
+- Clear the opt-in flag when the user stops listening, swipes the app away, or speech recognition terminates because permissions, the offline recognizer, or repeated retries are unavailable.
+- Do not auto-start microphone listening at device boot.
+
+### Files changed
+- `apps/mobile/modules/sabi-android-voice/android/src/main/java/expo/modules/sabiandroidvoice/SabiVoiceWakeService.kt`
+
+### Validation and limitations
+- Source changes committed to `feature/android-voice-service-recovery`.
+- Android compilation, CI, and physical locked-screen tests have not yet been run for this change.
+- This improves recovery after Android reclaims the app process; it does not guarantee uninterrupted listening. Android/OEM battery policies, microphone restrictions, speech-service availability, and user permission still apply.
+- Physical-device validation must verify process kill/recreation, locked-screen command capture, offline inference, spoken reply, notification stop action, and explicit opt-out.
