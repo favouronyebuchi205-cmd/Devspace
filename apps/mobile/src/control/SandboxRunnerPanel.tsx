@@ -55,6 +55,10 @@ function makeHTMLPreviewDocument(source: string): string {
       console.warn = (...values) => send("warn", values.map(String).join(" "));
       console.error = (...values) => send("error", values.map(String).join(" "));
       window.addEventListener("error", (event) => send("error", event.message || "HTML preview error"));
+      window.addEventListener("unhandledrejection", (event) => {
+        const reason = event.reason;
+        send("error", reason && reason.message ? reason.message : reason || "Unhandled promise rejection");
+      });
     })();
   <\\/script>`;
   const security = `<meta http-equiv="Content-Security-Policy" content="${policy}">${bridge}`;
@@ -193,7 +197,28 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
             onShouldStartLoadWithRequest={(request) => request.url === "about:blank" || request.url === "about:srcdoc"}
             onMessage={onMessage}
             onLoadEnd={() => { if (documentIsHTML) setOutput((current) => [...current, "HTML preview loaded."].slice(-40)); }}
-            onError={() => { setOutput((current) => [...current, "Runner WebView failed to load."].slice(-40)); onAudit?.("Sandbox execution failed", "Runner WebView failed to load"); }}
+            onError={(event) => {
+              const detail = event.nativeEvent?.description || "WebView could not load the preview.";
+              setOutput((current) => [...current, "Preview load error: " + detail].slice(-40));
+              onAudit?.("Sandbox preview failed", detail);
+            }}
+            onHttpError={(event) => {
+              const detail = "HTTP " + event.nativeEvent.statusCode + " at " + event.nativeEvent.url;
+              setOutput((current) => [...current, "Preview resource error: " + detail].slice(-40));
+              onAudit?.("Sandbox preview HTTP error", detail);
+            }}
+            onRenderProcessGone={(event) => {
+              const detail = event.nativeEvent?.didCrash ? "Android WebView renderer crashed unexpectedly." : "Android WebView renderer exited unexpectedly.";
+              setOutput((current) => [...current, "Preview renderer stopped: " + detail, "Tap Preview selected HTML to restart it."].slice(-40));
+              setDocument("");
+              onAudit?.("Sandbox preview renderer terminated", detail);
+            }}
+            onContentProcessDidTerminate={() => {
+              const detail = "iOS WebView content process terminated unexpectedly.";
+              setOutput((current) => [...current, detail, "Tap Preview selected HTML to restart it."].slice(-40));
+              setDocument("");
+              onAudit?.("Sandbox preview renderer terminated", detail);
+            }}
           />
         </View>
         </>
