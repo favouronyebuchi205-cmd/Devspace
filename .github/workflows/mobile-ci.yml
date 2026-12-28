@@ -57,7 +57,8 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Generate iOS native project (no compile)
-        run: npm exec --workspace @sabi/mobile -- expo prebuild --platform ios --no-install
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform ios --no-install
       - name: Verify ReplayKit extension target and files
         run: |
           PROJECT=$(find apps/mobile/ios -name project.pbxproj -print -quit)
@@ -84,7 +85,8 @@ jobs:
       - name: Install dependencies and generate iOS project
         run: |
           npm install --no-audit --no-fund
-          npm exec --workspace @sabi/mobile -- expo prebuild --platform ios
+          cd apps/mobile
+          npx expo prebuild --platform ios
       - name: Build iOS app for simulator
         run: |
           WORKSPACE=$(find apps/mobile/ios -maxdepth 2 -name "*.xcworkspace" -print -quit)
@@ -120,7 +122,8 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Generate Android native project
-        run: npm exec --workspace @sabi/mobile -- expo prebuild --platform android --no-install
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
       - name: Verify opt-in microphone foreground service manifest
         run: |
           MANIFEST=apps/mobile/android/app/src/main/AndroidManifest.xml
