@@ -99,6 +99,7 @@ class SabiVoiceWakeService : Service() {
       startForeground(NOTIFICATION_ID, notification)
     }
     if (!isOfflineRecognizerAvailable()) {
+      getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(KEY_LISTENER_ENABLED, false).apply()
       finalState = true
       publishState("offline_unavailable")
       stopForeground(STOP_FOREGROUND_REMOVE)
@@ -111,6 +112,7 @@ class SabiVoiceWakeService : Service() {
   private fun startRecognition() {
     if (detected || finalState || !isOfflineRecognizerAvailable()) return
     if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+      getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(KEY_LISTENER_ENABLED, false).apply()
       finalState = true
       publishState("permission_required")
       stopForeground(STOP_FOREGROUND_REMOVE)
@@ -230,6 +232,7 @@ class SabiVoiceWakeService : Service() {
     if (detected || finalState) return
     retryCount += 1
     if (retryCount > maxConsecutiveRetries) {
+      getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(KEY_LISTENER_ENABLED, false).apply()
       finalState = true
       publishState("recognition_unavailable")
       updateNotification("Offline speech recognition stopped · open SABI AI to retry", listening = false)
