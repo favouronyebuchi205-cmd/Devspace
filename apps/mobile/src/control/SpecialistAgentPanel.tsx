@@ -1,66 +1,102 @@
 import React, { useMemo, useState } from "react";
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { createSpecialistPlan, SPECIALIST_AGENTS, type SpecialistAgentId } from "../../../../packages/agent/src";
+import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { createSpecialistPlan, runAgentPlan, type AgentPlan, type AgentTool, type AgentAuditEvent } from "../../../../packages/agent/src";
+import type { PermissionGrant } from "../../../../packages/shared/src";
+import type { SandboxFile } from "../../../../packages/sandbox/src";
 
-type Props = { onAudit?: (event: string, detail: string) => void };
+type Props = { files: SandboxFile[]; onAudit?: (event: string, detail: string) => void };
+type SearchInput = { query: string };
+type SearchOutput = { path: string; excerpt: string }[];
 
-export default function SpecialistAgentPanel({ onAudit }: Props) {
-  const [agentId, setAgentId] = useState<SpecialistAgentId>("research");
+export default function SpecialistAgentPanel({ files, onAudit }: Props) {
   const [goal, setGoal] = useState("");
-  const [plan, setPlan] = useState<ReturnType<typeof createSpecialistPlan> | null>(null);
-  const [notice, setNotice] = useState("Choose a specialist and describe the task. SABI will prepare a reviewable plan.");
+  const [plan, setPlan] = useState<AgentPlan | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [output, setOutput] = useState("");
+  const [events, setEvents] = useState<AgentAuditEvent[]>([]);
 
-  const agent = useMemo(() => SPECIALIST_AGENTS.find((item) => item.id === agentId)!, [agentId]);
+  const tools = useMemo<AgentTool<SearchInput, SearchOutput>[]>(() => [{
+    id: "workspace.inspect",
+    description: "Search and inspect files in the local DevSpace workspace",
+    scope: "read_files",
+    validate(input: unknown): input is SearchInput {
+      return !!input && typeof input === "object" && typeof (input as SearchInput).query === "string" && (input as SearchInput).query.trim().length > 0 && (input as SearchInput).query.length <= 500;
+    },
+    execute(input) {
+      const query = input.query.toLowerCase();
+      return files.filter((file) => (file.path + "\n" + file.content).toLowerCase().includes(query))
+        .slice(0, 10).map((file) => ({ path: file.path, excerpt: file.content.slice(0, 700) }));
+    }
+  }], [files]);
 
   const prepare = () => {
+    const value = goal.trim();
+    if (!value) { setOutput("Describe what the developer specialist should look for."); return; }
     try {
-      const steps = agentId === "research"
-        ? [{ toolId: "research.web_search", input: { query: goal.trim() } }]
-        : agentId === "developer"
-          ? [{ toolId: "workspace.inspect", input: { goal: goal.trim() }, requiresConfirmation: true }, { toolId: "workspace.propose_changes", input: { goal: goal.trim() }, requiresConfirmation: true }]
-          : agentId === "device-assistant"
-            ? [{ toolId: "device.prepare_action", input: { goal: goal.trim() }, requiresConfirmation: true }]
-            : [{ toolId: "memory.propose_update", input: { note: goal.trim() }, requiresConfirmation: true }];
-      const next = createSpecialistPlan({ agentId, goal, steps });
+      const next = createSpecialistPlan({
+        agentId: "developer",
+        goal: value,
+        steps: [{ toolId: "workspace.inspect", input: { query: value } }]
+      });
       setPlan(next);
-      setNotice("Plan prepared. No tools have run and no data has been changed.");
-      onAudit?.("Specialist plan prepared", agent.name + " · " + next.steps.length + " steps");
+      setOutput("Plan ready. It will only search local workspace files; it cannot edit files, access the internet, or run device actions.");
+      setEvents([]);
     } catch (error) {
       setPlan(null);
-      setNotice(error instanceof Error ? error.message : "Could not prepare this plan.");
+      setOutput(error instanceof Error ? error.message : "Could not prepare the task.");
+    }
+  };
+
+  const execute = () => {
+    if (!plan || busy) return;
+    Alert.alert(
+      "Approve local file inspection?",
+      "SABI will search the files currently in your DevSpace workspace for the task you described. No files will be changed or uploaded.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Allow once", onPress: () => { void run(); } }
+      ]
+    );
+  };
+
+  const run = async () => {
+    if (!plan || busy) return;
+    setBusy(true);
+    setOutput("Inspecting local workspace…");
+    const audit: AgentAuditEvent[] = [];
+    const grant: PermissionGrant = { scope: "read_files", granted: true, grantedAt: Date.now() };
+    try {
+      const results = await runAgentPlan(plan, tools, {
+        grants: [grant],
+        confirmedStepIds: plan.steps.map((step) => step.id),
+        onAudit: (event) => { audit.push(event); onAudit?.("Specialist " + event.outcome, event.toolId + " · " + event.detail); }
+      });
+      setEvents(audit);
+      setOutput(JSON.stringify(results, null, 2));
+    } catch (error) {
+      setOutput(error instanceof Error ? error.message : "Specialist execution failed.");
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
     <View style={styles.panel}>
-      <Text style={styles.eyebrow}>SPECIALIST AGENTS</Text>
-      <Text style={styles.title}>Delegate a task to SABI</Text>
-      <Text style={styles.description}>Each specialist has a defined scope. Plans are previews only until the matching tool is connected, permissions are granted, and any required confirmation is given.</Text>
-      <View style={styles.agentList}>
-        {SPECIALIST_AGENTS.map((item) => (
-          <TouchableOpacity key={item.id} onPress={() => { setAgentId(item.id); setPlan(null); setNotice("Describe the task for " + item.name + "."); }} style={[styles.agent, agentId === item.id && styles.agentSelected]}>
-            <Text style={[styles.agentName, agentId === item.id && styles.agentNameSelected]}>{item.name}</Text>
-            <Text style={styles.agentPurpose}>{item.purpose}</Text>
-            <Text style={styles.agentMeta}>{item.networkRequired ? "ONLINE REQUIRED" : "LOCAL"} · {item.approvalRequired ? "APPROVAL REQUIRED" : "READ-ONLY / SOURCED"}</Text>
-          </TouchableOpacity>
-        ))}
+      <Text style={styles.eyebrow}>SPECIALIST EXECUTION · LOCAL ONLY</Text>
+      <Text style={styles.title}>Developer specialist</Text>
+      <Text style={styles.description}>This first executable specialist can inspect your local project files and return matching excerpts. It does not change files, use network APIs, execute shell commands, or control your phone. Every run asks for one-time approval.</Text>
+      <TextInput value={goal} onChangeText={(value) => { setGoal(value); setPlan(null); }} multiline placeholder="Example: find where chat history is saved" style={styles.input} />
+      <View style={styles.actions}>
+        <TouchableOpacity onPress={prepare} style={styles.button}><Text style={styles.buttonText}>Prepare task</Text></TouchableOpacity>
+        <TouchableOpacity onPress={execute} disabled={!plan || busy} style={[styles.button, (!plan || busy) && styles.disabled]}><Text style={styles.buttonText}>{busy ? "Working…" : "Approve & run"}</Text></TouchableOpacity>
       </View>
-      <TextInput value={goal} onChangeText={(value) => { setGoal(value); setPlan(null); }} multiline placeholder="Describe what you want this specialist to do…" style={styles.input} />
-      <TouchableOpacity onPress={prepare} style={styles.button}><Text style={styles.buttonText}>Prepare specialist plan</Text></TouchableOpacity>
-      {plan ? (
-        <View style={styles.preview}>
-          <Text style={styles.previewTitle}>PLAN PREVIEW · {plan.steps.length} STEPS</Text>
-          <Text style={styles.goal}>{plan.goal}</Text>
-          {plan.steps.map((step, index) => <View key={step.id} style={styles.step}>
-            <Text style={styles.number}>{index + 1}</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.stepName}>{step.toolId}</Text>
-              <Text style={styles.stepNote}>{step.requiresConfirmation ? "Requires explicit confirmation" : "No state-changing action"}</Text>
-            </View>
-          </View>)}
-        </View>
-      ) : null}
-      <Text style={styles.notice}>{notice}</Text>
+      {plan ? <View style={styles.preview}>
+        <Text style={styles.previewTitle}>REVIEWABLE PLAN · {plan.steps.length} STEP</Text>
+        <Text style={styles.goal}>{plan.goal}</Text>
+        <Text style={styles.step}>1. Inspect local workspace files · one-time approval required</Text>
+      </View> : null}
+      <Text style={styles.notice}>{output}</Text>
+      {events.length ? <Text style={styles.audit}>Audit: {events.map((event) => event.outcome + " " + event.toolId).join(" · ")}</Text> : null}
     </View>
   );
 }
@@ -70,22 +106,15 @@ const styles = StyleSheet.create({
   eyebrow: { color: "#5577A5", fontSize: 9, fontWeight: "800", letterSpacing: 1.1 },
   title: { color: "#172B4D", fontSize: 17, fontWeight: "800", marginTop: 5 },
   description: { color: "#748197", fontSize: 10, lineHeight: 16, marginTop: 6 },
-  agentList: { gap: 7, marginTop: 10 },
-  agent: { borderWidth: 1, borderColor: "#E6EBF1", borderRadius: 9, padding: 9 },
-  agentSelected: { borderColor: "#5577A5", backgroundColor: "#F1F5FA" },
-  agentName: { color: "#34445D", fontSize: 11, fontWeight: "800" },
-  agentNameSelected: { color: "#244A78" },
-  agentPurpose: { color: "#7B8799", fontSize: 9, marginTop: 3 },
-  agentMeta: { color: "#8996A7", fontSize: 8, fontWeight: "700", marginTop: 5, letterSpacing: 0.5 },
   input: { minHeight: 62, borderWidth: 1, borderColor: "#E2E8EF", borderRadius: 9, padding: 10, color: "#30425A", fontSize: 10, textAlignVertical: "top", marginTop: 10 },
-  button: { backgroundColor: "#203B60", padding: 11, borderRadius: 9, alignSelf: "flex-start", marginTop: 9 },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 7, marginTop: 9 },
+  button: { backgroundColor: "#203B60", padding: 11, borderRadius: 9 },
+  disabled: { opacity: 0.45 },
   buttonText: { color: "#FFFFFF", fontSize: 10, fontWeight: "800" },
   preview: { borderWidth: 1, borderColor: "#E4EAF1", borderRadius: 9, padding: 10, marginTop: 10 },
   previewTitle: { color: "#7C8A9D", fontSize: 8, fontWeight: "800", letterSpacing: 0.8 },
   goal: { color: "#33465F", fontSize: 10, fontWeight: "700", marginTop: 5 },
-  step: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: "#EDF0F4", paddingVertical: 8, marginTop: 6 },
-  number: { color: "#315986", backgroundColor: "#EAF0F7", overflow: "hidden", width: 20, height: 20, borderRadius: 10, textAlign: "center", textAlignVertical: "center", fontSize: 9, fontWeight: "800" },
-  stepName: { color: "#40516A", fontSize: 9, fontWeight: "800" },
-  stepNote: { color: "#8B97A7", fontSize: 8, marginTop: 2 },
-  notice: { color: "#6F7D91", fontSize: 9, lineHeight: 14, marginTop: 9 }
+  step: { color: "#66758A", fontSize: 9, marginTop: 7 },
+  notice: { color: "#6F7D91", fontSize: 9, lineHeight: 14, marginTop: 9 },
+  audit: { color: "#5375A4", fontSize: 8, marginTop: 7 }
 });
