@@ -27,3 +27,9 @@ Date: 2026-12-28
 - Ensure one-shot mode clears the persisted listener opt-in before stopping, preventing an unwanted sticky restart.
 - Ensure swiping the app away clears the opt-in before service teardown.
 - CI run `52345010878` was triggered for the updated head; jobs were queued at the last check.
+
+### Voice pipeline hardening follow-up
+- Preserve speech that follows “Hey SABI AI” when Android returns the wake phrase and command in the same recognition transcript; do not discard a one-utterance command.
+- Keep the foreground-service notification ongoing and its Stop listening action visible while the headless offline inference/TTS task is running.
+- Do not cancel the microphone service notification when the headless task finishes; the voice service updates it and decides whether to resume continuous listening.
+- Validation remains pending: Android CI build, typecheck, and physical device checks are required before claiming the locked-screen pipeline is complete.
