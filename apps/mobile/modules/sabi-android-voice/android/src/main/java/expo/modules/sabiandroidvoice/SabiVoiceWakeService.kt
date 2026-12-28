@@ -62,37 +62,50 @@ class SabiVoiceWakeService : Service() {
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    val preferences = getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
     when (intent?.action) {
       ACTION_STOP -> {
+        preferences.edit().putBoolean(KEY_LISTENER_ENABLED, false).apply()
         stopListening()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
         return START_NOT_STICKY
       }
       ACTION_START -> {
-        detected = false
-        awaitingCommand = false
-        finalState = false
-        getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().remove("pending_command").apply()
+        // Explicit user start: clear an old command and begin a fresh session.
+        preferences.edit().putBoolean(KEY_LISTENER_ENABLED, true).remove("pending_command").apply()
         retryCount = 0
-        val notification = buildNotification("Listening for “Hey SABI AI” · tap to open or stop")
-        if (Build.VERSION.SDK_INT >= 34) {
-          startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-        } else {
-          startForeground(NOTIFICATION_ID, notification)
-        }
-        if (!isOfflineRecognizerAvailable()) {
-          finalState = true
-          publishState("offline_unavailable")
-          stopForeground(STOP_FOREGROUND_REMOVE)
-          stopSelf()
-          return START_NOT_STICKY
-        }
-        startRecognition()
-        return START_NOT_STICKY
+        beginListeningSession()
+        return if (finalState) START_NOT_STICKY else START_STICKY
+      }
+      else -> {
+        // Android may recreate a sticky foreground service after reclaiming its process.
+        // Resume only when the user previously opted in; never enable the microphone on boot.
+        if (!preferences.getBoolean(KEY_LISTENER_ENABLED, false)) return START_NOT_STICKY
+        beginListeningSession()
+        return if (finalState) START_NOT_STICKY else START_STICKY
       }
     }
-    return START_NOT_STICKY
+  }
+
+  private fun beginListeningSession() {
+    detected = false
+    awaitingCommand = false
+    finalState = false
+    val notification = buildNotification("Listening for “Hey SABI AI” · tap to open or stop")
+    if (Build.VERSION.SDK_INT >= 34) {
+      startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+    } else {
+      startForeground(NOTIFICATION_ID, notification)
+    }
+    if (!isOfflineRecognizerAvailable()) {
+      finalState = true
+      publishState("offline_unavailable")
+      stopForeground(STOP_FOREGROUND_REMOVE)
+      stopSelf()
+      return
+    }
+    startRecognition()
   }
 
   private fun startRecognition() {
@@ -310,7 +323,7 @@ class SabiVoiceWakeService : Service() {
     const val ACTION_COMMAND_CAPTURED = "expo.modules.sabiandroidvoice.COMMAND_CAPTURED"
     const val ACTION_BACKGROUND_TASK_FINISHED = "expo.modules.sabiandroidvoice.BACKGROUND_TASK_FINISHED"
     const val PREFERENCES = "sabi_voice_listener"
-    const val KEY_CONTINUOUS = "continuous_voice_enabled"
+    const val KEY_CONTINUOUS = "continuous_voice_enabled"\n    const val KEY_LISTENER_ENABLED = "background_voice_enabled"
     const val EXTRA_STATE = "state"
     const val EXTRA_COMMAND = "command"
     private const val CHANNEL_ID = "sabi_voice_listener"
