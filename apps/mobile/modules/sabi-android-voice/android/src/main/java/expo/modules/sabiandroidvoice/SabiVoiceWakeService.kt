@@ -30,6 +30,7 @@ class SabiVoiceWakeService : Service() {
   private var awaitingCommand = false
   private var finalState = false
   private var retryCount = 0
+  private val maxConsecutiveRetries = 12
 
   private val restart = Runnable { startRecognition() }
 
@@ -193,6 +194,14 @@ class SabiVoiceWakeService : Service() {
   private fun scheduleRestart() {
     if (detected || finalState) return
     retryCount += 1
+    if (retryCount > maxConsecutiveRetries) {
+      finalState = true
+      publishState("recognition_unavailable")
+      updateNotification("Offline speech recognition stopped · open SABI AI to retry", listening = false)
+      stopForeground(STOP_FOREGROUND_DETACH)
+      stopSelf()
+      return
+    }
     // Back off when the OS speech service is unavailable instead of spinning the microphone.
     val delay = (RESTART_DELAY_MS * retryCount.coerceAtMost(5)).coerceAtMost(MAX_RESTART_DELAY_MS)
     handler.removeCallbacks(restart)
