@@ -37,7 +37,10 @@ class SabiVoiceWakeService : Service() {
     override fun onReceive(context: Context?, intent: Intent?) {
       if (intent?.action != ACTION_BACKGROUND_TASK_FINISHED) return
       val continuous = getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getBoolean(KEY_CONTINUOUS, false)
-      if (continuous && !finalState) {
+      if (continuous) {
+        finalState = false
+        detected = false
+        awaitingCommand = false
         updateNotification("Reply complete · listening for “Hey SABI AI”", listening = true)
         startRecognition()
       } else {
