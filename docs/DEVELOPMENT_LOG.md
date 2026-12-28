@@ -2,6 +2,28 @@
 
 Updated: 2026-12-28
 
+## Automatic five-provider manager — implementation increment
+
+### Implemented in this branch
+- Added a shared provider-routing module with automatic provider ordering, optional provider readiness, cooldown-aware ordering, retry classification and bounded exponential backoff.
+- Added the authenticated `sabi-chat` Edge Function with five server-side adapters: Gemini, Groq, OpenRouter, Anthropic and OpenAI.
+- Provider credentials are read only from Supabase Edge Function secrets; missing keys are skipped. The gateway validates authenticated Supabase sessions, bounds message count/input/output and enforces a request timeout.
+- Automatic failover is limited to network failures, timeouts, 408/409/425/429 and 5xx. Permanent request/auth/policy errors stop the attempt chain.
+- Added provider configuration and secret setup documentation.
+
+### Files changed
+- `packages/agent/src/providers.ts`
+- `packages/agent/src/index.ts`
+- `supabase/functions/sabi-chat/index.ts`
+- `docs/PROVIDER_ROUTING.md`
+
+### Validation status
+- Changes committed on `feature/automatic-five-provider-manager`, based on the open phase-1 integration branch.
+- TypeScript, Deno function checks, CI, and end-to-end vendor calls are not yet verified.
+- The five providers are prepared in code, not activated: at least one valid provider key must be added to Supabase Edge Function secrets. No keys were supplied or embedded.
+- Provider health/cooldown is currently isolate-local and best-effort. Durable global quota/billing controls, per-user limits and persistent usage analytics remain future work.
+
+
 ## Integration phase 1 — mobile authenticated research
 
 ### Implemented in this branch
