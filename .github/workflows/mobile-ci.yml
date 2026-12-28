@@ -2,15 +2,16 @@ name: SABI AI feature validation
 
 on:
   push:
-    branches: [main, mobile-first-sabi]
+    branches: [main, mobile-first-sabi, feature/sabi-integration-phase-1]
     paths:
       - "apps/mobile/**"
+      - "supabase/functions/**"
       - "packages/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/mobile-ci.yml"
   pull_request:
-    branches: [main]
+    branches: [main, feature/research-agents-background-hardening]
     paths:
       - "apps/mobile/**"
       - "packages/**"

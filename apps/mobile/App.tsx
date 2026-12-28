@@ -8,6 +8,7 @@ import OfflineAISection from "./src/ai/OfflineAISection";
 import "./src/ai/backgroundVoiceTask";
 import AssistantControlCenter from "./src/control/AssistantControlCenter";
 import FileExplorerPanel from "./src/control/FileExplorerPanel";
+import AuthGate from "./src/auth/AuthGate";
 import SpecialistAgentPanel from "./src/control/SpecialistAgentPanel";
 import ResearchNotebook from "./src/research/ResearchNotebook";
 
@@ -20,7 +21,7 @@ const starterFiles: SandboxFile[] = [
   { path: "index.html", content: "<!doctype html>\\n<html>\\n  <head><title>My project</title></head>\\n  <body><h1>Hello DevSpace</h1></body>\\n</html>", updatedAt: Date.now() }
 ];
 
-export default function App() {
+function WorkspaceApp() {
   const [workspace, setWorkspace] = useState(() => new LocalSandbox(starterFiles));
   const [files, setFiles] = useState<SandboxFile[]>(() => workspace.list());
   const [hydrated, setHydrated] = useState(false);
@@ -391,3 +392,8 @@ const styles = StyleSheet.create({
   cardDetail: { color: "#7C899B", fontSize: 11, lineHeight: 17, marginTop: 6 },
   footer: { color: "#A0AABA", fontSize: 8, letterSpacing: 1, textAlign: "center", marginTop: 22 }
 });
+
+
+export default function App() {
+  return <AuthGate><WorkspaceApp /></AuthGate>;
+}
