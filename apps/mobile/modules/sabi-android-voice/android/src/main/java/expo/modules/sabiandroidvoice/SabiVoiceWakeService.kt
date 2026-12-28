@@ -5,7 +5,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -44,6 +46,7 @@ class SabiVoiceWakeService : Service() {
         updateNotification("Reply complete · listening for “Hey SABI AI”", listening = true)
         startRecognition()
       } else {
+        getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(KEY_LISTENER_ENABLED, false).apply()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
       }
@@ -304,6 +307,7 @@ class SabiVoiceWakeService : Service() {
 
   override fun onTaskRemoved(rootIntent: Intent?) {
     // Swiping SABI AI away is treated as stopping the opt-in listener.
+    getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(KEY_LISTENER_ENABLED, false).apply()
     stopListening()
     stopForeground(STOP_FOREGROUND_REMOVE)
     stopSelf()
@@ -326,7 +330,8 @@ class SabiVoiceWakeService : Service() {
     const val ACTION_COMMAND_CAPTURED = "expo.modules.sabiandroidvoice.COMMAND_CAPTURED"
     const val ACTION_BACKGROUND_TASK_FINISHED = "expo.modules.sabiandroidvoice.BACKGROUND_TASK_FINISHED"
     const val PREFERENCES = "sabi_voice_listener"
-    const val KEY_CONTINUOUS = "continuous_voice_enabled"\n    const val KEY_LISTENER_ENABLED = "background_voice_enabled"
+    const val KEY_CONTINUOUS = "continuous_voice_enabled"
+    const val KEY_LISTENER_ENABLED = "background_voice_enabled"
     const val EXTRA_STATE = "state"
     const val EXTRA_COMMAND = "command"
     private const val CHANNEL_ID = "sabi_voice_listener"
