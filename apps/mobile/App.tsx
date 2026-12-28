@@ -10,6 +10,7 @@ import AssistantControlCenter from "./src/control/AssistantControlCenter";
 import FileExplorerPanel from "./src/control/FileExplorerPanel";
 import SpecialistAgentPanel from "./src/control/SpecialistAgentPanel";
 import ResearchNotebook from "./src/research/ResearchNotebook";
+import { restoreWorkspaceSnapshot, saveWorkspaceSnapshot } from "./src/storage/workspaceStorage";
 
 const STORAGE_KEY = "devspace.workspace.v1";
 const CHAT_KEY = "sabi.chat-history.v1";
@@ -59,18 +60,18 @@ export default function App() {
           if (Array.isArray(parsedMemories) && parsedMemories.every((item) => typeof item === "string")) setMemories(parsedMemories as string[]);
         }
         if (saved) {
-          const parsed: unknown = JSON.parse(saved);
-          if (Array.isArray(parsed)) {
-            const restored = new LocalSandbox(parsed as SandboxFile[]);
-            setWorkspace(restored);
-            const restoredFiles = restored.list();
-            setFiles(restoredFiles);
-            if (restoredFiles.length) {
-              setSelectedPath(restoredFiles[0].path);
-              setDraft(restoredFiles[0].content);
-            }
-            setNotice("Workspace restored from this device.");
+          const restoredResult = restoreWorkspaceSnapshot(saved);
+          const restored = restoredResult.workspace;
+          setWorkspace(restored);
+          const restoredFiles = restored.list();
+          setFiles(restoredFiles);
+          if (restoredFiles.length) {
+            setSelectedPath(restoredFiles[0].path);
+            setDraft(restoredFiles[0].content);
           }
+          setNotice(restoredResult.migrated
+            ? "Older workspace format restored. It will be upgraded safely on the next save."
+            : "Workspace restored from this device.");
         } else {
           setNotice("Workspace is ready. Changes save on this device.");
         }
@@ -88,7 +89,7 @@ export default function App() {
     if (!hydrated) return;
     const persist = async () => {
       try {
-        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(files));
+        await saveWorkspaceSnapshot(AsyncStorage, STORAGE_KEY, files);
         setNotice("Saved on this device.");
       } catch {
         setNotice("Could not save to device storage. Check available storage.");
