@@ -2,7 +2,6 @@ package expo.modules.sabiandroidvoice
 
 import android.content.Intent
 import android.content.Context
-import android.app.NotificationManager
 import com.facebook.react.HeadlessJsTaskService
 import com.facebook.react.jstasks.HeadlessJsTaskConfig
 import com.facebook.react.bridge.Arguments
@@ -43,6 +42,5 @@ class SabiBackgroundVoiceTaskService : HeadlessJsTaskService() {
     super.onHeadlessJsTaskFinish(taskId)
     publishState("background_reply_complete")
     sendBroadcast(Intent(SabiVoiceWakeService.ACTION_BACKGROUND_TASK_FINISHED).setPackage(packageName))
-    (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(8612)
   }
 }
