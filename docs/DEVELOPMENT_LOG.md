@@ -20,3 +20,10 @@ Date: 2026-12-28
 - Android compilation, CI, and physical locked-screen tests have not yet been run for this change.
 - This improves recovery after Android reclaims the app process; it does not guarantee uninterrupted listening. Android/OEM battery policies, microphone restrictions, speech-service availability, and user permission still apply.
 - Physical-device validation must verify process kill/recreation, locked-screen command capture, offline inference, spoken reply, notification stop action, and explicit opt-out.
+
+### Follow-up hardening
+- Added missing Android receiver imports required by the service source.
+- Fixed the native preference declaration formatting.
+- Ensure one-shot mode clears the persisted listener opt-in before stopping, preventing an unwanted sticky restart.
+- Ensure swiping the app away clears the opt-in before service teardown.
+- CI run `52345010878` was triggered for the updated head; jobs were queued at the last check.
