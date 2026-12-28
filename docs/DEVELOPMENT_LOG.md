@@ -2,6 +2,33 @@
 
 Updated: 2026-12-28
 
+## Integration phase 2 — secure automatic multi-provider AI
+
+### Implemented in this branch
+- Added an authenticated `sabi-chat` Supabase Edge Function with server-side automatic failover across Google Gemini, Groq, OpenRouter, Anthropic Claude and Mistral.
+- Added a typed mobile client for the online chat endpoint; the app sends chat messages only and never receives provider credentials.
+- Added credential-free provider metadata and a deterministic failover policy helper to `@sabi/agent`.
+- The server validates the caller's Supabase session, bounds message count and payload size, caps output tokens, applies per-provider request timeouts, and reports only the provider ID used (never keys or raw provider errors).
+- Automatic failover is limited to quota/billing exhaustion, rate limits, invalid provider credentials, timeouts and provider outages. Invalid user requests are not blindly retried.
+
+### Provider configuration
+- Routing mode: `automatic` (server-side order).
+- Prepared providers: `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `MISTRAL_API_KEY`.
+- Optional model overrides: `GEMINI_MODEL`, `GROQ_MODEL`, `OPENROUTER_MODEL`, `ANTHROPIC_MODEL`, `MISTRAL_MODEL`.
+- Optional order override: `SABI_PROVIDER_ORDER` (comma-separated provider IDs; defaults to Gemini, Groq, OpenRouter, Anthropic, Mistral).
+- Add provider credentials only as Supabase Edge Function secrets. No provider secret has been configured or deployed by this code change.
+
+### Files changed
+- `supabase/functions/sabi-chat/index.ts`
+- `apps/mobile/src/ai/onlineChatClient.ts`
+- `packages/agent/src/providers.ts`
+- `packages/agent/src/index.ts`
+
+### Validation status
+- Source changes committed to the existing integration branch. CI/typecheck and deployed end-to-end provider tests remain pending.
+- Automatic failover runs only across providers with configured secrets. If no provider key is present, the endpoint returns a safe configuration error.
+- This first version uses per-request failover and does not claim globally persistent quota accounting, provider spend tracking, or million-user capacity controls.
+
 ## Integration phase 1 — mobile authenticated research
 
 ### Implemented in this branch
