@@ -121,6 +121,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Generate Android native project
         run: npm exec --workspace @sabi/mobile -- expo prebuild --platform android --no-install
+      - name: Verify Android bundle uses the mobile workspace entry point
+        run: grep -Fq 'entryFile = file("../../index.js")' apps/mobile/android/app/build.gradle
       - name: Verify opt-in microphone foreground service manifest
         run: |
           MANIFEST=apps/mobile/android/app/src/main/AndroidManifest.xml
