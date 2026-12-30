@@ -41,6 +41,18 @@ run("renames a folder and moves every nested file and empty directory", () => {
   assert.equal(workspace.read("src/index.js"), null);
 });
 
+run("copies folders with nested files and empty folders while preserving the source", () => {
+  const workspace = new LocalSandbox();
+  workspace.createFolder("src/empty");
+  workspace.write("src/index.js", "console.log('copy');");
+  workspace.copyFolder("src", "backup/src", 99);
+  assert.deepEqual(workspace.list().map((file) => file.path), ["backup/src/index.js", "src/index.js"]);
+  assert.deepEqual(workspace.listFolders().map((folder) => folder.path), [
+    "backup", "backup/src", "backup/src/empty", "src", "src/empty"
+  ]);
+  assert.equal(workspace.read("src/index.js").content, "console.log('copy');");
+});
+
 run("requires explicit recursive confirmation before deleting non-empty folders", () => {
   const workspace = new LocalSandbox();
   workspace.write("docs/guide.md", "guide");
