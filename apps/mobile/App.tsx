@@ -184,7 +184,7 @@ export default function App() {
     }
   };
 
-  const createFile = () => {
+  const performCreateFile = () => {
     const path = newFilePath.trim() || ("notes-" + (files.length + 1) + ".md");
     try {
       if (workspace.read(path)) throw new Error("A file with that path already exists.");
@@ -200,6 +200,28 @@ export default function App() {
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not create file.");
     }
+  };
+
+  const createFile = () => {
+    if (!isDraftDirty) {
+      performCreateFile();
+      return;
+    }
+
+    Alert.alert("Unsaved changes", "Save or discard your current edits before creating another file?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Discard & create", style: "destructive", onPress: performCreateFile },
+      { text: "Save & create", onPress: () => {
+        try {
+          workspace.write(selectedPath, draft);
+          setFiles(workspace.list());
+          setFolders(workspace.listFolders());
+          performCreateFile();
+        } catch (error) {
+          setNotice(error instanceof Error ? error.message : "Could not save the current file.");
+        }
+      } }
+    ]);
   };
 
   const renameSelectedFile = () => {
