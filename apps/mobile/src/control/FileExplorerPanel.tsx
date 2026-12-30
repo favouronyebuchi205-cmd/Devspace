@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import type { SandboxFile, SandboxFolder } from "../../../../packages/sandbox/src";
 
@@ -7,8 +7,8 @@ type Props = {
   folders: SandboxFolder[];
   selectedPath: string;
   onSelect: (file: SandboxFile) => void;
-  onCreateFolder: (path: string) => void;
-  onRenameFolder: (fromPath: string, toPath: string) => void;
+  onCreateFolder: (path: string) => boolean;
+  onRenameFolder: (fromPath: string, toPath: string) => boolean;
   onDeleteFolder: (path: string) => void;
 };
 
@@ -98,6 +98,13 @@ export default function FileExplorerPanel({
   const [renamePath, setRenamePath] = useState("");
   const tree = useMemo(() => buildTree(files, folders, query), [files, folders, query]);
   const allFolders = useMemo(() => collectFolderPaths(buildTree(files, folders, "")), [files, folders]);
+
+  useEffect(() => {
+    if (selectedFolder && !folders.some((folder) => folder.path === selectedFolder)) {
+      setSelectedFolder("");
+      setRenamePath("");
+    }
+  }, [folders, selectedFolder]);
   const visibleRows = useMemo(() => {
     const rows: VisibleRow[] = [];
     const walk = (nodes: TreeNode[], depth: number) => {
@@ -120,7 +127,7 @@ export default function FileExplorerPanel({
   const createFolder = () => {
     const path = newFolderPath.trim();
     if (!path) return;
-    onCreateFolder(path);
+    if (!onCreateFolder(path)) return;
     setNewFolderPath("");
     setExpanded((current) => new Set([...current, ...path.split("/").map((_, index, parts) => parts.slice(0, index + 1).join("/"))]));
     setSelectedFolder(path);
@@ -129,7 +136,7 @@ export default function FileExplorerPanel({
   const renameFolder = () => {
     const next = renamePath.trim();
     if (!selectedFolder || !next) return;
-    onRenameFolder(selectedFolder, next);
+    if (!onRenameFolder(selectedFolder, next)) return;
     setSelectedFolder(next);
     setRenamePath("");
   };
