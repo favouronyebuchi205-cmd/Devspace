@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const {
   LocalSandbox,
   validateSandboxPath
-} = require("../../../.test-build/packages/sandbox/src/index.js");
+} = require("../.test-build/packages/sandbox/src/index.js");
 
 function run(name, fn) {
   try {
@@ -95,7 +95,7 @@ process.stdout.write("All LocalSandbox tests passed.\n");
 const {
   encodeWorkspaceSnapshot,
   restoreWorkspaceSnapshot
-} = require("../../../.test-build/apps/mobile/src/storage/workspaceStorage.js");
+} = require("../.test-build/apps/mobile/src/storage/workspaceStorage.js");
 
 run("version 2 snapshots preserve empty nested folders", () => {
   const workspace = new LocalSandbox();
