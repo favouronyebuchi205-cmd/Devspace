@@ -200,6 +200,35 @@ export class LocalSandbox {
     return { ...this.folders.get(toPath)! };
   }
 
+  /** Copy a folder, including nested files and empty directories, without overwriting. */
+  copyFolder(fromPath: string, toPath: string, now = Date.now()): SandboxFolder | null {
+    if (!this.folders.has(fromPath)) return null;
+    if (!validateSandboxPath(toPath)) throw new Error("Invalid or unsafe folder path.");
+    if (toPath === fromPath) throw new Error("Source and destination folders must be different.");
+    if (toPath.startsWith(fromPath + "/")) throw new Error("A folder cannot be copied inside itself.");
+    if (this.folders.has(toPath) || this.files.has(toPath)) throw new Error("Destination already exists.");
+    this.assertNoFileAncestor(toPath);
+
+    const copiedFiles = this.list()
+      .filter((file) => file.path.startsWith(fromPath + "/"))
+      .map((file) => ({ ...file, path: toPath + file.path.slice(fromPath.length), updatedAt: now }));
+    const copiedFolders = this.listFolders()
+      .filter((folder) => folder.path === fromPath || folder.path.startsWith(fromPath + "/"))
+      .map((folder) => ({
+        path: toPath + folder.path.slice(fromPath.length),
+        createdAt: now,
+        updatedAt: now
+      }));
+    const next = new LocalSandbox(
+      [...this.list(), ...copiedFiles],
+      this.limits,
+      [...this.listFolders(), ...copiedFolders]
+    );
+    this.files = next.files;
+    this.folders = next.folders;
+    return { ...this.folders.get(toPath)! };
+  }
+
   /** Remove an empty folder; recursive deletion must be requested explicitly. */
   removeFolder(path: string, recursive = false): boolean {
     if (!this.folders.has(path)) return false;
