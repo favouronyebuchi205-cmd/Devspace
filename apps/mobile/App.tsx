@@ -39,15 +39,43 @@ export default function App() {
   const [renamePath, setRenamePath] = useState("");
   const [agentMode, setAgentMode] = useState("general");
   const [screenContext, setScreenContext] = useState("");
+  const selectedSavedFile = files.find((file) => file.path === selectedPath);
+  const isDraftDirty = !!selectedSavedFile && selectedSavedFile.content !== draft;
   const handleModeChange = useCallback((mode: string) => setAgentMode(mode), []);
   const applyDevelopmentProposal = useCallback((path: string, content: string) => {
-    const updated = workspace.write(path, content);
-    setFiles(workspace.list());
-    setFolders(workspace.listFolders());
-    setSelectedPath(updated.path);
-    setDraft(updated.content);
-    setNotice("Approved proposal applied to " + path + ".");
-  }, [workspace]);
+    const applyApprovedProposal = () => {
+      try {
+        const updated = workspace.write(path, content);
+        setFiles(workspace.list());
+        setFolders(workspace.listFolders());
+        setSelectedPath(updated.path);
+        setDraft(updated.content);
+        setNotice("Approved proposal applied to " + path + ".");
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Could not apply the approved proposal.");
+      }
+    };
+
+    if (!isDraftDirty) {
+      applyApprovedProposal();
+      return;
+    }
+
+    Alert.alert("Unsaved changes", "Save or discard your current edits before applying this approved change?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Discard & apply", style: "destructive", onPress: applyApprovedProposal },
+      { text: "Save & apply", onPress: () => {
+        try {
+          workspace.write(selectedPath, draft);
+          setFiles(workspace.list());
+          setFolders(workspace.listFolders());
+          applyApprovedProposal();
+        } catch (error) {
+          setNotice(error instanceof Error ? error.message : "Could not save the current file.");
+        }
+      } }
+    ]);
+  }, [workspace, isDraftDirty, selectedPath, draft]);
 
   useEffect(() => {
     let active = true;
@@ -265,8 +293,6 @@ export default function App() {
     }
   };
 
-  const selectedSavedFile = files.find((file) => file.path === selectedPath);
-  const isDraftDirty = !!selectedSavedFile && selectedSavedFile.content !== draft;
   const discardDraft = () => {
     if (!selectedSavedFile) return;
     setDraft(selectedSavedFile.content);
