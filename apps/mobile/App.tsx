@@ -271,21 +271,23 @@ export default function App() {
     ]);
   };
 
-  const createFolder = (path: string) => {
+  const createFolder = (path: string): boolean => {
     try {
       workspace.createFolder(path);
       setFolders(workspace.listFolders());
       setNotice("Created folder " + path + " locally.");
+      return true;
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not create folder.");
+      return false;
     }
   };
 
-  const renameFolder = (fromPath: string, toPath: string) => {
+  const renameFolder = (fromPath: string, toPath: string): boolean => {
     const selectedIsInside = selectedPath === fromPath || selectedPath.startsWith(fromPath + "/");
     if (selectedIsInside && isDraftDirty) {
       setNotice("Save or discard your unsaved file edits before moving this folder.");
-      return;
+      return false;
     }
     try {
       const moved = workspace.moveFolder(fromPath, toPath);
@@ -299,8 +301,10 @@ export default function App() {
         setDraft(selected?.content ?? "");
       }
       setNotice("Moved folder to " + toPath + ".");
+      return true;
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not rename folder.");
+      return false;
     }
   };
 
