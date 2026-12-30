@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Alert, AppState, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { LocalSandbox, SandboxFile } from "../../packages/sandbox/src";
+import { LocalSandbox, SandboxFile, SandboxFolder } from "../../packages/sandbox/src";
 import { ChatMessage } from "../../packages/shared/src";
 import OfflineAISection from "./src/ai/OfflineAISection";
 import "./src/ai/backgroundVoiceTask";
@@ -25,6 +25,7 @@ const starterFiles: SandboxFile[] = [
 export default function App() {
   const [workspace, setWorkspace] = useState(() => new LocalSandbox(starterFiles));
   const [files, setFiles] = useState<SandboxFile[]>(() => workspace.list());
+  const [folders, setFolders] = useState<SandboxFolder[]>(() => workspace.listFolders());
   const [hydrated, setHydrated] = useState(false);
   const [selectedPath, setSelectedPath] = useState("README.md");
   const [draft, setDraft] = useState(starterFiles[0].content);
@@ -42,6 +43,7 @@ export default function App() {
   const applyDevelopmentProposal = useCallback((path: string, content: string) => {
     const updated = workspace.write(path, content);
     setFiles(workspace.list());
+    setFolders(workspace.listFolders());
     setSelectedPath(updated.path);
     setDraft(updated.content);
     setNotice("Approved proposal applied to " + path + ".");
@@ -67,6 +69,7 @@ export default function App() {
           setWorkspace(restored);
           const restoredFiles = restored.list();
           setFiles(restoredFiles);
+          setFolders(restored.listFolders());
           if (restoredFiles.length) {
             setSelectedPath(restoredFiles[0].path);
             setDraft(restoredFiles[0].content);
@@ -91,14 +94,14 @@ export default function App() {
     if (!hydrated) return;
     const persist = async () => {
       try {
-        await saveWorkspaceSnapshot(AsyncStorage, STORAGE_KEY, files);
+        await saveWorkspaceSnapshot(AsyncStorage, STORAGE_KEY, files, folders);
         setNotice("Saved on this device.");
       } catch {
         setNotice("Could not save to device storage. Check available storage.");
       }
     };
     void persist();
-  }, [files, hydrated]);
+  }, [files, folders, hydrated]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -161,6 +164,7 @@ export default function App() {
         try {
           workspace.write(selectedPath, draft);
           setFiles(workspace.list());
+          setFolders(workspace.listFolders());
           selectFile(file);
         } catch (error) {
           setNotice(error instanceof Error ? error.message : "Could not save the current file.");
@@ -173,6 +177,7 @@ export default function App() {
     try {
       workspace.write(selectedPath, draft);
       setFiles(workspace.list());
+      setFolders(workspace.listFolders());
       setNotice("Saving to this device...");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not save file.");
@@ -188,6 +193,7 @@ export default function App() {
         : path.toLowerCase().endsWith(".js") ? 'console.log("Hello from DevSpace");'
         : "# New file\\n\\nWrite your ideas here.");
       setFiles(workspace.list());
+      setFolders(workspace.listFolders());
       setNewFilePath("");
       selectFile(file);
       setNotice("Created " + path + " locally.");
@@ -208,6 +214,7 @@ export default function App() {
       if (!moved) throw new Error("The selected file no longer exists.");
       const updated = workspace.list();
       setFiles(updated);
+      setFolders(workspace.listFolders());
       setSelectedPath(nextPath);
       setDraft(moved.content);
       setRenamePath("");
@@ -219,6 +226,7 @@ export default function App() {
 
   const duplicateSelectedFile = () => {
     if (!selectedPath) return;
+    if (isDraftDirty) { setNotice("Save or discard your unsaved edits before copying this file."); return; }
     const current = workspace.read(selectedPath);
     if (!current) return;
     const dot = selectedPath.lastIndexOf(".");
@@ -227,6 +235,7 @@ export default function App() {
       const copy = workspace.copy(selectedPath, nextPath);
       if (!copy) throw new Error("The selected file no longer exists.");
       setFiles(workspace.list());
+      setFolders(workspace.listFolders());
       selectFile(copy);
       setNotice("Duplicated file to " + nextPath + ".");
     } catch (error) {
@@ -243,6 +252,7 @@ export default function App() {
   };
 
   const deleteFile = () => {
+    if (isDraftDirty) { setNotice("Save or discard your unsaved edits before deleting this file."); return; }
     if (files.length <= 1) {
       setNotice("Keep at least one file in your workspace.");
       return;
@@ -254,8 +264,73 @@ export default function App() {
         workspace.remove(pathToDelete);
         const remaining = workspace.list();
         setFiles(remaining);
+        setFolders(workspace.listFolders());
         selectFile(remaining[0]);
         setNotice("Deleted " + pathToDelete);
+      } }
+    ]);
+  };
+
+  const createFolder = (path: string) => {
+    try {
+      workspace.createFolder(path);
+      setFolders(workspace.listFolders());
+      setNotice("Created folder " + path + " locally.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not create folder.");
+    }
+  };
+
+  const renameFolder = (fromPath: string, toPath: string) => {
+    const selectedIsInside = selectedPath === fromPath || selectedPath.startsWith(fromPath + "/");
+    if (selectedIsInside && isDraftDirty) {
+      setNotice("Save or discard your unsaved file edits before moving this folder.");
+      return;
+    }
+    try {
+      const moved = workspace.moveFolder(fromPath, toPath);
+      if (!moved) throw new Error("The selected folder no longer exists.");
+      setFiles(workspace.list());
+      setFolders(workspace.listFolders());
+      if (selectedIsInside) {
+        const nextSelectedPath = toPath + selectedPath.slice(fromPath.length);
+        const selected = workspace.read(nextSelectedPath);
+        setSelectedPath(selected?.path ?? "");
+        setDraft(selected?.content ?? "");
+      }
+      setNotice("Moved folder to " + toPath + ".");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not rename folder.");
+    }
+  };
+
+  const deleteFolder = (path: string) => {
+    const selectedIsInside = selectedPath === path || selectedPath.startsWith(path + "/");
+    if (selectedIsInside && isDraftDirty) {
+      setNotice("Save or discard your unsaved file edits before deleting this folder.");
+      return;
+    }
+    const filesOutsideFolder = files.filter((file) => !file.path.startsWith(path + "/"));
+    if (selectedIsInside && filesOutsideFolder.length === 0) {
+      setNotice("Create or keep at least one file outside this folder before deleting it.");
+      return;
+    }
+    Alert.alert("Delete folder and contents?", "This permanently removes " + path + " and everything inside it from this device.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => {
+        try {
+          workspace.removeFolder(path, true);
+          const remaining = workspace.list();
+          setFiles(remaining);
+          setFolders(workspace.listFolders());
+          if (selectedIsInside) {
+            setSelectedPath(remaining[0]?.path ?? "");
+            setDraft(remaining[0]?.content ?? "");
+          }
+          setNotice("Deleted folder " + path + " and its contents.");
+        } catch (error) {
+          setNotice(error instanceof Error ? error.message : "Could not delete folder.");
+        }
       } }
     ]);
   };
@@ -288,7 +363,15 @@ export default function App() {
           <TextInput value={newFilePath} onChangeText={setNewFilePath} placeholder="New path, e.g. pages/home.html" style={styles.pathInput} autoCapitalize="none" />
           <TouchableOpacity style={styles.smallButton} onPress={createFile}><Text style={styles.smallButtonText}>+ Create</Text></TouchableOpacity>
         </View>
-        <FileExplorerPanel files={files} selectedPath={selectedPath} onSelect={requestSelectFile} />
+        <FileExplorerPanel
+          files={files}
+          folders={folders}
+          selectedPath={selectedPath}
+          onSelect={requestSelectFile}
+          onCreateFolder={createFolder}
+          onRenameFolder={renameFolder}
+          onDeleteFolder={deleteFolder}
+        />
 
         <View style={styles.editor}>
           <View style={styles.editorHeader}>
