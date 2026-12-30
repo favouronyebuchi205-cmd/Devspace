@@ -1,0 +1,93 @@
+const assert = require("node:assert/strict");
+const {
+  LocalSandbox,
+  validateSandboxPath
+} = require("../.test-build/index.js");
+
+function run(name, fn) {
+  try {
+    fn();
+    process.stdout.write("✓ " + name + "\n");
+  } catch (error) {
+    process.stderr.write("✗ " + name + "\n");
+    throw error;
+  }
+}
+
+run("creates nested empty folders and keeps them visible", () => {
+  const workspace = new LocalSandbox();
+  const folder = workspace.createFolder("src/components", 100);
+  assert.equal(folder.path, "src/components");
+  assert.deepEqual(workspace.listFolders().map((item) => item.path), ["src", "src/components"]);
+  assert.equal(workspace.list().length, 0);
+});
+
+run("automatically creates parent folders when writing files", () => {
+  const workspace = new LocalSandbox();
+  workspace.write("src/components/Button.tsx", "export const Button = () => null;", 200);
+  assert.deepEqual(workspace.listFolders().map((item) => item.path), ["src", "src/components"]);
+  assert.equal(workspace.read("src/components/Button.tsx").content, "export const Button = () => null;");
+});
+
+run("renames a folder and moves every nested file and empty directory", () => {
+  const workspace = new LocalSandbox();
+  workspace.createFolder("src/empty", 10);
+  workspace.write("src/index.js", "console.log('ok');", 11);
+  workspace.write("src/lib/math.js", "export const sum = (a,b) => a+b;", 12);
+  const moved = workspace.moveFolder("src", "app", 20);
+  assert.equal(moved.path, "app");
+  assert.deepEqual(workspace.list().map((file) => file.path), ["app/index.js", "app/lib/math.js"]);
+  assert.deepEqual(workspace.listFolders().map((folder) => folder.path), ["app", "app/empty", "app/lib"]);
+  assert.equal(workspace.read("src/index.js"), null);
+});
+
+run("requires explicit recursive confirmation before deleting non-empty folders", () => {
+  const workspace = new LocalSandbox();
+  workspace.write("docs/guide.md", "guide");
+  assert.throws(() => workspace.removeFolder("docs"), /not empty/i);
+  assert.equal(workspace.removeFolder("docs", true), true);
+  assert.deepEqual(workspace.list(), []);
+  assert.deepEqual(workspace.listFolders(), []);
+});
+
+run("prevents traversal, file/folder collisions, and moving a folder into itself", () => {
+  const workspace = new LocalSandbox();
+  assert.equal(validateSandboxPath("../secrets.txt"), false);
+  assert.throws(() => workspace.createFolder("../outside"), /unsafe/i);
+  workspace.write("src/index.js", "ok");
+  assert.throws(() => workspace.createFolder("src/index.js"), /file already exists/i);
+  assert.throws(() => workspace.moveFolder("src", "src/nested"), /inside itself/i);
+  assert.throws(() => workspace.write("src/index.js/child.txt", "bad"), /file already exists/i);
+});
+
+run("never overwrites files during move or copy", () => {
+  const workspace = new LocalSandbox();
+  workspace.write("a.js", "a");
+  workspace.write("b.js", "b");
+  assert.throws(() => workspace.move("a.js", "b.js"), /already exists/i);
+  assert.throws(() => workspace.copy("a.js", "b.js"), /already exists/i);
+  assert.equal(workspace.read("a.js").content, "a");
+  assert.equal(workspace.read("b.js").content, "b");
+});
+
+run("preserves explicit empty folders after their last file is removed", () => {
+  const workspace = new LocalSandbox();
+  workspace.createFolder("assets/icons");
+  workspace.write("assets/icons/logo.svg", "<svg/>");
+  workspace.remove("assets/icons/logo.svg");
+  assert.deepEqual(workspace.listFolders().map((folder) => folder.path), ["assets", "assets/icons"]);
+});
+
+run("returns defensive copies of files and folders", () => {
+  const workspace = new LocalSandbox();
+  workspace.createFolder("assets");
+  workspace.write("assets/logo.svg", "<svg/>");
+  const file = workspace.read("assets/logo.svg");
+  const folder = workspace.listFolders()[0];
+  file.content = "tampered";
+  folder.path = "tampered";
+  assert.equal(workspace.read("assets/logo.svg").content, "<svg/>");
+  assert.equal(workspace.listFolders()[0].path, "assets");
+});
+
+process.stdout.write("All LocalSandbox tests passed.\n");
