@@ -9,6 +9,7 @@ type Props = {
   onSelect: (file: SandboxFile) => void;
   onCreateFolder: (path: string) => boolean;
   onRenameFolder: (fromPath: string, toPath: string) => boolean;
+  onCopyFolder: (fromPath: string, toPath: string) => boolean;
   onDeleteFolder: (path: string) => void;
 };
 
@@ -89,7 +90,7 @@ function collectFolderPaths(nodes: TreeNode[], result: string[] = []): string[] 
 }
 
 export default function FileExplorerPanel({
-  files, folders, selectedPath, onSelect, onCreateFolder, onRenameFolder, onDeleteFolder
+  files, folders, selectedPath, onSelect, onCreateFolder, onRenameFolder, onCopyFolder, onDeleteFolder
 }: Props) {
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -141,6 +142,14 @@ export default function FileExplorerPanel({
     setRenamePath("");
   };
 
+  const copyFolder = () => {
+    const next = renamePath.trim();
+    if (!selectedFolder || !next) return;
+    if (!onCopyFolder(selectedFolder, next)) return;
+    setSelectedFolder(next);
+    setRenamePath("");
+  };
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -183,13 +192,16 @@ export default function FileExplorerPanel({
           <TextInput
             value={renamePath}
             onChangeText={setRenamePath}
-            placeholder={"Rename " + selectedFolder + " to…"}
+            placeholder={"New path for " + selectedFolder + "…"}
             placeholderTextColor="#98A4B4"
             autoCapitalize="none"
             style={styles.folderInput}
           />
           <TouchableOpacity onPress={renameFolder} style={styles.headerButton}>
-            <Text style={styles.headerButtonText}>Rename</Text>
+            <Text style={styles.headerButtonText}>Move</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={copyFolder} style={styles.headerButton}>
+            <Text style={styles.headerButtonText}>Copy</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => onDeleteFolder(selectedFolder)} style={styles.deleteButton}>
             <Text style={styles.deleteText}>Delete</Text>
