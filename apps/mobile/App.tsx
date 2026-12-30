@@ -308,6 +308,25 @@ export default function App() {
     }
   };
 
+  const copyFolder = (fromPath: string, toPath: string): boolean => {
+    const selectedIsInside = selectedPath === fromPath || selectedPath.startsWith(fromPath + "/");
+    if (selectedIsInside && isDraftDirty) {
+      setNotice("Save or discard your unsaved file edits before copying this folder.");
+      return false;
+    }
+    try {
+      const copied = workspace.copyFolder(fromPath, toPath);
+      if (!copied) throw new Error("The selected folder no longer exists.");
+      setFiles(workspace.list());
+      setFolders(workspace.listFolders());
+      setNotice("Copied folder to " + toPath + ".");
+      return true;
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not copy folder.");
+      return false;
+    }
+  };
+
   const deleteFolder = (path: string) => {
     const selectedIsInside = selectedPath === path || selectedPath.startsWith(path + "/");
     if (selectedIsInside && isDraftDirty) {
@@ -374,6 +393,7 @@ export default function App() {
           onSelect={requestSelectFile}
           onCreateFolder={createFolder}
           onRenameFolder={renameFolder}
+          onCopyFolder={copyFolder}
           onDeleteFolder={deleteFolder}
         />
 
