@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const {
   LocalSandbox,
   validateSandboxPath
-} = require("../.test-build/index.js");
+} = require("../../../.test-build/packages/sandbox/src/index.js");
 
 function run(name, fn) {
   try {
@@ -91,3 +91,32 @@ run("returns defensive copies of files and folders", () => {
 });
 
 process.stdout.write("All LocalSandbox tests passed.\n");
+
+const {
+  encodeWorkspaceSnapshot,
+  restoreWorkspaceSnapshot
+} = require("../../../.test-build/apps/mobile/src/storage/workspaceStorage.js");
+
+run("version 2 snapshots preserve empty nested folders", () => {
+  const workspace = new LocalSandbox();
+  workspace.createFolder("public/assets/icons", 30);
+  workspace.write("index.html", "<h1>DevSpace</h1>", 31);
+  const encoded = encodeWorkspaceSnapshot(workspace.list(), 50, workspace.listFolders());
+  const parsed = JSON.parse(encoded);
+  assert.equal(parsed.version, 2);
+  const restored = restoreWorkspaceSnapshot(encoded);
+  assert.equal(restored.migrated, false);
+  assert.deepEqual(restored.workspace.listFolders().map((folder) => folder.path), [
+    "public", "public/assets", "public/assets/icons"
+  ]);
+});
+
+run("legacy raw-array and v1 snapshots restore and are marked for migration", () => {
+  const file = { path: "README.md", content: "legacy", updatedAt: 1 };
+  const rawArray = restoreWorkspaceSnapshot(JSON.stringify([file]));
+  assert.equal(rawArray.migrated, true);
+  assert.equal(rawArray.workspace.read("README.md").content, "legacy");
+  const v1 = restoreWorkspaceSnapshot(JSON.stringify({ version: 1, savedAt: 2, files: [file] }));
+  assert.equal(v1.migrated, true);
+  assert.equal(v1.workspace.read("README.md").content, "legacy");
+});
