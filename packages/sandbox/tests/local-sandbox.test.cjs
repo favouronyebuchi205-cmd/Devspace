@@ -82,6 +82,29 @@ run("never overwrites files during move or copy", () => {
   assert.equal(workspace.read("b.js").content, "b");
 });
 
+run("keeps folder moves atomic when the destination already contains project files", () => {
+  const workspace = new LocalSandbox();
+  workspace.write("src/index.js", "source");
+  workspace.write("target/existing.js", "target");
+  const beforeFiles = workspace.list();
+  const beforeFolders = workspace.listFolders();
+
+  assert.throws(() => workspace.moveFolder("src", "target"), /already exists/i);
+  assert.deepEqual(workspace.list(), beforeFiles);
+  assert.deepEqual(workspace.listFolders(), beforeFolders);
+  assert.equal(workspace.read("src/index.js").content, "source");
+  assert.equal(workspace.read("target/existing.js").content, "target");
+});
+
+run("rejects folders beneath file paths without creating partial directories", () => {
+  const workspace = new LocalSandbox();
+  workspace.write("settings.json", "{}");
+
+  assert.throws(() => workspace.createFolder("settings.json/cache"), /file already exists/i);
+  assert.deepEqual(workspace.listFolders(), []);
+  assert.equal(workspace.read("settings.json").content, "{}");
+});
+
 run("preserves explicit empty folders after their last file is removed", () => {
   const workspace = new LocalSandbox();
   workspace.createFolder("assets/icons");
