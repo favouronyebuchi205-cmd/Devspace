@@ -10,7 +10,8 @@ import AssistantControlCenter from "./src/control/AssistantControlCenter";
 import FileExplorerPanel from "./src/control/FileExplorerPanel";
 import SpecialistAgentPanel from "./src/control/SpecialistAgentPanel";
 import ResearchNotebook from "./src/research/ResearchNotebook";
-import { restoreWorkspaceSnapshot, saveWorkspaceSnapshot } from "./src/storage/workspaceStorage";
+import { addWorkspaceToRegistry, createDefaultWorkspaceRegistry, DEFAULT_WORKSPACE_REGISTRY_KEY, removeWorkspaceFromRegistry, renameWorkspaceInRegistry, restoreWorkspaceRegistry, restoreWorkspaceSnapshot, saveWorkspaceRegistry, saveWorkspaceSnapshot, selectWorkspaceInRegistry, type WorkspaceRegistry } from "./src/storage/workspaceStorage";
+import WorkspaceManagerPanel from "./src/control/WorkspaceManagerPanel";
 import { addMemory as addLocalMemory, normalizeMemories, removeMemory } from "./src/memory/localMemory";
 import { detectEditorLanguage, findTextMatch, getEditorMetrics, getLineStartOffset, replaceAllLiteral } from "./src/editor/editorUtils";
 
@@ -25,6 +26,9 @@ const starterFiles: SandboxFile[] = [
 
 export default function App() {
   const [workspace, setWorkspace] = useState(() => new LocalSandbox(starterFiles));
+  const [workspaceRegistry, setWorkspaceRegistry] = useState<WorkspaceRegistry>(() => createDefaultWorkspaceRegistry(STORAGE_KEY));
+  const activeWorkspaceRecord = workspaceRegistry.workspaces.find((item) => item.id === workspaceRegistry.activeId) ?? workspaceRegistry.workspaces[0];
+  const activeWorkspaceStorageKey = activeWorkspaceRecord?.storageKey ?? STORAGE_KEY;
   const [files, setFiles] = useState<SandboxFile[]>(() => workspace.list());
   const [folders, setFolders] = useState<SandboxFolder[]>(() => workspace.listFolders());
   const [hydrated, setHydrated] = useState(false);
@@ -89,7 +93,11 @@ export default function App() {
     let active = true;
     const restore = async () => {
       try {
-        const [saved, savedChats, savedMemories] = await Promise.all([AsyncStorage.getItem(STORAGE_KEY), AsyncStorage.getItem(CHAT_KEY), AsyncStorage.getItem(MEMORY_KEY)]);
+        const [registryResult, savedChats, savedMemories] = await Promise.all([
+          restoreWorkspaceRegistry(AsyncStorage, DEFAULT_WORKSPACE_REGISTRY_KEY, STORAGE_KEY),
+          AsyncStorage.getItem(CHAT_KEY),
+          AsyncStorage.getItem(MEMORY_KEY)
+        ]);
         if (!active) return;
         if (savedChats) {
           const parsedChats: unknown = JSON.parse(savedChats);
@@ -99,23 +107,24 @@ export default function App() {
           const parsedMemories: unknown = JSON.parse(savedMemories);
           setMemories(normalizeMemories(parsedMemories));
         }
-        if (saved) {
-          const restoredResult = restoreWorkspaceSnapshot(saved);
-          const restored = restoredResult.workspace;
-          setWorkspace(restored);
-          const restoredFiles = restored.list();
-          setFiles(restoredFiles);
-          setFolders(restored.listFolders());
-          if (restoredFiles.length) {
-            setSelectedPath(restoredFiles[0].path);
-            setDraft(restoredFiles[0].content);
-          }
-          setNotice(restoredResult.migrated
-            ? "Older workspace format restored. It will be upgraded safely on the next save."
-            : "Workspace restored from this device.");
-        } else {
-          setNotice("Workspace is ready. Changes save on this device.");
+
+        const restoredRegistry = registryResult.registry;
+        const activeRecord = restoredRegistry.workspaces.find((item) => item.id === restoredRegistry.activeId) ?? restoredRegistry.workspaces[0];
+        const saved = await AsyncStorage.getItem(activeRecord.storageKey);
+        if (!active) return;
+        const restored = saved ? restoreWorkspaceSnapshot(saved).workspace : new LocalSandbox(starterFiles);
+        const restoredFiles = restored.list();
+        setWorkspaceRegistry(restoredRegistry);
+        setWorkspace(restored);
+        setFiles(restoredFiles);
+        setFolders(restored.listFolders());
+        if (restoredFiles.length) {
+          setSelectedPath(restoredFiles[0].path);
+          setDraft(restoredFiles[0].content);
         }
+        setNotice(registryResult.migrated
+          ? "Your existing DevSpace data is now the default named workspace."
+          : saved ? "Workspace restored from this device." : "Workspace is ready. Changes save on this device.");
       } catch {
         if (active) setNotice("Saved workspace could not be read. Your starter workspace is available.");
       } finally {
@@ -130,14 +139,15 @@ export default function App() {
     if (!hydrated) return;
     const persist = async () => {
       try {
-        await saveWorkspaceSnapshot(AsyncStorage, STORAGE_KEY, files, folders);
-        setNotice("Saved on this device.");
+        await saveWorkspaceRegistry(AsyncStorage, workspaceRegistry, DEFAULT_WORKSPACE_REGISTRY_KEY);
+        await saveWorkspaceSnapshot(AsyncStorage, activeWorkspaceStorageKey, files, folders);
+        setNotice("Saved in " + activeWorkspaceRecord.name + ".");
       } catch {
-        setNotice("Could not save to device storage. Check available storage.");
+        setNotice("Could not save workspace data. Check available device storage.");
       }
     };
     void persist();
-  }, [files, folders, hydrated]);
+  }, [files, folders, hydrated, workspaceRegistry, activeWorkspaceStorageKey, activeWorkspaceRecord.name]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -469,6 +479,162 @@ export default function App() {
     ]);
   };
 
+
+
+  const switchWorkspace = (id: string) => {
+    if (id === workspaceRegistry.activeId) return;
+    const performSwitch = async (saveDraft: boolean) => {
+      const currentRecord = workspaceRegistry.workspaces.find((item) => item.id === workspaceRegistry.activeId);
+      const nextRecord = workspaceRegistry.workspaces.find((item) => item.id === id);
+      if (!currentRecord || !nextRecord) return;
+      try {
+        let currentFiles = files;
+        let currentFolders = folders;
+        if (saveDraft && isDraftDirty) {
+          workspace.write(selectedPath, draft);
+          currentFiles = workspace.list();
+          currentFolders = workspace.listFolders();
+        }
+        await saveWorkspaceSnapshot(AsyncStorage, currentRecord.storageKey, currentFiles, currentFolders);
+
+        const raw = await AsyncStorage.getItem(nextRecord.storageKey);
+        const nextWorkspace = raw ? restoreWorkspaceSnapshot(raw).workspace : new LocalSandbox(starterFiles);
+        if (!raw) await saveWorkspaceSnapshot(AsyncStorage, nextRecord.storageKey, nextWorkspace.list(), nextWorkspace.listFolders());
+
+        const nextRegistry = selectWorkspaceInRegistry(workspaceRegistry, id);
+        await saveWorkspaceRegistry(AsyncStorage, nextRegistry, DEFAULT_WORKSPACE_REGISTRY_KEY);
+        setWorkspaceRegistry(nextRegistry);
+        setWorkspace(nextWorkspace);
+        const nextFiles = nextWorkspace.list();
+        setFiles(nextFiles);
+        setFolders(nextWorkspace.listFolders());
+        setSelectedPath(nextFiles[0]?.path ?? "");
+        setDraft(nextFiles[0]?.content ?? "");
+        setFindText("");
+        setReplaceText("");
+        setGoToLine("");
+        setEditorSelection({ start: 0, end: 0 });
+        setNotice("Switched to " + nextRecord.name + ".");
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Could not switch workspaces.");
+      }
+    };
+
+    if (isDraftDirty) {
+      Alert.alert("Unsaved changes", "Save or discard the current editor draft before switching workspaces.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Discard & switch", style: "destructive", onPress: () => { void performSwitch(false); } },
+        { text: "Save & switch", onPress: () => { void performSwitch(true); } }
+      ]);
+    } else {
+      void performSwitch(false);
+    }
+  };
+
+  const createWorkspace = (name: string) => {
+    const performCreate = async (saveDraft: boolean) => {
+      const currentRecord = workspaceRegistry.workspaces.find((item) => item.id === workspaceRegistry.activeId);
+      if (!currentRecord) return;
+      try {
+        let currentFiles = files;
+        let currentFolders = folders;
+        if (saveDraft && isDraftDirty) {
+          workspace.write(selectedPath, draft);
+          currentFiles = workspace.list();
+          currentFolders = workspace.listFolders();
+        }
+        await saveWorkspaceSnapshot(AsyncStorage, currentRecord.storageKey, currentFiles, currentFolders);
+
+        const now = Date.now();
+        const nextRegistry = addWorkspaceToRegistry(workspaceRegistry, name, now);
+        const nextRecord = nextRegistry.workspaces.find((item) => item.id === nextRegistry.activeId)!;
+        const initialFiles = starterFiles.map((file) => ({ ...file, updatedAt: now }));
+        const nextWorkspace = new LocalSandbox(initialFiles);
+        await saveWorkspaceSnapshot(AsyncStorage, nextRecord.storageKey, nextWorkspace.list(), nextWorkspace.listFolders());
+        await saveWorkspaceRegistry(AsyncStorage, nextRegistry, DEFAULT_WORKSPACE_REGISTRY_KEY);
+
+        setWorkspaceRegistry(nextRegistry);
+        setWorkspace(nextWorkspace);
+        setFiles(nextWorkspace.list());
+        setFolders(nextWorkspace.listFolders());
+        setSelectedPath(initialFiles[0].path);
+        setDraft(initialFiles[0].content);
+        setFindText("");
+        setReplaceText("");
+        setGoToLine("");
+        setEditorSelection({ start: 0, end: 0 });
+        setNotice("Created workspace " + nextRecord.name + ".");
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Could not create workspace.");
+      }
+    };
+
+    if (isDraftDirty) {
+      Alert.alert("Unsaved changes", "Save or discard the current editor draft before creating a workspace.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Discard & create", style: "destructive", onPress: () => { void performCreate(false); } },
+        { text: "Save & create", onPress: () => { void performCreate(true); } }
+      ]);
+    } else {
+      void performCreate(false);
+    }
+  };
+
+  const renameActiveWorkspace = async (name: string) => {
+    try {
+      const nextRegistry = renameWorkspaceInRegistry(workspaceRegistry, workspaceRegistry.activeId, name);
+      await saveWorkspaceRegistry(AsyncStorage, nextRegistry, DEFAULT_WORKSPACE_REGISTRY_KEY);
+      setWorkspaceRegistry(nextRegistry);
+      setNotice("Workspace renamed to " + name.trim() + ".");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not rename workspace.");
+    }
+  };
+
+  const deleteWorkspace = (id: string) => {
+    if (id === workspaceRegistry.activeId && isDraftDirty) {
+      setNotice("Save or discard your unsaved editor changes before deleting this workspace.");
+      return;
+    }
+    const record = workspaceRegistry.workspaces.find((item) => item.id === id);
+    if (!record) return;
+    Alert.alert("Delete workspace?", "This permanently removes " + record.name + " and its local files from this device.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete workspace", style: "destructive", onPress: () => {
+        void (async () => {
+          try {
+            const result = removeWorkspaceFromRegistry(workspaceRegistry, id);
+            const switchingActive = id === workspaceRegistry.activeId;
+            let nextWorkspace: LocalSandbox | null = null;
+            if (switchingActive) {
+              const nextRecord = result.registry.workspaces.find((item) => item.id === result.registry.activeId)!;
+              const raw = await AsyncStorage.getItem(nextRecord.storageKey);
+              nextWorkspace = raw ? restoreWorkspaceSnapshot(raw).workspace : new LocalSandbox(starterFiles);
+              if (!raw) await saveWorkspaceSnapshot(AsyncStorage, nextRecord.storageKey, nextWorkspace.list(), nextWorkspace.listFolders());
+            }
+            await saveWorkspaceRegistry(AsyncStorage, result.registry, DEFAULT_WORKSPACE_REGISTRY_KEY);
+            await AsyncStorage.removeItem(record.storageKey);
+            setWorkspaceRegistry(result.registry);
+            if (switchingActive && nextWorkspace) {
+              const nextFiles = nextWorkspace.list();
+              setWorkspace(nextWorkspace);
+              setFiles(nextFiles);
+              setFolders(nextWorkspace.listFolders());
+              setSelectedPath(nextFiles[0]?.path ?? "");
+              setDraft(nextFiles[0]?.content ?? "");
+              setNotice("Deleted " + record.name + " and switched to another workspace.");
+            } else {
+              setNotice("Deleted workspace " + record.name + ".");
+            }
+          } catch (error) {
+            setNotice(error instanceof Error ? error.message : "Could not delete workspace.");
+          }
+        })();
+      } }
+    ]);
+  };
+
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar style="dark" />
@@ -493,6 +659,14 @@ export default function App() {
           </View>
         </View>
 
+        <WorkspaceManagerPanel
+          workspaces={workspaceRegistry.workspaces}
+          activeWorkspaceId={workspaceRegistry.activeId}
+          onSwitch={switchWorkspace}
+          onCreate={createWorkspace}
+          onRename={renameActiveWorkspace}
+          onDelete={deleteWorkspace}
+        />
         <View style={styles.createRow}>
           <TextInput value={newFilePath} onChangeText={setNewFilePath} placeholder="New path, e.g. pages/home.html" style={styles.pathInput} autoCapitalize="none" />
           <TouchableOpacity style={styles.smallButton} onPress={createFile}><Text style={styles.smallButtonText}>+ Create</Text></TouchableOpacity>
