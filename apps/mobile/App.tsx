@@ -12,6 +12,7 @@ import ResearchNotebook from "./src/research/ResearchNotebook";
 import { addWorkspaceToRegistry, createDefaultWorkspaceRegistry, DEFAULT_WORKSPACE_REGISTRY_KEY, removeWorkspaceFromRegistry, renameWorkspaceInRegistry, restoreWorkspaceRegistry, restoreWorkspaceSnapshot, saveWorkspaceRegistry, saveWorkspaceSnapshot, selectWorkspaceInRegistry, type WorkspaceRegistry } from "./src/storage/workspaceStorage";
 import WorkspaceManagerPanel from "./src/control/WorkspaceManagerPanel";
 import { addMemory as addLocalMemory, normalizeMemories, removeMemory } from "./src/memory/localMemory";
+import MemorySpecialistPanel from "./src/control/MemorySpecialistPanel";
 import { detectEditorLanguage, findTextMatch, getEditorMetrics, getLineStartOffset, replaceAllLiteral } from "./src/editor/editorUtils";
 
 const STORAGE_KEY = "devspace.workspace.v1";
@@ -730,6 +731,12 @@ export default function App() {
         </View>
 
         <View style={styles.featureCard}>
+          <MemorySpecialistPanel
+            memories={memories}
+            onUseContext={(context) => setChatDraft((current) => current
+              ? current + "\n\nRelevant saved context (review before sending):\n" + context
+              : "Relevant saved context (review before sending):\n" + context)}
+          />
           <Text style={styles.section}>LOCAL MEMORY CONTROLS</Text>
           <Text style={styles.cardDetail}>Add notes for SABI AI to use when its local model is connected. Notes remain on this device. Remove any note or clear all notes whenever you want.</Text>
           <TextInput value={memoryDraft} onChangeText={setMemoryDraft} placeholder="Add a memory note..." multiline style={styles.chatInput} />
