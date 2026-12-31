@@ -79,7 +79,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
       setOutput((current) => [...current, "Runner returned an invalid or oversized result."].slice(-40));
       return;
     }
-    setOutput((current) => [...current, \`[\${payload.type}] \${payload.value}\`].slice(-40));
+    setOutput((current) => [...current, "[" + payload.type + "] " + payload.value].slice(-40));
     if (payload.type === "done" || payload.type === "error") {
       if (executionTimeout.current) clearTimeout(executionTimeout.current);
       executionTimeout.current = null;
