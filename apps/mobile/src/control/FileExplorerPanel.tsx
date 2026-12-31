@@ -101,7 +101,12 @@ export default function FileExplorerPanel({
   const allFolders = useMemo(() => collectFolderPaths(buildTree(files, folders, "")), [files, folders]);
 
   useEffect(() => {
-    if (selectedFolder && !folders.some((folder) => folder.path === selectedFolder)) {
+    const validFolders = new Set(folders.map((folder) => folder.path));
+    setExpanded((current) => {
+      const next = new Set([...current].filter((path) => validFolders.has(path)));
+      return next.size === current.size ? current : next;
+    });
+    if (selectedFolder && !validFolders.has(selectedFolder)) {
       setSelectedFolder("");
       setRenamePath("");
     }
@@ -139,6 +144,7 @@ export default function FileExplorerPanel({
     if (!selectedFolder || !next) return;
     if (!onRenameFolder(selectedFolder, next)) return;
     setSelectedFolder(next);
+    setExpanded((current) => new Set([...current, ...next.split("/").map((_, index, parts) => parts.slice(0, index + 1).join("/"))]));
     setRenamePath("");
   };
 
@@ -147,6 +153,7 @@ export default function FileExplorerPanel({
     if (!selectedFolder || !next) return;
     if (!onCopyFolder(selectedFolder, next)) return;
     setSelectedFolder(next);
+    setExpanded((current) => new Set([...current, ...next.split("/").map((_, index, parts) => parts.slice(0, index + 1).join("/"))]));
     setRenamePath("");
   };
 
