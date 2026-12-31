@@ -35,6 +35,18 @@ run("builds a bounded multi-step plan with explicit dependencies", () => {
   ]);
   assert.equal(validateAgentPlan(plan, []), null);
   assert.throws(() => createWorkspaceResearchPlan(" ", 100), /research goal/i);
+  const { createSpecialistPlan } = require("../.agent-build/index.js");
+  const developerPlan = createSpecialistPlan({
+    agentId: "developer",
+    goal: "Prepare a reviewed source edit",
+    steps: [
+      { toolId: "workspace.inspect", input: { path: "src/app.ts" } },
+      { toolId: "workspace.prepare-change", input: { search: "old", replacement: "new" }, dependsOn: ["developer-1"] }
+    ]
+  }, 200);
+  assert.deepEqual(developerPlan.steps[1].dependsOn, ["developer-1"]);
+  assert.equal(developerPlan.steps.every((step) => step.requiresConfirmation), true);
+
 });
 
 async function verifyExecution() {
