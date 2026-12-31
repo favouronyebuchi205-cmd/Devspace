@@ -71,7 +71,7 @@ run("bundles linked workspace CSS, JavaScript and SVG assets into preview data U
   assert.match(document, /data:text\/javascript;charset=utf-8,/);
   assert.match(document, /data:text\/css;charset=utf-8,/);
   assert.match(document, /data:image\/svg\+xml;charset=utf-8,/);
-  assert.match(document, /console.log%28%27local%20project%27%29/);
+  assert.match(document, /console.log\('local%20project'\)/);
   assert.doesNotMatch(document, /href="\.\/styles\/site\.css"|src="\.\/scripts\/app\.js"/);
 });
 
