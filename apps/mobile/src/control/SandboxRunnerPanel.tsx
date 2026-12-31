@@ -61,7 +61,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
     setOutput([isHTML ? `Previewing ${selected.path} in a sandboxed WebView frame…` : `Running ${selected.path} in a sandboxed WebView frame…`]);
     onAudit?.(isHTML ? "Sandbox HTML preview started" : "Sandbox execution started", selected.path);
     setDocumentIsHTML(isHTML);
-    setDocument(isHTML ? makeHTMLPreviewDocument(selected.content) : makeSandboxRunnerDocument(selected.content));
+    setDocument(isHTML ? makeHTMLPreviewDocument(selected.content, selected.path, files) : makeSandboxRunnerDocument(selected.content));
     setRunKey((value) => value + 1);
     if (!isHTML) {
       executionTimeout.current = setTimeout(() => {
