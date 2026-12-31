@@ -10,9 +10,9 @@ const {
 function run(name, fn) {
   try {
     fn();
-    process.stdout.write("✓ " + name + "\\n");
+    process.stdout.write("✓ " + name + "\n");
   } catch (error) {
-    process.stderr.write("✗ " + name + "\\n");
+    process.stderr.write("✗ " + name + "\n");
     throw error;
   }
 }
@@ -25,7 +25,7 @@ run("detects common editor languages from file extensions", () => {
 });
 
 run("counts lines, words, and characters without losing blank lines", () => {
-  assert.deepEqual(getEditorMetrics("one two\\n\\nthree"), {
+  assert.deepEqual(getEditorMetrics("one two\n\nthree"), {
     characters: 14,
     words: 3,
     lines: 3
@@ -42,10 +42,10 @@ run("finds forward and backward matches with wraparound", () => {
 });
 
 run("maps valid line numbers to offsets and rejects invalid lines", () => {
-  assert.equal(getLineStartOffset("one\\ntwo\\nthree", 1), 0);
-  assert.equal(getLineStartOffset("one\\ntwo\\nthree", 3), 8);
-  assert.equal(getLineStartOffset("one\\ntwo", 3), null);
-  assert.equal(getLineStartOffset("one\\ntwo", 0), null);
+  assert.equal(getLineStartOffset("one\ntwo\nthree", 1), 0);
+  assert.equal(getLineStartOffset("one\ntwo\nthree", 3), 8);
+  assert.equal(getLineStartOffset("one\ntwo", 3), null);
+  assert.equal(getLineStartOffset("one\ntwo", 0), null);
 });
 
 run("replaces literal matches and treats an empty query as a no-op", () => {
@@ -56,4 +56,4 @@ run("replaces literal matches and treats an empty query as a no-op", () => {
   assert.deepEqual(replaceAllLiteral("cat", "", "dog"), { content: "cat", matches: 0 });
 });
 
-process.stdout.write("All editor utility tests passed.\\n");
+process.stdout.write("All editor utility tests passed.\n");
