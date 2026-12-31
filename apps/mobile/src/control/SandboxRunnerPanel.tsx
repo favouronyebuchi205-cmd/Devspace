@@ -3,7 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { preflightSandboxSource, type SandboxFile } from "../../../../packages/sandbox/src";
 import { isHTMLPreviewPath, isRunnableSandboxPath, makeHTMLPreviewDocument } from "./htmlPreview";
-import { makeSandboxRunnerDocument } from "./sandboxExecution";
+import { makeSandboxRunnerDocument, parseSandboxRunnerMessage } from "./sandboxExecution";
 
 type Props = { files: SandboxFile[]; permissionEnabled: boolean; onAudit?: (event: string, detail: string) => void };
 
@@ -74,16 +74,16 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
   };
 
   const onMessage = (event: WebViewMessageEvent) => {
-    try {
-      const payload = JSON.parse(event.nativeEvent.data) as { type?: string; value?: string };
-      setOutput((current) => [...current, `[${payload.type ?? "output"}] ${String(payload.value ?? "").slice(0, 4000)}`].slice(-40));
-      if (payload.type === "done" || payload.type === "error") {
-        if (executionTimeout.current) clearTimeout(executionTimeout.current);
-        executionTimeout.current = null;
-        onAudit?.("Sandbox " + (documentIsHTML ? "HTML preview " : "execution ") + payload.type, selected?.path ?? "Workspace script");
-      }
-    } catch {
-      setOutput((current) => [...current, "Runner returned an unreadable result."].slice(-40));
+    const payload = parseSandboxRunnerMessage(event.nativeEvent.data);
+    if (!payload) {
+      setOutput((current) => [...current, "Runner returned an invalid or oversized result."].slice(-40));
+      return;
+    }
+    setOutput((current) => [...current, \`[\${payload.type}] \${payload.value}\`].slice(-40));
+    if (payload.type === "done" || payload.type === "error") {
+      if (executionTimeout.current) clearTimeout(executionTimeout.current);
+      executionTimeout.current = null;
+      onAudit?.("Sandbox " + (documentIsHTML ? "HTML preview " : "execution ") + payload.type, selected?.path ?? "Workspace script");
     }
   };
 
@@ -161,7 +161,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
       ) : null}
       {output.length > 0 ? (
         <View style={styles.output}>
-          <Text style={styles.outputTitle}>EXECUTION OUTPUT</Text>
+          <Text style={styles.outputTitle}>PREVIEW / EXECUTION OUTPUT</Text>
           {output.map((line, index) => <Text key={index} style={styles.outputLine}>{line}</Text>)}
         </View>
       ) : null}
