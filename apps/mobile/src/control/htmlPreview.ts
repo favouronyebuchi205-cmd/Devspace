@@ -137,3 +137,18 @@ export function makeHTMLPreviewDocument(source: string, entryPath?: string, file
     '<iframe id="runner" sandbox="allow-scripts" style="width:100%;height:100%;border:0" srcdoc="' +
     escapeAttribute(childDocument) + '"></iframe>' + outerScript + '</body></html>';
 }
+
+
+/** Prefer a conventional project entry point independent of file creation order. */
+export function resolveProjectEntrypoint(files: readonly PreviewFile[]): string | null {
+  const htmlFiles = files.filter((file) => isHTMLPreviewPath(file.path));
+  if (htmlFiles.length === 0) return null;
+  const preferredPaths = ["index.html", "public/index.html", "www/index.html", "site/index.html", "src/index.html"];
+  for (const preferred of preferredPaths) {
+    const match = htmlFiles.find((file) => file.path.toLowerCase() === preferred);
+    if (match) return match.path;
+  }
+  const nestedIndex = htmlFiles.find((file) => /(^|\/)index\.html?$/i.test(file.path));
+  if (nestedIndex) return nestedIndex.path;
+  return [...htmlFiles].sort((a, b) => a.path.localeCompare(b.path))[0].path;
+}
