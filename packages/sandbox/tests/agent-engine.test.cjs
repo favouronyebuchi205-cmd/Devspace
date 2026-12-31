@@ -31,7 +31,7 @@ run("builds a bounded multi-step plan with explicit dependencies", () => {
   assert.equal(plan.steps[0].toolId, "workspace.list");
   assert.equal(plan.steps.at(-1).toolId, "workspace.summarize");
   assert.deepEqual(plan.steps.at(-1).dependsOn, [
-    "list-workspace", "search-1", "search-2", "search-3"
+    "list-workspace", "search-1", "search-2", "search-3", "search-4"
   ]);
   assert.equal(validateAgentPlan(plan, []), null);
   assert.throws(() => createWorkspaceResearchPlan(" ", 100), /research goal/i);
