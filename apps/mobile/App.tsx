@@ -32,6 +32,7 @@ export default function App() {
   const [files, setFiles] = useState<SandboxFile[]>(() => workspace.list());
   const [folders, setFolders] = useState<SandboxFolder[]>(() => workspace.listFolders());
   const [hydrated, setHydrated] = useState(false);
+  const [restoreBlocked, setRestoreBlocked] = useState(false);
   const [selectedPath, setSelectedPath] = useState("README.md");
   const [draft, setDraft] = useState(starterFiles[0].content);
   const [notice, setNotice] = useState("Loading your local workspace...");
@@ -126,7 +127,10 @@ export default function App() {
           ? "Your existing DevSpace data is now the default named workspace."
           : saved ? "Workspace restored from this device." : "Workspace is ready. Changes save on this device.");
       } catch {
-        if (active) setNotice("Saved workspace could not be read. Your starter workspace is available.");
+        if (active) {
+          setRestoreBlocked(true);
+          setNotice("Saved workspace data could not be read. Automatic saving is paused to protect the original data.");
+        }
       } finally {
         if (active) setHydrated(true);
       }
@@ -136,7 +140,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || restoreBlocked) return;
     const persist = async () => {
       try {
         await saveWorkspaceRegistry(AsyncStorage, workspaceRegistry, DEFAULT_WORKSPACE_REGISTRY_KEY);
@@ -147,7 +151,7 @@ export default function App() {
       }
     };
     void persist();
-  }, [files, folders, hydrated, workspaceRegistry, activeWorkspaceStorageKey, activeWorkspaceRecord.name]);
+  }, [files, folders, hydrated, restoreBlocked, workspaceRegistry, activeWorkspaceStorageKey, activeWorkspaceRecord.name]);
 
   useEffect(() => {
     if (!hydrated) return;
