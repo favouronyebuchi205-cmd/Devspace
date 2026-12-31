@@ -43,9 +43,9 @@ run("safely serializes source containing HTML script terminators", () => {
   assert.match(document, /\\u003c\/script>/);
 });
 
-run("adds a newline before closing the async execution function", () => {
+run("adds a real newline before closing the async execution function", () => {
   const document = makeSandboxRunnerDocument("console.log('line'); // trailing comment");
-  assert.match(document, /source \+ "\\n \}\)\(\)"/);
+  assert.match(document, /source \+ String\.fromCharCode\(10\) \+ /);
 });
 
 run("validates runner messages and rejects malformed or oversized payloads", () => {
