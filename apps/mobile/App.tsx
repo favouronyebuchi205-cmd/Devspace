@@ -747,7 +747,7 @@ export default function App() {
         </View>
 
         <OfflineAISection messages={messages} setMessages={setMessages} memories={memories} agentMode={agentMode} workspaceFiles={files} screenContext={screenContext} />
-        <SpecialistAgentPanel files={files} onAudit={(event, detail) => setNotice(event + ": " + detail)} />
+        <SpecialistAgentPanel files={files} onApplyProposal={applyDevelopmentProposal} onAudit={(event, detail) => setNotice(event + ": " + detail)} />
         <ResearchNotebook />
         <AssistantControlCenter files={files} onApplyProposal={applyDevelopmentProposal} onModeChange={handleModeChange} onScreenText={setScreenContext} />
         <Text style={styles.footer}>DEVSPACE · LOCAL WORKSPACE PREVIEW</Text>
