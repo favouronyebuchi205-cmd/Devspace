@@ -1,12 +1,15 @@
 /**
- * Preflight limits for a future isolated executor.
+ * Preflight and target limits for the restricted mobile WebView runner.
  *
- * This module DOES NOT execute JavaScript and is not a security boundary.
- * A native/embedded runtime must enforce these limits independently.
+ * This module does not itself enforce isolation. The runner iframe uses an
+ * opaque origin, sandbox flags and CSP to restrict browser capabilities, but
+ * it is not an OS-level hostile-code container and cannot enforce a strict
+ * per-frame memory ceiling.
  */
 export interface SandboxExecutionPolicy {
   maxSourceBytes: number;
   maxExecutionMs: number;
+  /** Informational target only; the mobile WebView cannot enforce this cap. */
   maxMemoryBytes: number;
   allowNetwork: false;
   allowNativeModules: false;
@@ -38,8 +41,9 @@ function utf8Bytes(value: string): number {
 }
 
 /**
- * Rejects obviously unsupported source before handing it to a future runtime.
- * Regex checks are convenience guardrails only; runtime isolation is mandatory.
+ * Rejects unsupported source before execution. Regex checks are convenience
+ * guardrails only; the isolated browser frame and its CSP enforce the runtime
+ * restrictions. This preflight is not an independent security boundary.
  */
 export function preflightSandboxSource(
   source: string,
