@@ -88,4 +88,18 @@ run("does not resolve remote or workspace-traversing asset references", () => {
   assert.doesNotMatch(document, /data:image\/svg\+xml;charset=utf-8/);
 });
 
+
+run("chooses index.html as the project entry point regardless of file order", () => {
+  const { resolveProjectEntrypoint } = require("../.test-build/apps/mobile/src/control/htmlPreview.js");
+  const files = [
+    { path: "src/app.js", content: "console.log('app')" },
+    { path: "assets/page.html", content: "<h1>Other</h1>" },
+    { path: "public/index.html", content: "<h1>Public</h1>" },
+    { path: "index.html", content: "<h1>Root</h1>" }
+  ];
+  assert.equal(resolveProjectEntrypoint(files), "index.html");
+  assert.equal(resolveProjectEntrypoint([{ path: "src/index.htm", content: "<h1>Page</h1>" }]), "src/index.htm");
+  assert.equal(resolveProjectEntrypoint([{ path: "app.js", content: "" }]), null);
+});
+
 process.stdout.write("All HTML preview tests passed.\n");
