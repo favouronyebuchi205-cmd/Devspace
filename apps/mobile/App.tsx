@@ -227,7 +227,6 @@ export default function App() {
     setSelectedPath(file.path);
     setDraft(file.content);
     setEditorHistory(createEditorHistory());
-    setEditorHistory(createEditorHistory());
     setEditorSelection({ start: 0, end: 0 });
     setNotice("Editing " + file.path);
   };
