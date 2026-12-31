@@ -2,7 +2,7 @@ name: SABI AI feature validation
 
 on:
   push:
-    branches: [main, mobile-first-sabi]
+    branches: [main, mobile-first-sabi, feature/editor-undo-redo-recovery]
     paths:
       - "apps/mobile/**"
       - "packages/**"
