@@ -2,11 +2,11 @@ const assert = require("node:assert/strict");
 const {
   runAgentPlan,
   validateAgentPlan
-} = require("../.test-build/agent/src/index.js");
+} = require("../.agent-build/index.js");
 const {
   createWorkspaceResearchPlan,
   extractWorkspaceSearchTerms
-} = require("../.test-build/agent/src/planner.js");
+} = require("../.agent-build/index.js");
 
 function run(name, fn) {
   try {
