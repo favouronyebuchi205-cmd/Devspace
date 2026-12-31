@@ -8,6 +8,7 @@ try {
   );
   execSync("node tests/local-sandbox.test.cjs", { stdio: "inherit" });
   execSync("node tests/editor-utils.test.cjs", { stdio: "inherit" });
+  execSync("node tests/editor-history.test.cjs", { stdio: "inherit" });
   execSync("node tests/html-preview.test.cjs", { stdio: "inherit" });
   execSync("node tests/sandbox-execution.test.cjs", { stdio: "inherit" });
   execSync("node tests/execution-policy.test.cjs", { stdio: "inherit" });
