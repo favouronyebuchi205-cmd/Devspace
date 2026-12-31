@@ -3,6 +3,7 @@ import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from "reac
 import {
   createSpecialistPlan,
   reviewDeveloperFile,
+  prepareExactTextReplacement,
   runAgentPlan,
   type AgentAuditEvent,
   type AgentPlan,
@@ -102,22 +103,7 @@ export default function SpecialistAgentPanel({ files, onCreateProposal, onAudit 
         }
         const file = inspection.output as FileSnapshot;
         const request = input as PrepareInput;
-        const parts = file.content.split(request.search);
-        const matches = parts.length - 1;
-        if (!matches) throw new Error("The exact search text was not found in " + file.path + ".");
-        const content = parts.join(request.replacement);
-        if (content.length > 512_000) throw new Error("The proposed file exceeds the workspace file-size limit.");
-        const firstMatch = file.content.indexOf(request.search);
-        const originalExcerpt = file.content.slice(Math.max(0, firstMatch - 160), Math.min(file.content.length, firstMatch + request.search.length + 160));
-        const proposedIndex = content.indexOf(request.replacement);
-        const proposedExcerpt = content.slice(Math.max(0, proposedIndex - 160), Math.min(content.length, proposedIndex + request.replacement.length + 160));
-        return {
-          path: file.path,
-          content,
-          matches,
-          originalExcerpt,
-          proposedExcerpt
-        } satisfies DeveloperChange;
+        return prepareExactTextReplacement(file.path, file.content, request.search, request.replacement) satisfies DeveloperChange;
       }
     }
   ], [files]);
