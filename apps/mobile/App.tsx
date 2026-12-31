@@ -8,7 +8,6 @@ import OfflineAISection from "./src/ai/OfflineAISection";
 import "./src/ai/backgroundVoiceTask";
 import AssistantControlCenter from "./src/control/AssistantControlCenter";
 import FileExplorerPanel from "./src/control/FileExplorerPanel";
-import SpecialistAgentPanel from "./src/control/SpecialistAgentPanel";
 import ResearchNotebook from "./src/research/ResearchNotebook";
 import { addWorkspaceToRegistry, createDefaultWorkspaceRegistry, DEFAULT_WORKSPACE_REGISTRY_KEY, removeWorkspaceFromRegistry, renameWorkspaceInRegistry, restoreWorkspaceRegistry, restoreWorkspaceSnapshot, saveWorkspaceRegistry, saveWorkspaceSnapshot, selectWorkspaceInRegistry, type WorkspaceRegistry } from "./src/storage/workspaceStorage";
 import WorkspaceManagerPanel from "./src/control/WorkspaceManagerPanel";
@@ -747,7 +746,6 @@ export default function App() {
         </View>
 
         <OfflineAISection messages={messages} setMessages={setMessages} memories={memories} agentMode={agentMode} workspaceFiles={files} screenContext={screenContext} />
-        <SpecialistAgentPanel files={files} onApplyProposal={applyDevelopmentProposal} onAudit={(event, detail) => setNotice(event + ": " + detail)} />
         <ResearchNotebook />
         <AssistantControlCenter files={files} onApplyProposal={applyDevelopmentProposal} onModeChange={handleModeChange} onScreenText={setScreenContext} />
         <Text style={styles.footer}>DEVSPACE · LOCAL WORKSPACE PREVIEW</Text>
