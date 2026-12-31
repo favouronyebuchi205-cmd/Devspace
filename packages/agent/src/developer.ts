@@ -70,3 +70,35 @@ export function reviewDeveloperFile(path: string, content: string): DeveloperFil
     ]
   };
 }
+
+
+export interface ExactReplacementProposal {
+  path: string;
+  content: string;
+  matches: number;
+  originalExcerpt: string;
+  proposedExcerpt: string;
+}
+
+/** Prepare a literal exact-text replacement; it never mutates the supplied workspace. */
+export function prepareExactTextReplacement(
+  path: string,
+  original: string,
+  search: string,
+  replacement: string,
+  maxCharacters = 512_000
+): ExactReplacementProposal {
+  if (!path.trim() || path.length > 240) throw new Error("A valid workspace file path is required.");
+  if (!search || search.length > 500) throw new Error("Search text must contain between 1 and 500 characters.");
+  if (replacement.length > 5000) throw new Error("Replacement text exceeds the allowed size.");
+  const parts = original.split(search);
+  const matches = parts.length - 1;
+  if (!matches) throw new Error("The exact search text was not found in " + path + ".");
+  const content = parts.join(replacement);
+  if (content.length > maxCharacters) throw new Error("The proposed file exceeds the workspace file-size limit.");
+  const firstMatch = original.indexOf(search);
+  const originalExcerpt = original.slice(Math.max(0, firstMatch - 160), Math.min(original.length, firstMatch + search.length + 160));
+  const proposedIndex = content.indexOf(replacement);
+  const proposedExcerpt = content.slice(Math.max(0, proposedIndex - 160), Math.min(content.length, proposedIndex + replacement.length + 160));
+  return { path, content, matches, originalExcerpt, proposedExcerpt };
+}
