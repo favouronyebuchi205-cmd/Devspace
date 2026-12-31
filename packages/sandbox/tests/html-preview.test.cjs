@@ -58,4 +58,34 @@ run("escapes nested document attributes and blocks remote resources", () => {
   assert.match(document, /sandbox="allow-scripts"/);
 });
 
+
+run("bundles linked workspace CSS, JavaScript and SVG assets into preview data URLs", () => {
+  const files = [
+    { path: "site/index.html", content: '<html><head><link rel="stylesheet" href="./styles/site.css"></head><body><img src="../assets/logo.svg"><script src="./scripts/app.js"></script></body></html>' },
+    { path: "site/styles/site.css", content: "body { background: #fff; } .logo { background: url('../../assets/icon.svg'); }" },
+    { path: "site/scripts/app.js", content: "console.log('local project');" },
+    { path: "assets/logo.svg", content: '<svg xmlns="http://www.w3.org/2000/svg"><text>Logo</text></svg>' },
+    { path: "assets/icon.svg", content: '<svg xmlns="http://www.w3.org/2000/svg"><circle r="5"/></svg>' }
+  ];
+  const document = makeHTMLPreviewDocument(files[0].content, files[0].path, files);
+  assert.match(document, /data:text\/javascript;charset=utf-8,/);
+  assert.match(document, /data:text\/css;charset=utf-8,/);
+  assert.match(document, /data:image\/svg\+xml;charset=utf-8,/);
+  assert.match(document, /console.log%28%27local%20project%27%29/);
+  assert.doesNotMatch(document, /href="\.\/styles\/site\.css"|src="\.\/scripts\/app\.js"/);
+});
+
+run("does not resolve remote or workspace-traversing asset references", () => {
+  const html = '<html><head><script src="https://example.com/app.js"></script></head><body><script src="../../../outside.js"></script><img src="//example.com/logo.svg"></body></html>';
+  const document = makeHTMLPreviewDocument(html, "site/index.html", [
+    { path: "outside.js", content: "alert(1)" },
+    { path: "logo.svg", content: "<svg/>" }
+  ]);
+  assert.match(document, /https:\/\/example\.com\/app\.js/);
+  assert.match(document, /\.{3}\/\.\.\/outside\.js/);
+  assert.match(document, /\/\/example\.com\/logo\.svg/);
+  assert.doesNotMatch(document, /data:text\/javascript;charset=utf-8/);
+  assert.doesNotMatch(document, /data:image\/svg\+xml;charset=utf-8/);
+});
+
 process.stdout.write("All HTML preview tests passed.\n");
