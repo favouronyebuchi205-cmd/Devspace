@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { DEFAULT_EXECUTION_POLICY, preflightSandboxSource, type SandboxFile } from "../../../../packages/sandbox/src";
-import { isHTMLPreviewPath, isRunnableSandboxPath, makeHTMLPreviewDocument } from "./htmlPreview";
+import { isHTMLPreviewPath, isRunnableSandboxPath, makeHTMLPreviewDocument, resolveProjectEntrypoint } from "./htmlPreview";
 import { makeSandboxRunnerDocument, parseSandboxRunnerMessage } from "./sandboxExecution";
 
 type Props = { files: SandboxFile[]; permissionEnabled: boolean; onAudit?: (event: string, detail: string) => void };
@@ -18,13 +18,15 @@ function utf8Length(value: string): number {
 
 export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }: Props) {
   const runnableFiles = useMemo(() => files.filter((file) => isRunnableSandboxPath(file.path)), [files]);
+  const projectEntrypoint = useMemo(() => resolveProjectEntrypoint(files), [files]);
   const [selectedPath, setSelectedPath] = useState("");
   const [document, setDocument] = useState("");
   const [documentIsHTML, setDocumentIsHTML] = useState(false);
   const [runKey, setRunKey] = useState(0);
   const [output, setOutput] = useState<string[]>([]);
   const executionTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const selected = runnableFiles.find((file) => file.path === selectedPath) ?? runnableFiles[0];
+  const defaultFile = runnableFiles.find((file) => file.path === projectEntrypoint) ?? runnableFiles[0];
+  const selected = runnableFiles.find((file) => file.path === selectedPath) ?? defaultFile;
 
   useEffect(() => () => { if (executionTimeout.current) clearTimeout(executionTimeout.current); }, []);
 
@@ -96,6 +98,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
         <Text style={styles.notice}>Create or add a .js file to run code or a .html file to preview a page.</Text>
       ) : (
         <>
+          <Text style={styles.notice}>Project entry point: {projectEntrypoint ?? "No HTML entry point found"} · Select another file below to run it directly.</Text>
           <View style={styles.fileList}>
             {runnableFiles.map((file) => (
               <TouchableOpacity key={file.path} onPress={() => setSelectedPath(file.path)} style={[styles.fileChip, (selected?.path === file.path) && styles.fileChipActive]}>
