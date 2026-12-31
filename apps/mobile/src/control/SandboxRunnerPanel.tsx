@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { preflightSandboxSource, type SandboxFile } from "../../../../packages/sandbox/src";
 import { isHTMLPreviewPath, isRunnableSandboxPath, makeHTMLPreviewDocument } from "./htmlPreview";
+import { makeSandboxRunnerDocument } from "./sandboxExecution";
 
 type Props = { files: SandboxFile[]; permissionEnabled: boolean; onAudit?: (event: string, detail: string) => void };
 
@@ -14,38 +15,6 @@ function utf8Length(value: string): number {
   }
   return bytes;
 }
-
-function makeRunnerDocument(source: string): string {
-  const safeSource = JSON.stringify(source).replace(/</g, "\\u003c");
-  const child = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"></head><body><script>
-  (() => {
-    const source = ${safeSource};
-    const postResult = (type, value) => parent.postMessage({ type, value: String(value).slice(0, 4000) }, "*");
-    const safeConsole = {
-      log: (...values) => postResult("log", values.map(String).join(" ")),
-      info: (...values) => postResult("log", values.map(String).join(" ")),
-      warn: (...values) => postResult("warn", values.map(String).join(" ")),
-      error: (...values) => postResult("error", values.map(String).join(" "))
-    };
-    try {
-      const run = new Function("console", "postResult", "return (async () => { " + source + "\\n })()");
-      Promise.resolve(run(safeConsole, postResult))
-        .then((value) => postResult("done", value === undefined ? "Execution finished." : value))
-        .catch((error) => postResult("error", error && error.message ? error.message : error));
-    } catch (error) {
-      postResult("error", error && error.message ? error.message : error);
-    }
-  })();
-  <\\/script></body></html>`;
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; frame-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"></head><body style="margin:0"><iframe id="runner" sandbox="allow-scripts" style="width:0;height:0;border:0" srcdoc="${child.replace(/&/g,"&amp;").replace(/"/g,"&quot;")}"></iframe><script>
-    const frame = document.getElementById("runner");
-    window.addEventListener("message", (event) => {
-      if (event.source !== frame.contentWindow || !event.data || typeof event.data !== "object") return;
-      if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(event.data));
-    });
-  <\\/script></body></html>`;
-}
-
 
 export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }: Props) {
   const runnableFiles = useMemo(() => files.filter((file) => isRunnableSandboxPath(file.path)), [files]);
@@ -92,7 +61,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
     setOutput([isHTML ? `Previewing ${selected.path} in a sandboxed WebView frame…` : `Running ${selected.path} in a sandboxed WebView frame…`]);
     onAudit?.(isHTML ? "Sandbox HTML preview started" : "Sandbox execution started", selected.path);
     setDocumentIsHTML(isHTML);
-    setDocument(isHTML ? makeHTMLPreviewDocument(selected.content) : makeRunnerDocument(selected.content));
+    setDocument(isHTML ? makeHTMLPreviewDocument(selected.content) : makeSandboxRunnerDocument(selected.content));
     setRunKey((value) => value + 1);
     if (!isHTML) {
       executionTimeout.current = setTimeout(() => {
