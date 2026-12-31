@@ -26,48 +26,26 @@ export interface TextMatch {
 export function detectEditorLanguage(path: string): EditorLanguage {
   const extension = path.trim().toLowerCase().split(".").pop() ?? "";
   switch (extension) {
-    case "js":
-    case "mjs":
-    case "cjs":
-      return "JavaScript";
-    case "ts":
-    case "mts":
-    case "cts":
-      return "TypeScript";
-    case "jsx":
-      return "JSX";
-    case "tsx":
-      return "TSX";
-    case "html":
-    case "htm":
-      return "HTML";
-    case "css":
-    case "scss":
-    case "sass":
-      return "CSS";
-    case "json":
-      return "JSON";
-    case "md":
-    case "markdown":
-      return "Markdown";
-    case "py":
-      return "Python";
-    case "sh":
-    case "bash":
-      return "Shell";
-    case "yml":
-    case "yaml":
-      return "YAML";
-    default:
-      return "Plain text";
+    case "js": case "mjs": case "cjs": return "JavaScript";
+    case "ts": case "mts": case "cts": return "TypeScript";
+    case "jsx": return "JSX";
+    case "tsx": return "TSX";
+    case "html": case "htm": return "HTML";
+    case "css": case "scss": case "sass": return "CSS";
+    case "json": return "JSON";
+    case "md": case "markdown": return "Markdown";
+    case "py": return "Python";
+    case "sh": case "bash": return "Shell";
+    case "yml": case "yaml": return "YAML";
+    default: return "Plain text";
   }
 }
 
 export function getEditorMetrics(content: string): EditorMetrics {
   return {
     characters: content.length,
-    words: content.trim() ? content.trim().split(/\\s+/).length : 0,
-    lines: content.length === 0 ? 1 : content.split("\\n").length
+    words: content.trim() ? content.trim().split(/\s+/).length : 0,
+    lines: content.length === 0 ? 1 : content.split("\n").length
   };
 }
 
@@ -83,18 +61,23 @@ export function findTextMatch(
   const source = caseSensitive ? content : content.toLocaleLowerCase();
   const needle = caseSensitive ? query : query.toLocaleLowerCase();
   const start = Math.max(0, Math.min(content.length, fromIndex));
-  const index = direction === 1
-    ? (source.indexOf(needle, start) >= 0 ? source.indexOf(needle, start) : source.indexOf(needle, 0))
-    : (source.lastIndexOf(needle, Math.max(0, start - 1)) >= 0
-      ? source.lastIndexOf(needle, Math.max(0, start - 1))
-      : source.lastIndexOf(needle));
+  let index = -1;
+
+  if (direction === 1) {
+    index = source.indexOf(needle, start);
+    if (index < 0) index = source.indexOf(needle, 0);
+  } else {
+    index = start > 0 ? source.lastIndexOf(needle, start - 1) : -1;
+    if (index < 0) index = source.lastIndexOf(needle);
+  }
+
   return index < 0 ? null : { start: index, end: index + query.length };
 }
 
 /** Return the character offset at the beginning of a 1-based line number. */
 export function getLineStartOffset(content: string, requestedLine: number): number | null {
   if (!Number.isInteger(requestedLine) || requestedLine < 1) return null;
-  const lines = content.split("\\n");
+  const lines = content.split("\n");
   if (requestedLine > lines.length) return null;
   let offset = 0;
   for (let index = 0; index < requestedLine - 1; index += 1) {
