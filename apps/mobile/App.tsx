@@ -37,6 +37,8 @@ export default function App() {
   const [memorySearch, setMemorySearch] = useState("");
   const [newFilePath, setNewFilePath] = useState("");
   const [renamePath, setRenamePath] = useState("");
+  const [findText, setFindText] = useState("");
+  const [replaceText, setReplaceText] = useState("");
   const [agentMode, setAgentMode] = useState("general");
   const [screenContext, setScreenContext] = useState("");
   const selectedSavedFile = files.find((file) => file.path === selectedPath);
@@ -199,6 +201,21 @@ export default function App() {
         }
       } }
     ]);
+  };
+
+  const replaceAllInDraft = () => {
+    const search = findText;
+    if (!search) {
+      setNotice("Enter text to find before replacing.");
+      return;
+    }
+    const matches = draft.split(search).length - 1;
+    if (!matches) {
+      setNotice("No matches found in " + selectedPath + ".");
+      return;
+    }
+    setDraft(draft.split(search).join(replaceText));
+    setNotice("Replaced " + matches + " occurrence" + (matches === 1 ? "" : "s") + " in the unsaved draft. Save to keep the changes.");
   };
 
   const saveFile = () => {
@@ -458,6 +475,11 @@ export default function App() {
           <View style={styles.renameRow}>
             <TextInput value={renamePath} onChangeText={setRenamePath} placeholder="Rename / move path…" style={styles.pathInput} autoCapitalize="none" />
             <TouchableOpacity onPress={renameSelectedFile} style={styles.smallButton}><Text style={styles.smallButtonText}>Rename</Text></TouchableOpacity>
+          </View>
+          <View style={styles.renameRow}>
+            <TextInput value={findText} onChangeText={setFindText} placeholder="Find text…" style={styles.pathInput} autoCapitalize="none" />
+            <TextInput value={replaceText} onChangeText={setReplaceText} placeholder="Replace with…" style={styles.pathInput} autoCapitalize="none" />
+            <TouchableOpacity onPress={replaceAllInDraft} style={styles.smallButton}><Text style={styles.smallButtonText}>Replace all</Text></TouchableOpacity>
           </View>
           <TextInput
             value={draft}
