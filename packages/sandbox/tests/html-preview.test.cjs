@@ -82,7 +82,7 @@ run("does not resolve remote or workspace-traversing asset references", () => {
     { path: "logo.svg", content: "<svg/>" }
   ]);
   assert.match(document, /https:\/\/example\.com\/app\.js/);
-  assert.match(document, /\.{3}\/\.\.\/outside\.js/);
+  assert.match(document, /\.\.\/\.\.\/\.\.\/outside\.js/);
   assert.match(document, /\/\/example\.com\/logo\.svg/);
   assert.doesNotMatch(document, /data:text\/javascript;charset=utf-8/);
   assert.doesNotMatch(document, /data:image\/svg\+xml;charset=utf-8/);
