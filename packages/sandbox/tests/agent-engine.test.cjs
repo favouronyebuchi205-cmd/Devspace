@@ -49,6 +49,24 @@ run("builds a bounded multi-step plan with explicit dependencies", () => {
 
 });
 
+run("reviews source files with line-numbered findings without exposing credential values", () => {
+  const review = reviewDeveloperFile("src/app.ts", [
+    "// TODO: replace temporary flow",
+    "console.log('debug');",
+    "debugger;",
+    'const apiKey = "super-secret-value-123";',
+    "const value: any = input;"
+  ].join("\n"));
+  assert.equal(review.language, "TypeScript");
+  assert.equal(review.lines, 5);
+  assert.deepEqual(review.findings.map((finding) => finding.code), [
+    "todo", "debug-log", "debugger", "possible-secret", "loose-any"
+  ]);
+  assert.equal(review.findings[3].line, 4);
+  assert.equal(JSON.stringify(review).includes("super-secret-value-123"), false);
+  assert.equal(review.limitations.length, 2);
+});
+
 async function verifyExecution() {
   const plan = {
     id: "dependency-test",
