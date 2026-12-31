@@ -11,6 +11,7 @@ import SandboxRunnerPanel from "./SandboxRunnerPanel";
 import IOSScreenCapturePanel from "./IOSScreenCapturePanel";
 import SiriAssistantPanel from "./SiriAssistantPanel";
 import LocalAgentPanel from "./LocalAgentPanel";
+import SpecialistAgentPanel from "./SpecialistAgentPanel";
 
 type Props = {
   files: SandboxFile[];
@@ -144,6 +145,19 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
     record("Development proposal created", proposal.path + " · awaiting your approval");
   };
 
+  const createProposalFromAgent = (path: string, content: string, note: string) => {
+    const proposal: Proposal = {
+      id: "agent-" + Date.now() + "-" + Math.random().toString(16).slice(2),
+      path,
+      content,
+      note,
+      status: "pending",
+      createdAt: Date.now()
+    };
+    setProposals((current) => [proposal, ...current]);
+    record("Developer specialist proposal created", path + " · awaiting your approval");
+  };
+
   const updateProposal = (id: string, status: Proposal["status"]) => {
     setProposals((current) => current.map((item) => item.id === id ? { ...item, status } : item));
     record("Proposal " + status, id);
@@ -174,6 +188,7 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
 
       <Text style={styles.section}>SPECIALISED AGENTS</Text>
       <LocalAgentPanel files={files} permissionEnabled={!!grants.read_files} onAudit={record} />
+      <SpecialistAgentPanel files={files} onCreateProposal={createProposalFromAgent} onAudit={record} />
       {AGENTS.map((agent) => (
         <TouchableOpacity key={agent.id} onPress={() => chooseMode(agent.id)} style={[styles.option, mode === agent.id && styles.selected]}>
           <View style={{ flex: 1 }}>
