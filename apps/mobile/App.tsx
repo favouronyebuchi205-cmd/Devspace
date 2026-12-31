@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Alert, AppState, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
@@ -12,6 +12,7 @@ import SpecialistAgentPanel from "./src/control/SpecialistAgentPanel";
 import ResearchNotebook from "./src/research/ResearchNotebook";
 import { restoreWorkspaceSnapshot, saveWorkspaceSnapshot } from "./src/storage/workspaceStorage";
 import { addMemory as addLocalMemory, normalizeMemories, removeMemory } from "./src/memory/localMemory";
+import { detectEditorLanguage, findTextMatch, getEditorMetrics, getLineStartOffset, replaceAllLiteral } from "./src/editor/editorUtils";
 
 const STORAGE_KEY = "devspace.workspace.v1";
 const CHAT_KEY = "sabi.chat-history.v1";
@@ -39,10 +40,15 @@ export default function App() {
   const [renamePath, setRenamePath] = useState("");
   const [findText, setFindText] = useState("");
   const [replaceText, setReplaceText] = useState("");
+  const [goToLine, setGoToLine] = useState("");
+  const [editorSelection, setEditorSelection] = useState({ start: 0, end: 0 });
+  const editorRef = useRef<TextInput>(null);
   const [agentMode, setAgentMode] = useState("general");
   const [screenContext, setScreenContext] = useState("");
   const selectedSavedFile = files.find((file) => file.path === selectedPath);
   const isDraftDirty = !!selectedSavedFile && selectedSavedFile.content !== draft;
+  const editorMetrics = getEditorMetrics(draft);
+  const editorLanguage = detectEditorLanguage(selectedPath);
   const handleModeChange = useCallback((mode: string) => setAgentMode(mode), []);
   const applyDevelopmentProposal = useCallback((path: string, content: string) => {
     const applyApprovedProposal = () => {
@@ -179,6 +185,7 @@ export default function App() {
   const selectFile = (file: SandboxFile) => {
     setSelectedPath(file.path);
     setDraft(file.content);
+    setEditorSelection({ start: 0, end: 0 });
     setNotice("Editing " + file.path);
   };
 
@@ -204,18 +211,57 @@ export default function App() {
   };
 
   const replaceAllInDraft = () => {
-    const search = findText;
-    if (!search) {
+    if (!findText) {
       setNotice("Enter text to find before replacing.");
       return;
     }
-    const matches = draft.split(search).length - 1;
-    if (!matches) {
+    const result = replaceAllLiteral(draft, findText, replaceText);
+    if (!result.matches) {
       setNotice("No matches found in " + selectedPath + ".");
       return;
     }
-    setDraft(draft.split(search).join(replaceText));
-    setNotice("Replaced " + matches + " occurrence" + (matches === 1 ? "" : "s") + " in the unsaved draft. Save to keep the changes.");
+    setDraft(result.content);
+    setNotice("Replaced " + result.matches + " occurrence" + (result.matches === 1 ? "" : "s") + " in the unsaved draft. Save to keep the changes.");
+  };
+
+  const navigateSearch = (direction: 1 | -1) => {
+    if (!findText) {
+      setNotice("Enter text to find before navigating.");
+      return;
+    }
+    const fromIndex = direction === 1 ? editorSelection.end : editorSelection.start;
+    const match = findTextMatch(draft, findText, fromIndex, direction);
+    if (!match) {
+      setNotice('No matches for "' + findText + '" in ' + selectedPath + ".");
+      return;
+    }
+    setEditorSelection(match);
+    editorRef.current?.focus();
+    setNotice("Found match at line " + (draft.slice(0, match.start).split("\n").length) + ".");
+  };
+
+  const jumpToLine = () => {
+    const requestedLine = Number(goToLine);
+    const offset = getLineStartOffset(draft, requestedLine);
+    if (offset === null) {
+      setNotice("Enter a line number between 1 and " + editorMetrics.lines + ".");
+      return;
+    }
+    setEditorSelection({ start: offset, end: offset });
+    editorRef.current?.focus();
+    setNotice("Cursor moved to line " + requestedLine + ".");
+  };
+
+  const indentCurrentLine = () => {
+    const lineStart = draft.lastIndexOf("\n", Math.max(0, editorSelection.start - 1)) + 1;
+    const nextDraft = draft.slice(0, lineStart) + "  " + draft.slice(lineStart);
+    setDraft(nextDraft);
+    setEditorSelection({
+      start: editorSelection.start + 2,
+      end: editorSelection.end + 2
+    });
+    editorRef.current?.focus();
+    setNotice("Indented the current line. Save to keep the change.");
   };
 
   const saveFile = () => {
@@ -464,7 +510,7 @@ export default function App() {
 
         <View style={styles.editor}>
           <View style={styles.editorHeader}>
-            <View style={{ flex: 1 }}><Text style={styles.editorTitle}>{selectedPath}</Text><Text style={[styles.editorSub, isDraftDirty && styles.editorDirty]}>{isDraftDirty ? "UNSAVED CHANGES" : "SAVED DRAFT"} · {draft.length} CHARACTERS · {draft.trim() ? draft.trim().split(/\s+/).length : 0} WORDS</Text></View>
+            <View style={{ flex: 1 }}><Text style={styles.editorTitle}>{selectedPath}</Text><Text style={[styles.editorSub, isDraftDirty && styles.editorDirty]}>{isDraftDirty ? "UNSAVED CHANGES" : "SAVED DRAFT"} · {draft.length} {editorLanguage.toUpperCase()} · {editorMetrics.lines} LINES · {editorMetrics.characters} CHARS · {editorMetrics.words} WORDS</Text></View>
             <View style={styles.actions}>
               {isDraftDirty ? <TouchableOpacity onPress={discardDraft} style={styles.smallButton}><Text style={styles.smallButtonText}>Discard</Text></TouchableOpacity> : null}
               <TouchableOpacity onPress={duplicateSelectedFile} style={styles.smallButton}><Text style={styles.smallButtonText}>Copy</Text></TouchableOpacity>
@@ -478,12 +524,24 @@ export default function App() {
           </View>
           <View style={styles.renameRow}>
             <TextInput value={findText} onChangeText={setFindText} placeholder="Find text…" style={styles.pathInput} autoCapitalize="none" />
+            <TouchableOpacity onPress={() => navigateSearch(-1)} style={styles.smallButton}><Text style={styles.smallButtonText}>Prev</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => navigateSearch(1)} style={styles.smallButton}><Text style={styles.smallButtonText}>Next</Text></TouchableOpacity>
+          </View>
+          <View style={styles.renameRow}>
             <TextInput value={replaceText} onChangeText={setReplaceText} placeholder="Replace with…" style={styles.pathInput} autoCapitalize="none" />
             <TouchableOpacity onPress={replaceAllInDraft} style={styles.smallButton}><Text style={styles.smallButtonText}>Replace all</Text></TouchableOpacity>
           </View>
+          <View style={styles.renameRow}>
+            <TextInput value={goToLine} onChangeText={setGoToLine} placeholder="Go to line…" keyboardType="number-pad" style={styles.pathInput} />
+            <TouchableOpacity onPress={jumpToLine} style={styles.smallButton}><Text style={styles.smallButtonText}>Go</Text></TouchableOpacity>
+            <TouchableOpacity onPress={indentCurrentLine} style={styles.smallButton}><Text style={styles.smallButtonText}>Indent line</Text></TouchableOpacity>
+          </View>
           <TextInput
+            ref={editorRef}
             value={draft}
             onChangeText={setDraft}
+            selection={editorSelection}
+            onSelectionChange={({ nativeEvent }) => setEditorSelection(nativeEvent.selection)}
             multiline
             textAlignVertical="top"
             autoCapitalize="none"
