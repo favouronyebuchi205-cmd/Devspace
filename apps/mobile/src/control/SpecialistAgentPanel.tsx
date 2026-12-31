@@ -1,57 +1,143 @@
 import React, { useMemo, useState } from "react";
 import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { createSpecialistPlan, runAgentPlan, type AgentPlan, type AgentTool, type AgentAuditEvent } from "../../../../packages/agent/src";
+import {
+  createSpecialistPlan,
+  runAgentPlan,
+  type AgentAuditEvent,
+  type AgentPlan,
+  type AgentTool
+} from "../../../../packages/agent/src";
 import type { PermissionGrant } from "../../../../packages/shared/src";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
 
-type Props = { files: SandboxFile[]; onAudit?: (event: string, detail: string) => void };
-type SearchInput = { query: string };
-type SearchOutput = { path: string; excerpt: string }[];
+type Props = {
+  files: SandboxFile[];
+  onApplyProposal: (path: string, content: string) => void;
+  onAudit?: (event: string, detail: string) => void;
+};
 
-export default function SpecialistAgentPanel({ files, onAudit }: Props) {
+type InspectInput = { path: string };
+type FileSnapshot = { path: string; content: string; characters: number; lines: number };
+type PrepareInput = { search: string; replacement: string };
+type DeveloperChange = {
+  path: string;
+  content: string;
+  matches: number;
+  originalExcerpt: string;
+  proposedExcerpt: string;
+};
+
+export default function SpecialistAgentPanel({ files, onApplyProposal, onAudit }: Props) {
   const [goal, setGoal] = useState("");
+  const [targetPath, setTargetPath] = useState("");
+  const [searchText, setSearchText] = useState("");
+  const [replacementText, setReplacementText] = useState("");
   const [plan, setPlan] = useState<AgentPlan | null>(null);
   const [busy, setBusy] = useState(false);
   const [output, setOutput] = useState("");
+  const [proposal, setProposal] = useState<DeveloperChange | null>(null);
   const [events, setEvents] = useState<AgentAuditEvent[]>([]);
 
-  const tools = useMemo<AgentTool<SearchInput, SearchOutput>[]>(() => [{
-    id: "workspace.inspect",
-    description: "Search and inspect files in the local DevSpace workspace",
-    scope: "read_files",
-    validate(input: unknown): input is SearchInput {
-      return !!input && typeof input === "object" && typeof (input as SearchInput).query === "string" && (input as SearchInput).query.trim().length > 0 && (input as SearchInput).query.length <= 500;
+  const tools = useMemo<AgentTool[]>(() => [
+    {
+      id: "workspace.inspect",
+      description: "Read the selected local source file for a developer task",
+      scope: "read_files",
+      sensitive: true,
+      validate(input: unknown): input is InspectInput {
+        return !!input && typeof input === "object" &&
+          typeof (input as InspectInput).path === "string" &&
+          (input as InspectInput).path.trim().length > 0 &&
+          (input as InspectInput).path.length <= 240;
+      },
+      execute(input) {
+        const path = (input as InspectInput).path.trim();
+        const file = files.find((item) => item.path === path);
+        if (!file) throw new Error("The selected file is not in the current workspace.");
+        return {
+          path: file.path,
+          content: file.content,
+          characters: file.content.length,
+          lines: file.content.length ? file.content.split("\n").length : 1
+        } satisfies FileSnapshot;
+      }
     },
-    execute(input) {
-      const query = input.query.toLowerCase();
-      return files.filter((file) => (file.path + "\n" + file.content).toLowerCase().includes(query))
-        .slice(0, 10).map((file) => ({ path: file.path, excerpt: file.content.slice(0, 700) }));
+    {
+      id: "workspace.prepare-change",
+      description: "Prepare an exact text replacement as a proposal without writing to the workspace",
+      scope: "read_files",
+      sensitive: true,
+      validate(input: unknown): input is PrepareInput {
+        return !!input && typeof input === "object" &&
+          typeof (input as PrepareInput).search === "string" &&
+          (input as PrepareInput).search.trim().length > 0 &&
+          (input as PrepareInput).search.length <= 500 &&
+          typeof (input as PrepareInput).replacement === "string" &&
+          (input as PrepareInput).replacement.length <= 5000;
+      },
+      execute(input, context) {
+        const inspection = context.results.get("developer-1");
+        if (!inspection || inspection.status !== "completed") {
+          throw new Error("The source file must be inspected before preparing a change.");
+        }
+        const file = inspection.output as FileSnapshot;
+        const request = input as PrepareInput;
+        const parts = file.content.split(request.search);
+        const matches = parts.length - 1;
+        if (!matches) throw new Error("The exact search text was not found in " + file.path + ".");
+        const content = parts.join(request.replacement);
+        if (content.length > 512_000) throw new Error("The proposed file exceeds the workspace file-size limit.");
+        const firstMatch = file.content.indexOf(request.search);
+        const originalExcerpt = file.content.slice(Math.max(0, firstMatch - 160), Math.min(file.content.length, firstMatch + request.search.length + 160));
+        const proposedIndex = content.indexOf(request.replacement);
+        const proposedExcerpt = content.slice(Math.max(0, proposedIndex - 160), Math.min(content.length, proposedIndex + request.replacement.length + 160));
+        return {
+          path: file.path,
+          content,
+          matches,
+          originalExcerpt,
+          proposedExcerpt
+        } satisfies DeveloperChange;
+      }
     }
-  }], [files]);
+  ], [files]);
 
   const prepare = () => {
-    const value = goal.trim();
-    if (!value) { setOutput("Describe what the developer specialist should look for."); return; }
+    const taskGoal = goal.trim();
+    const path = targetPath.trim();
+    if (!taskGoal || !path || !searchText) {
+      setOutput("Enter the task, target file path, and exact text to find. The replacement may be empty.");
+      setProposal(null);
+      return;
+    }
     try {
       const next = createSpecialistPlan({
         agentId: "developer",
-        goal: value,
-        steps: [{ toolId: "workspace.inspect", input: { query: value } }]
+        goal: taskGoal,
+        steps: [
+          { toolId: "workspace.inspect", input: { path } },
+          {
+            toolId: "workspace.prepare-change",
+            input: { search: searchText, replacement: replacementText },
+            dependsOn: ["developer-1"]
+          }
+        ]
       });
       setPlan(next);
-      setOutput("Plan ready. It will only search local workspace files; it cannot edit files, access the internet, or run device actions.");
+      setProposal(null);
       setEvents([]);
+      setOutput("Review the two-step plan. The agent will inspect the selected file, prepare the exact replacement, and leave the workspace untouched.");
     } catch (error) {
       setPlan(null);
-      setOutput(error instanceof Error ? error.message : "Could not prepare the task.");
+      setOutput(error instanceof Error ? error.message : "Could not prepare the developer task.");
     }
   };
 
   const execute = () => {
     if (!plan || busy) return;
     Alert.alert(
-      "Approve local file inspection?",
-      "SABI will search the files currently in your DevSpace workspace for the task you described. No files will be changed or uploaded.",
+      "Approve developer inspection?",
+      "SABI will read " + targetPath.trim() + " and prepare the exact text replacement shown in your request. It will not write to the workspace.",
       [
         { text: "Cancel", style: "cancel" },
         { text: "Allow once", onPress: () => { void run(); } }
@@ -62,39 +148,105 @@ export default function SpecialistAgentPanel({ files, onAudit }: Props) {
   const run = async () => {
     if (!plan || busy) return;
     setBusy(true);
-    setOutput("Inspecting local workspace…");
+    setProposal(null);
+    setOutput("Inspecting source and preparing the proposed change…");
     const audit: AgentAuditEvent[] = [];
     const grant: PermissionGrant = { scope: "read_files", granted: true, grantedAt: Date.now() };
     try {
       const results = await runAgentPlan(plan, tools, {
         grants: [grant],
         confirmedStepIds: plan.steps.map((step) => step.id),
-        onAudit: (event) => { audit.push(event); onAudit?.("Specialist " + event.outcome, event.toolId + " · " + event.detail); }
+        onAudit: (event) => {
+          audit.push(event);
+          onAudit?.("Developer " + event.outcome, event.toolId + " · " + event.detail);
+        }
       });
       setEvents(audit);
-      setOutput(JSON.stringify(results, null, 2));
+      const finalStep = results.find((item) => item.stepId === "developer-2");
+      if (finalStep?.status === "completed") {
+        setProposal(finalStep.output as DeveloperChange);
+        setOutput("The proposed change is ready. Nothing has been written. Review the original and proposed excerpts, then approve or discard it.");
+      } else {
+        setOutput(JSON.stringify(results, null, 2));
+      }
     } catch (error) {
-      setOutput(error instanceof Error ? error.message : "Specialist execution failed.");
+      setOutput(error instanceof Error ? error.message : "Developer specialist execution failed.");
     } finally {
       setBusy(false);
     }
   };
 
+  const approveProposal = () => {
+    if (!proposal) return;
+    Alert.alert(
+      "Approve file change?",
+      "Apply " + proposal.matches + " exact replacement(s) to " + proposal.path + "? The app will still protect any unsaved editor draft.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Approve & apply",
+          style: "default",
+          onPress: () => {
+            onApplyProposal(proposal.path, proposal.content);
+            onAudit?.("Developer proposal approved", proposal.path + " · " + proposal.matches + " replacements");
+            setProposal(null);
+            setOutput("Approved change sent to the workspace. Check the editor status for the save result.");
+          }
+        }
+      ]
+    );
+  };
+
   return (
     <View style={styles.panel}>
-      <Text style={styles.eyebrow}>SPECIALIST EXECUTION · LOCAL ONLY</Text>
+      <Text style={styles.eyebrow}>SPECIALIST EXECUTION · APPROVAL GATED</Text>
       <Text style={styles.title}>Developer specialist</Text>
-      <Text style={styles.description}>This first executable specialist can inspect your local project files and return matching excerpts. It does not change files, use network APIs, execute shell commands, or control your phone. Every run asks for one-time approval.</Text>
-      <TextInput value={goal} onChangeText={(value) => { setGoal(value); setPlan(null); }} multiline placeholder="Example: find where chat history is saved" style={styles.input} />
+      <Text style={styles.description}>Builds a two-step plan to inspect one local file and prepare an exact text replacement. The agent does not invent code or write files. You review the prepared full-file change and approve it separately before the app applies it.</Text>
+
+      <Text style={styles.fieldLabel}>Task</Text>
+      <TextInput value={goal} onChangeText={(value) => { setGoal(value); setPlan(null); setProposal(null); }} multiline placeholder="Example: update the old API route in this file" style={styles.input} />
+      <Text style={styles.fieldLabel}>Target file</Text>
+      <TextInput value={targetPath} onChangeText={(value) => { setTargetPath(value); setPlan(null); setProposal(null); }} placeholder="src/App.tsx" autoCapitalize="none" style={styles.input} />
+      <Text style={styles.fieldLabel}>Exact text to find</Text>
+      <TextInput value={searchText} onChangeText={(value) => { setSearchText(value); setPlan(null); setProposal(null); }} multiline placeholder="Paste the exact existing text…" style={styles.input} />
+      <Text style={styles.fieldLabel}>Replace with</Text>
+      <TextInput value={replacementText} onChangeText={(value) => { setReplacementText(value); setPlan(null); setProposal(null); }} multiline placeholder="Paste the replacement text…" style={styles.input} />
+
       <View style={styles.actions}>
-        <TouchableOpacity onPress={prepare} style={styles.button}><Text style={styles.buttonText}>Prepare task</Text></TouchableOpacity>
-        <TouchableOpacity onPress={execute} disabled={!plan || busy} style={[styles.button, (!plan || busy) && styles.disabled]}><Text style={styles.buttonText}>{busy ? "Working…" : "Approve & run"}</Text></TouchableOpacity>
+        <TouchableOpacity onPress={prepare} disabled={busy} style={[styles.button, busy && styles.disabled]}>
+          <Text style={styles.buttonText}>Prepare developer plan</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={execute} disabled={!plan || busy} style={[styles.button, (!plan || busy) && styles.disabled]}>
+          <Text style={styles.buttonText}>{busy ? "Working…" : "Approve & inspect"}</Text>
+        </TouchableOpacity>
       </View>
-      {plan ? <View style={styles.preview}>
-        <Text style={styles.previewTitle}>REVIEWABLE PLAN · {plan.steps.length} STEP</Text>
-        <Text style={styles.goal}>{plan.goal}</Text>
-        <Text style={styles.step}>1. Inspect local workspace files · one-time approval required</Text>
-      </View> : null}
+
+      {plan ? (
+        <View style={styles.preview}>
+          <Text style={styles.previewTitle}>REVIEWABLE PLAN · {plan.steps.length} STEPS</Text>
+          <Text style={styles.goal}>{plan.goal}</Text>
+          {plan.steps.map((step, index) => (
+            <Text key={step.id} style={styles.step}>{index + 1}. {step.toolId === "workspace.inspect" ? "Inspect " + targetPath.trim() : "Prepare exact replacement" } · one-time approval required</Text>
+          ))}
+        </View>
+      ) : null}
+
+      {proposal ? (
+        <View style={styles.proposal}>
+          <Text style={styles.previewTitle}>PROPOSED FILE CHANGE · NOT APPLIED</Text>
+          <Text style={styles.goal}>{proposal.path} · {proposal.matches} replacement(s)</Text>
+          <Text style={styles.sectionLabel}>BEFORE</Text>
+          <Text selectable style={styles.code}>{proposal.originalExcerpt || "(empty file)"}</Text>
+          <Text style={styles.sectionLabel}>AFTER</Text>
+          <Text selectable style={styles.code}>{proposal.proposedExcerpt || "(empty file)"}</Text>
+          <Text style={styles.description}>The full proposed file content is ready, but the live workspace remains unchanged until you approve.</Text>
+          <View style={styles.actions}>
+            <TouchableOpacity onPress={approveProposal} style={styles.approveButton}><Text style={styles.buttonText}>Approve & apply</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => { setProposal(null); setOutput("Developer proposal discarded. Workspace was not changed."); }} style={styles.discardButton}><Text style={styles.discardText}>Discard proposal</Text></TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
+
       <Text style={styles.notice}>{output}</Text>
       {events.length ? <Text style={styles.audit}>Audit: {events.map((event) => event.outcome + " " + event.toolId).join(" · ")}</Text> : null}
     </View>
@@ -106,15 +258,22 @@ const styles = StyleSheet.create({
   eyebrow: { color: "#5577A5", fontSize: 9, fontWeight: "800", letterSpacing: 1.1 },
   title: { color: "#172B4D", fontSize: 17, fontWeight: "800", marginTop: 5 },
   description: { color: "#748197", fontSize: 10, lineHeight: 16, marginTop: 6 },
-  input: { minHeight: 62, borderWidth: 1, borderColor: "#E2E8EF", borderRadius: 9, padding: 10, color: "#30425A", fontSize: 10, textAlignVertical: "top", marginTop: 10 },
+  fieldLabel: { color: "#52647C", fontSize: 9, fontWeight: "800", marginTop: 9 },
+  input: { minHeight: 38, borderWidth: 1, borderColor: "#E2E8EF", borderRadius: 9, padding: 9, color: "#30425A", fontSize: 10, textAlignVertical: "top", marginTop: 4 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 7, marginTop: 9 },
   button: { backgroundColor: "#203B60", padding: 11, borderRadius: 9 },
   disabled: { opacity: 0.45 },
-  buttonText: { color: "#FFFFFF", fontSize: 10, fontWeight: "800" },
+  buttonText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800" },
   preview: { borderWidth: 1, borderColor: "#E4EAF1", borderRadius: 9, padding: 10, marginTop: 10 },
   previewTitle: { color: "#7C8A9D", fontSize: 8, fontWeight: "800", letterSpacing: 0.8 },
   goal: { color: "#33465F", fontSize: 10, fontWeight: "700", marginTop: 5 },
   step: { color: "#66758A", fontSize: 9, marginTop: 7 },
+  proposal: { borderWidth: 1, borderColor: "#D9E7DD", borderRadius: 9, padding: 10, marginTop: 10 },
+  sectionLabel: { color: "#7C8A9D", fontSize: 8, fontWeight: "800", marginTop: 9 },
+  code: { color: "#33465F", backgroundColor: "#F7F9FC", borderRadius: 7, padding: 9, fontSize: 9, lineHeight: 14, marginTop: 4 },
+  approveButton: { backgroundColor: "#2D6A4F", padding: 11, borderRadius: 9 },
+  discardButton: { backgroundColor: "#F8EEEE", padding: 11, borderRadius: 9 },
+  discardText: { color: "#A04B4B", fontSize: 9, fontWeight: "800" },
   notice: { color: "#6F7D91", fontSize: 9, lineHeight: 14, marginTop: 9 },
   audit: { color: "#5375A4", fontSize: 8, marginTop: 7 }
 });
