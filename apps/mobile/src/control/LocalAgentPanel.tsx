@@ -274,7 +274,7 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
           </View>
           <Text style={styles.historyOpen}>{expandedHistoryId === record.id ? "OPEN" : "VIEW"}</Text>
         </TouchableOpacity>
-      )) : <Text style={styles.stepDetail}>Agent runs will be saved locally here.</Text>
+      )) : <Text style={styles.stepDetail}>Agent runs will be saved locally here.</Text>}
     </View>
   );
 }
