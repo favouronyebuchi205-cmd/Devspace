@@ -152,3 +152,18 @@ export function resolveProjectEntrypoint(files: readonly PreviewFile[]): string 
   if (nestedIndex) return nestedIndex.path;
   return [...htmlFiles].sort((a, b) => a.path.localeCompare(b.path))[0].path;
 }
+
+
+/** Bound the complete local project bundled into a WebView preview. */
+export const MAX_HTML_PREVIEW_WORKSPACE_BYTES = 256 * 1024;
+
+export function getHTMLPreviewWorkspaceBytes(files: readonly PreviewFile[]): number {
+  let total = 0;
+  for (const file of files) {
+    for (const character of file.content) {
+      const point = character.codePointAt(0)!;
+      total += point <= 0x7f ? 1 : point <= 0x7ff ? 2 : point <= 0xffff ? 3 : 4;
+    }
+  }
+  return total;
+}
