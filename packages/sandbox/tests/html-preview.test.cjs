@@ -103,3 +103,11 @@ run("chooses index.html as the project entry point regardless of file order", ()
 });
 
 process.stdout.write("All HTML preview tests passed.\n");
+
+
+run("limits the complete HTML preview bundle using UTF-8 byte counts", () => {
+  const { getHTMLPreviewWorkspaceBytes, MAX_HTML_PREVIEW_WORKSPACE_BYTES } = require("../.test-build/apps/mobile/src/control/htmlPreview.js");
+  assert.equal(getHTMLPreviewWorkspaceBytes([{ path: "index.html", content: "hello" }, { path: "assets/emoji.txt", content: "😀" }]), 9);
+  assert.equal(MAX_HTML_PREVIEW_WORKSPACE_BYTES, 256 * 1024);
+  assert.ok(getHTMLPreviewWorkspaceBytes([{ path: "index.html", content: "x".repeat(MAX_HTML_PREVIEW_WORKSPACE_BYTES + 1) }]) > MAX_HTML_PREVIEW_WORKSPACE_BYTES);
+});
