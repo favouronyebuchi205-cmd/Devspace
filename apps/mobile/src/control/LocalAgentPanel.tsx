@@ -1,12 +1,14 @@
 import React, { useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { runAgentPlan, type AgentPlan, type AgentTool, type AgentAuditEvent } from "../../../../packages/agent/src";
+import { createWorkspaceResearchPlan, runAgentPlan, type AgentPlan, type AgentTool, type AgentAuditEvent } from "../../../../packages/agent/src";
 import type { PermissionGrant } from "../../../../packages/shared/src";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
 
 type Props = { files: SandboxFile[]; permissionEnabled: boolean; onAudit?: (event: string, detail: string) => void };
 type SearchInput = { query: string };
-type SearchOutput = { path: string; excerpt: string }[];
+type SearchOutput = { query: string; matches: { path: string; excerpt: string }[]; totalMatches: number };
+type SummaryInput = { queries: string[] };
+type SummaryOutput = { fileCount: number; searchedTerms: string[]; totalMatches: number; files: { path: string; matchedTerms: string[]; excerpts: string[] }[] };
 
 export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: Props) {
   const [goal, setGoal] = useState("");
@@ -18,27 +20,71 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
 
   const searchTool = useMemo<AgentTool<SearchInput, SearchOutput>>(() => ({
     id: "workspace.search",
-    description: "Search the local DevSpace workspace",
+    description: "Search the local DevSpace workspace for one topic",
     scope: "read_files",
     validate(input: unknown): input is SearchInput {
-      return !!input && typeof input === "object" && typeof (input as SearchInput).query === "string" && (input as SearchInput).query.trim().length > 0;
+      return !!input && typeof input === "object" &&
+        typeof (input as SearchInput).query === "string" &&
+        (input as SearchInput).query.trim().length > 0 &&
+        (input as SearchInput).query.length <= 120;
     },
     execute(input) {
       const query = input.query.toLowerCase();
-      return files.filter((file) => (file.path + "\n" + file.content).toLowerCase().includes(query))
-        .slice(0, 8).map((file) => ({ path: file.path, excerpt: file.content.slice(0, 500) }));
+      const matches = files.filter((file) => (file.path + "\n" + file.content).toLowerCase().includes(query));
+      return {
+        query: input.query,
+        totalMatches: matches.length,
+        matches: matches.slice(0, 8).map((file) => ({ path: file.path, excerpt: file.content.slice(0, 500) }))
+      };
     }
   }), [files]);
 
   const listTool = useMemo<AgentTool<Record<string, never>, { path: string; characters: number }[]>>(() => ({
     id: "workspace.list",
-    description: "List local workspace files",
+    description: "List local workspace files before targeted searches",
     scope: "read_files",
     validate(input: unknown): input is Record<string, never> {
       return !!input && typeof input === "object" && Object.keys(input).length === 0;
     },
     execute() {
       return files.map((file) => ({ path: file.path, characters: file.content.length }));
+    }
+  }), [files]);
+
+  const summarizeTool = useMemo<AgentTool<SummaryInput, SummaryOutput>>(() => ({
+    id: "workspace.summarize",
+    description: "Combine the results of the completed workspace searches",
+    scope: "read_files",
+    validate(input: unknown): input is SummaryInput {
+      return !!input && typeof input === "object" &&
+        Array.isArray((input as SummaryInput).queries) &&
+        (input as SummaryInput).queries.length <= 6 &&
+        (input as SummaryInput).queries.every((query) => typeof query === "string");
+    },
+    execute(input, context) {
+      const fileMap = new Map<string, { matchedTerms: Set<string>; excerpts: string[] }>();
+      let totalMatches = 0;
+      for (const [stepId, result] of context.results) {
+        if (!stepId.startsWith("search-") || result.status !== "completed") continue;
+        const output = result.output as SearchOutput;
+        totalMatches += output.totalMatches;
+        for (const match of output.matches) {
+          const current = fileMap.get(match.path) ?? { matchedTerms: new Set<string>(), excerpts: [] };
+          current.matchedTerms.add(output.query);
+          if (current.excerpts.length < 3) current.excerpts.push(match.excerpt);
+          fileMap.set(match.path, current);
+        }
+      }
+      return {
+        fileCount: files.length,
+        searchedTerms: input.queries,
+        totalMatches,
+        files: [...fileMap.entries()].map(([path, value]) => ({
+          path,
+          matchedTerms: [...value.matchedTerms],
+          excerpts: value.excerpts
+        })).sort((a, b) => b.matchedTerms.length - a.matchedTerms.length || a.path.localeCompare(b.path))
+      };
     }
   }), [files]);
 
@@ -51,18 +97,13 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
       setResult("Enter a goal or keywords for the local research agent.");
       return;
     }
-    const terms = [...new Set(goal.split(/[,;]|\band\b/gi).map((part) => part.trim()).filter((part) => part.length >= 2))].slice(0, 4);
-    const queries = terms.length ? terms : [goal.trim()];
-    const nextPlan: AgentPlan = {
-      id: String(Date.now()),
-      agentId: "research",
-      goal: goal.trim(),
-      createdAt: Date.now(),
-      steps: [
-        { id: "list-files", toolId: "workspace.list", input: {} },
-        ...queries.map((query, index) => ({ id: "search-" + (index + 1), toolId: "workspace.search", input: { query } }))
-      ]
-    };
+    let nextPlan: AgentPlan;
+    try {
+      nextPlan = createWorkspaceResearchPlan(goal);
+    } catch (error) {
+      setResult(error instanceof Error ? error.message : "Could not build a research plan.");
+      return;
+    }
     setPlan(nextPlan);
     setResult("");
     setAudit([]);
@@ -78,7 +119,7 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
     const grant: PermissionGrant = { scope: "read_files", granted: true, grantedAt: Date.now() };
     try {
       const events: AgentAuditEvent[] = [];
-      const results = await runAgentPlan(plan, [listTool, searchTool], {
+      const results = await runAgentPlan(plan, [listTool, searchTool, summarizeTool], {
         grants: [grant],
         signal: controller.signal,
         onAudit: (event) => {
@@ -99,7 +140,7 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
   return (
     <View style={styles.panel}>
       <Text style={styles.title}>LOCAL AGENT WORKFLOW</Text>
-      <Text style={styles.description}>Build and review a task plan before execution. This first agent has read-only access to files in this device's DevSpace workspace; it does not use the internet, change files, or control your phone.</Text>
+      <Text style={styles.description}>Build and review a multi-step plan: list files, search distinct goal terms, then combine matches into a report. It reads only this device's current workspace; no internet, file changes, or phone control.</Text>
       <TextInput value={goal} onChangeText={(value) => { setGoal(value); setPlan(null); }} placeholder="What should the research agent find?" style={styles.input} />
       <View style={styles.actions}>
         <TouchableOpacity style={[styles.button, (!permissionEnabled || busy) && styles.buttonDisabled]} disabled={!permissionEnabled || busy} onPress={preparePlan}>
@@ -118,8 +159,8 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
             <View key={step.id} style={styles.planStep}>
               <Text style={styles.stepNumber}>{index + 1}</Text>
               <View style={{ flex: 1 }}>
-                <Text style={styles.stepTitle}>{step.toolId === "workspace.list" ? "List project files" : "Search: " + String((step.input as SearchInput).query)}</Text>
-                <Text style={styles.stepDetail}>Read-only · requires workspace read permission</Text>
+                <Text style={styles.stepTitle}>{step.toolId === "workspace.list" ? "List project files" : step.toolId === "workspace.summarize" ? "Summarise search findings" : "Search: " + String((step.input as SearchInput).query)}</Text>
+                <Text style={styles.stepDetail}>Read-only · depends on earlier evidence where shown</Text>
               </View>
             </View>
           ))}
