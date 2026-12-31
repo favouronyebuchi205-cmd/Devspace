@@ -1,11 +1,12 @@
 const assert = require("node:assert/strict");
 const {
   runAgentPlan,
-  validateAgentPlan
-} = require("../.agent-build/index.js");
-const {
+  validateAgentPlan,
   createWorkspaceResearchPlan,
-  extractWorkspaceSearchTerms
+  extractWorkspaceSearchTerms,
+  createSpecialistPlan,
+  reviewDeveloperFile,
+  prepareExactTextReplacement
 } = require("../.agent-build/index.js");
 
 function run(name, fn) {
@@ -20,13 +21,13 @@ function run(name, fn) {
 
 const grant = [{ scope: "read_files", granted: true, grantedAt: 1 }];
 
-run("extracts useful distinct search terms without common filler words", () => {
+run("extracts distinct useful search terms", () => {
   assert.deepEqual(extractWorkspaceSearchTerms("How is chat history saved in the app?"), [
     "chat", "history", "saved", "app"
   ]);
 });
 
-run("builds a bounded multi-step plan with explicit dependencies", () => {
+run("builds a bounded research plan with explicit dependencies", () => {
   const plan = createWorkspaceResearchPlan("Find chat history and memory storage", 100);
   assert.equal(plan.steps[0].toolId, "workspace.list");
   assert.equal(plan.steps.at(-1).toolId, "workspace.summarize");
@@ -35,8 +36,10 @@ run("builds a bounded multi-step plan with explicit dependencies", () => {
   ]);
   assert.equal(validateAgentPlan(plan, []), null);
   assert.throws(() => createWorkspaceResearchPlan(" ", 100), /research goal/i);
-  const { createSpecialistPlan } = require("../.agent-build/index.js");
-  const developerPlan = createSpecialistPlan({
+});
+
+run("carries specialist dependencies and per-step confirmation", () => {
+  const plan = createSpecialistPlan({
     agentId: "developer",
     goal: "Prepare a reviewed source edit",
     steps: [
@@ -44,12 +47,11 @@ run("builds a bounded multi-step plan with explicit dependencies", () => {
       { toolId: "workspace.prepare-change", input: { search: "old", replacement: "new" }, dependsOn: ["developer-1"] }
     ]
   }, 200);
-  assert.deepEqual(developerPlan.steps[1].dependsOn, ["developer-1"]);
-  assert.equal(developerPlan.steps.every((step) => step.requiresConfirmation), true);
-
+  assert.deepEqual(plan.steps[1].dependsOn, ["developer-1"]);
+  assert.equal(plan.steps.every((step) => step.requiresConfirmation), true);
 });
 
-run("reviews source files with line-numbered findings without exposing credential values", () => {
+run("reviews source with line-numbered findings without retaining credential values", () => {
   const review = reviewDeveloperFile("src/app.ts", [
     "// TODO: replace temporary flow",
     "console.log('debug');",
@@ -67,12 +69,12 @@ run("reviews source files with line-numbered findings without exposing credentia
   assert.equal(review.limitations.length, 2);
 });
 
-run("prepares literal replacement proposals without regex interpolation or workspace writes", () => {
-  const original = "alpha async function verifyExecution() { beta\nalpha async function verifyExecution() { beta";
-  const proposal = prepareExactTextReplacement("src/example.ts", original, "async function verifyExecution() {", "gamma");
+run("prepares literal replacements without regex interpolation or mutation", () => {
+  const original = "alpha $& beta\nalpha $& beta";
+  const proposal = prepareExactTextReplacement("src/example.ts", original, "$&", "gamma");
   assert.equal(proposal.matches, 2);
   assert.equal(proposal.content, "alpha gamma beta\nalpha gamma beta");
-  assert.equal(original, "alpha async function verifyExecution() { beta\nalpha async function verifyExecution() { beta");
+  assert.equal(original, "alpha $& beta\nalpha $& beta");
   assert.throws(() => prepareExactTextReplacement("src/example.ts", original, "", "x"), /search text/i);
   assert.throws(() => prepareExactTextReplacement("src/example.ts", original, "missing", "x"), /not found/i);
   assert.throws(() => prepareExactTextReplacement("src/example.ts", original, "alpha", "x".repeat(6000)), /replacement text/i);
