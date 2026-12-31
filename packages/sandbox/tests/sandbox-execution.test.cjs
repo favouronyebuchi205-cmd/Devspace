@@ -48,4 +48,18 @@ run("adds a newline before closing the async execution function", () => {
   assert.match(document, /source \+ "\\n \}\)\(\)"/);
 });
 
+run("validates runner messages and rejects malformed or oversized payloads", () => {
+  const { parseSandboxRunnerMessage } = require("../.test-build/apps/mobile/src/control/sandboxExecution.js");
+  assert.deepEqual(parseSandboxRunnerMessage('{"type":"log","value":"ready"}'), {
+    type: "log",
+    value: "ready"
+  });
+  assert.equal(parseSandboxRunnerMessage("not-json"), null);
+  assert.equal(parseSandboxRunnerMessage('{"type":"unexpected","value":"x"}'), null);
+  assert.equal(parseSandboxRunnerMessage('{"type":"log","value":2}'), null);
+  assert.equal(parseSandboxRunnerMessage(" ".repeat(8193)), null);
+  const bounded = parseSandboxRunnerMessage(JSON.stringify({ type: "warn", value: "x".repeat(5000) }));
+  assert.equal(bounded.value.length, 4000);
+});
+
 process.stdout.write("All isolated runner document tests passed.\n");
