@@ -62,9 +62,10 @@ export function routeAssistantRequest(
 
   const intent = request.intent ?? inferBasicIntent(text);
   if (OFFLINE_INTENTS.has(intent)) {
-    return availability.offlineModelReady
-      ? { brain: "offline", reason: "local_device_action", fallback: "none" }
-      : { brain: "unavailable", reason: "offline_model_missing" };
+    // Deterministic phone commands are handled by the local action registry;
+    // they do not require loading a language model. The registry must still
+    // enforce the user's permission grant and per-action confirmation.
+    return { brain: "offline", reason: "local_device_action", fallback: "none" };
   }
 
   if (ONLINE_INTENTS.has(intent)) {
