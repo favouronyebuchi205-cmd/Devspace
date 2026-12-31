@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const {
   LocalSandbox,
+  suggestCopyPath,
   validateSandboxPath
 } = require("../.test-build/packages/sandbox/src/index.js");
 
@@ -70,6 +71,14 @@ run("prevents traversal, file/folder collisions, and moving a folder into itself
   assert.throws(() => workspace.createFolder("src/index.js"), /file already exists/i);
   assert.throws(() => workspace.moveFolder("src", "src/nested"), /inside itself/i);
   assert.throws(() => workspace.write("src/index.js/child.txt", "bad"), /file already exists/i);
+});
+
+run("suggests unique copy names without overwriting existing files", () => {
+  assert.equal(suggestCopyPath("src/index.js", ["src/index.js"]), "src/index-copy.js");
+  assert.equal(suggestCopyPath("src/index.js", ["src/index.js", "src/index-copy.js"]), "src/index-copy-2.js");
+  assert.equal(suggestCopyPath("README", ["README"]), "README-copy");
+  assert.equal(suggestCopyPath("src/.gitignore", ["src/.gitignore"]), "src/.gitignore-copy");
+  assert.throws(() => suggestCopyPath("../outside.js", []), /unsafe/i);
 });
 
 run("never overwrites files during move or copy", () => {
