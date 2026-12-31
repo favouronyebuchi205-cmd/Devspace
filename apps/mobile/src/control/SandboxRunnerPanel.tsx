@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
-import { preflightSandboxSource, type SandboxFile } from "../../../../packages/sandbox/src";
+import { DEFAULT_EXECUTION_POLICY, preflightSandboxSource, type SandboxFile } from "../../../../packages/sandbox/src";
 import { isHTMLPreviewPath, isRunnableSandboxPath, makeHTMLPreviewDocument } from "./htmlPreview";
 import { makeSandboxRunnerDocument, parseSandboxRunnerMessage } from "./sandboxExecution";
 
@@ -44,7 +44,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
     }
     if (!selected) return;
     const bytes = utf8Length(selected.content);
-    if (bytes > 32 * 1024) {
+    if (bytes > DEFAULT_EXECUTION_POLICY.maxSourceBytes) {
       setOutput(["Blocked: source exceeds the 32 KB runner limit."]);
       return;
     }
@@ -66,10 +66,10 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
     if (!isHTML) {
       executionTimeout.current = setTimeout(() => {
         setDocument("");
-        setOutput((current) => [...current, "Stopped: the 1-second execution window expired."] .slice(-40));
+        setOutput((current) => [...current, "Stopped: the " + DEFAULT_EXECUTION_POLICY.maxExecutionMs + " ms execution window expired."] .slice(-40));
         onAudit?.("Sandbox execution timed out", selected.path);
         executionTimeout.current = null;
-      }, 1_000);
+      }, DEFAULT_EXECUTION_POLICY.maxExecutionMs);
     }
   };
 
