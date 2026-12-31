@@ -74,9 +74,12 @@ export function makeHTMLPreviewDocument(source: string): string {
   const outerScript = [
     "<script>",
     "  const frame = document.getElementById('runner');",
+    "  const allowedTypes = ['log', 'warn', 'error'];",
     "  window.addEventListener('message', (event) => {",
     "    if (event.source !== frame.contentWindow || !event.data || typeof event.data !== 'object') return;",
-    "    if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(event.data));",
+    "    if (!allowedTypes.includes(event.data.type) || typeof event.data.value !== 'string') return;",
+    "    const payload = { type: event.data.type, value: event.data.value.slice(0, 4000) };",
+    "    if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(payload));",
     "  });",
     SCRIPT_END_TAG
   ].join("\n");
