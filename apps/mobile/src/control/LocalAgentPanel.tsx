@@ -1,10 +1,13 @@
-import React, { useMemo, useRef, useState } from "react";
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createWorkspaceResearchPlan, runAgentPlan, type AgentPlan, type AgentTool, type AgentAuditEvent } from "../../../../packages/agent/src";
 import type { PermissionGrant } from "../../../../packages/shared/src";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
 
 type Props = { files: SandboxFile[]; permissionEnabled: boolean; onAudit?: (event: string, detail: string) => void };
+type AgentRunRecord = { id: string; goal: string; status: "completed" | "partial" | "cancelled" | "failed"; createdAt: number; plan: AgentPlan; results: import("../../../../packages/agent/src").AgentStepResult[]; audit: AgentAuditEvent[]; error?: string };
+const AGENT_RUN_HISTORY_KEY = "sabi.local-agent.history.v1";
 type SearchInput = { query: string };
 type SearchOutput = { query: string; matches: { path: string; excerpt: string }[]; totalMatches: number };
 type SummaryInput = { queries: string[] };
@@ -16,6 +19,9 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState("");
   const [audit, setAudit] = useState<AgentAuditEvent[]>([]);
+  const [history, setHistory] = useState<AgentRunRecord[]>([]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const searchTool = useMemo<AgentTool<SearchInput, SearchOutput>>(() => ({
@@ -88,6 +94,44 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
     }
   }), [files]);
 
+  useEffect(() => {
+    let active = true;
+    void AsyncStorage.getItem(AGENT_RUN_HISTORY_KEY).then((raw) => {
+      if (!active) return;
+      if (raw) {
+        try {
+          const parsed: unknown = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            const safe = parsed.filter((item): item is AgentRunRecord =>
+              !!item && typeof item === "object" &&
+              typeof item.id === "string" &&
+              typeof item.goal === "string" &&
+              typeof item.createdAt === "number" &&
+              Array.isArray(item.results) &&
+              Array.isArray(item.audit) &&
+              !!item.plan && typeof item.plan === "object" &&
+              ["completed", "partial", "cancelled", "failed"].includes(item.status)
+            ).slice(0, 20);
+            setHistory(safe);
+          }
+        } catch {
+          setHistory([]);
+        }
+      }
+      setHistoryLoaded(true);
+    }).catch(() => {
+      if (active) setHistoryLoaded(true);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!historyLoaded) return;
+    void AsyncStorage.setItem(AGENT_RUN_HISTORY_KEY, JSON.stringify(history)).catch(() => {
+      setResult("Agent run completed, but its history could not be saved on this device.");
+    });
+  }, [history, historyLoaded]);
+
   const preparePlan = () => {
     if (!permissionEnabled) {
       setResult("Enable Read workspace files in Privacy & Permissions before preparing a local agent task.");
@@ -114,12 +158,14 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
     setBusy(true);
     setAudit([]);
     setResult("Executing the reviewed read-only plan…");
+    const startedAt = Date.now();
+    const runPlan = plan;
     const controller = new AbortController();
     abortRef.current = controller;
-    const grant: PermissionGrant = { scope: "read_files", granted: true, grantedAt: Date.now() };
+    const grant: PermissionGrant = { scope: "read_files", granted: true, grantedAt: startedAt };
+    const events: AgentAuditEvent[] = [];
     try {
-      const events: AgentAuditEvent[] = [];
-      const results = await runAgentPlan(plan, [listTool, searchTool, summarizeTool], {
+      const results = await runAgentPlan(runPlan, [listTool, searchTool, summarizeTool], {
         grants: [grant],
         signal: controller.signal,
         onAudit: (event) => {
@@ -129,12 +175,54 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
       });
       setAudit(events);
       setResult(JSON.stringify(results, null, 2));
+      const cancelled = results.some((item) => item.status === "cancelled");
+      const failed = results.some((item) => item.status === "failed" || item.status === "blocked" || item.status === "awaiting_confirmation");
+      const status: AgentRunRecord["status"] = cancelled ? "cancelled" : failed ? "partial" : "completed";
+      const record: AgentRunRecord = {
+        id: "run-" + startedAt.toString(36),
+        goal: runPlan.goal,
+        status,
+        createdAt: startedAt,
+        plan: runPlan,
+        results,
+        audit: events
+      };
+      setHistory((current) => [record, ...current].slice(0, 20));
+      onAudit?.("Agent run " + status, runPlan.id + " · " + results.length + " steps");
     } catch (error) {
-      setResult(error instanceof Error ? error.message : "Local agent run failed.");
+      const message = error instanceof Error ? error.message : "Local agent run failed.";
+      setResult(message);
+      const record: AgentRunRecord = {
+        id: "run-" + startedAt.toString(36),
+        goal: runPlan.goal,
+        status: "failed",
+        createdAt: startedAt,
+        plan: runPlan,
+        results: [],
+        audit: events,
+        error: message
+      };
+      setHistory((current) => [record, ...current].slice(0, 20));
     } finally {
       abortRef.current = null;
       setBusy(false);
     }
+  };
+
+  const openHistory = (record: AgentRunRecord) => {
+    setExpandedHistoryId((current) => current === record.id ? null : record.id);
+    setResult(record.error ?? JSON.stringify(record.results, null, 2));
+    setAudit(record.audit);
+  };
+
+  const clearHistory = () => {
+    Alert.alert("Clear agent run history?", "This removes saved local agent run records from this device.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Clear history", style: "destructive", onPress: () => {
+        setHistory([]);
+        setExpandedHistoryId(null);
+      } }
+    ]);
   };
 
   return (
@@ -173,6 +261,20 @@ export default function LocalAgentPanel({ files, permissionEnabled, onAudit }: P
           {audit.map((event) => <Text key={event.id} style={styles.auditLine}>{event.outcome.toUpperCase()} · {event.toolId} · {event.detail}</Text>)}
         </View>
       ) : null}
+      <View style={styles.historyHeader}>
+        <Text style={styles.auditTitle}>RECENT AGENT RUNS · {history.length}/20</Text>
+        {history.length ? <TouchableOpacity onPress={clearHistory}><Text style={styles.clearHistory}>Clear</Text></TouchableOpacity> : null}
+      </View>
+      {history.length ? history.slice(0, 5).map((record) => (
+        <TouchableOpacity key={record.id} onPress={() => openHistory(record)} style={styles.historyRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.historyGoal}>{record.goal}</Text>
+            <Text style={styles.historyMeta}>{record.status.toUpperCase()} · {new Date(record.createdAt).toLocaleString()}</Text>
+            {expandedHistoryId === record.id ? <Text style={styles.historyMeta}>{record.results.length} step result(s) · {record.audit.length} audit event(s)</Text> : null}
+          </View>
+          <Text style={styles.historyOpen}>{expandedHistoryId === record.id ? "OPEN" : "VIEW"}</Text>
+        </TouchableOpacity>
+      )) : <Text style={styles.stepDetail}>Agent runs will be saved locally here.</Text>
     </View>
   );
 }
@@ -199,5 +301,11 @@ const styles = StyleSheet.create({
   output: { color: "#30425A", fontSize: 9, lineHeight: 14, marginTop: 9, fontFamily: "monospace" },
   audit: { borderTopWidth: 1, borderTopColor: "#E5EAF0", marginTop: 9, paddingTop: 8 },
   auditTitle: { color: "#8793A5", fontSize: 8, fontWeight: "800" },
-  auditLine: { color: "#52647C", fontSize: 8, lineHeight: 13, marginTop: 4 }
+  auditLine: { color: "#52647C", fontSize: 8, lineHeight: 13, marginTop: 4 },
+  historyHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: "#E5EAF0", marginTop: 10, paddingTop: 8 },
+  clearHistory: { color: "#A04B4B", fontSize: 8, fontWeight: "800" },
+  historyRow: { flexDirection: "row", alignItems: "center", gap: 8, borderBottomWidth: 1, borderBottomColor: "#E8EDF3", paddingVertical: 8 },
+  historyGoal: { color: "#40516A", fontSize: 9, fontWeight: "700" },
+  historyMeta: { color: "#8996A8", fontSize: 8, marginTop: 3 },
+  historyOpen: { color: "#5375A4", fontSize: 8, fontWeight: "800" }
 });
