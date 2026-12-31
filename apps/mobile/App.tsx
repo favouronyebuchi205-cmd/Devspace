@@ -403,7 +403,6 @@ export default function App() {
     if (!selectedSavedFile) return;
     setDraft(selectedSavedFile.content);
     setEditorHistory(createEditorHistory());
-    setEditorHistory(createEditorHistory());
     setNotice("Unsaved changes discarded.");
   };
 
