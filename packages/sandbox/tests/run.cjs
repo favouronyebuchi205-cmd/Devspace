@@ -3,11 +3,12 @@ const fs = require("node:fs");
 
 try {
   execSync(
-    "tsc --target ES2022 --module commonjs --moduleResolution node --strict --skipLibCheck --outDir .test-build src/index.ts ../../apps/mobile/src/storage/workspaceStorage.ts ../../apps/mobile/src/editor/editorUtils.ts",
+    "tsc --target ES2022 --module commonjs --moduleResolution node --strict --skipLibCheck --outDir .test-build src/index.ts ../../apps/mobile/src/storage/workspaceStorage.ts ../../apps/mobile/src/editor/editorUtils.ts ../../apps/mobile/src/control/htmlPreview.ts",
     { stdio: "inherit" }
   );
   execSync("node tests/local-sandbox.test.cjs", { stdio: "inherit" });
   execSync("node tests/editor-utils.test.cjs", { stdio: "inherit" });
+  execSync("node tests/html-preview.test.cjs", { stdio: "inherit" });
 } finally {
   fs.rmSync(".test-build", { recursive: true, force: true });
 }
