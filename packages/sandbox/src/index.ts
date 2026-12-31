@@ -26,6 +26,26 @@ export const DEFAULT_SANDBOX_LIMITS: SandboxLimits = {
   ]
 };
 
+/** Return a non-colliding sibling path for a file copy. */
+export function suggestCopyPath(path: string, existingPaths: readonly string[]): string {
+  if (!validateSandboxPath(path)) throw new Error("Invalid or unsafe file path.");
+  const existing = new Set(existingPaths);
+  const slash = path.lastIndexOf("/");
+  const directory = slash >= 0 ? path.slice(0, slash + 1) : "";
+  const filename = slash >= 0 ? path.slice(slash + 1) : path;
+  const dot = filename.lastIndexOf(".");
+  const hasExtension = dot > 0;
+  const stem = hasExtension ? filename.slice(0, dot) : filename;
+  const extension = hasExtension ? filename.slice(dot) : "";
+  let candidate = directory + stem + "-copy" + extension;
+  let suffix = 2;
+  while (existing.has(candidate)) {
+    candidate = directory + stem + "-copy-" + suffix + extension;
+    suffix += 1;
+  }
+  return candidate;
+}
+
 export function validateSandboxPath(path: string): boolean {
   if (!path || path.length > 240 || path.includes("\\") || path.startsWith("/") || path.includes("\0")) return false;
   if (/[<>:"|?*\u0000-\u001f]/.test(path)) return false;
