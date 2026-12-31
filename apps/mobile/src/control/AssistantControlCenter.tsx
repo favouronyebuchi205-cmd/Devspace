@@ -3,6 +3,7 @@ import { Alert, Linking, Platform, StyleSheet, Text, TextInput, TouchableOpacity
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
 import type { PermissionScope } from "../../../../packages/shared/src";
+import { SPECIALIST_AGENTS, type SpecialistAgentId } from "../../../../packages/agent/src";
 import { capabilityStateLabel, getNativeCapabilities } from "../native/capabilities";
 import ScreenCapturePanel from "./ScreenCapturePanel";
 import DeviceControlPanel from "./DeviceControlPanel";
@@ -33,6 +34,26 @@ const PERMISSIONS: { scope: PermissionScope; label: string; detail: string }[] =
 ];
 
 const STORAGE = "sabi.control-center.v1";
+
+const SPECIALIST_STATUS: Record<SpecialistAgentId, { state: string; detail: string }> = {
+  research: {
+    state: "LOCAL ONLY",
+    detail: "The local workspace researcher is available. Live sourced web research still needs a connected search provider."
+  },
+  developer: {
+    state: "AVAILABLE",
+    detail: "Can inspect one workspace file and prepare exact replacements as pending proposals. Applying still needs write permission and approval."
+  },
+  "device-assistant": {
+    state: "LIMITED",
+    detail: "Approved settings, dialer and SMS entry points are available. Direct calling, sending messages, contact lookup and arbitrary app control are not enabled."
+  },
+  memory: {
+    state: "LOCAL NOTES",
+    detail: "Local memory notes can be saved, searched and removed. Structured automatic memory organization is still incomplete."
+  }
+};
+
 const AGENTS = [
   { id: "general", name: "General assistant", description: "Everyday offline help and conversation." },
   { id: "research", name: "Research analyst", description: "Organises local notes and explains what can be established offline." },
@@ -187,6 +208,16 @@ export default function AssistantControlCenter({ files, onApplyProposal, onModeC
       <Text style={styles.description}>Local controls are stored on this phone. Permissions can be revoked at any time. Sensitive actions always ask for confirmation.</Text>
 
       <Text style={styles.section}>SPECIALISED AGENTS</Text>
+      {SPECIALIST_AGENTS.map((agent) => (
+        <View key={agent.id} style={styles.capabilityCard}>
+          <View style={styles.capabilityHeader}>
+            <Text style={styles.capabilityTitle}>{agent.name}</Text>
+            <Text style={styles.capabilityState}>{SPECIALIST_STATUS[agent.id].state}</Text>
+          </View>
+          <Text style={styles.optionDetail}>{agent.purpose}</Text>
+          <Text style={styles.optionDetail}>{SPECIALIST_STATUS[agent.id].detail}</Text>
+        </View>
+      ))}
       <LocalAgentPanel files={files} permissionEnabled={!!grants.read_files} onAudit={record} />
       <SpecialistAgentPanel files={files} onCreateProposal={createProposalFromAgent} onAudit={record} />
       {AGENTS.map((agent) => (
