@@ -67,6 +67,17 @@ run("reviews source files with line-numbered findings without exposing credentia
   assert.equal(review.limitations.length, 2);
 });
 
+run("prepares literal replacement proposals without regex interpolation or workspace writes", () => {
+  const original = "alpha async function verifyExecution() { beta\nalpha async function verifyExecution() { beta";
+  const proposal = prepareExactTextReplacement("src/example.ts", original, "async function verifyExecution() {", "gamma");
+  assert.equal(proposal.matches, 2);
+  assert.equal(proposal.content, "alpha gamma beta\nalpha gamma beta");
+  assert.equal(original, "alpha async function verifyExecution() { beta\nalpha async function verifyExecution() { beta");
+  assert.throws(() => prepareExactTextReplacement("src/example.ts", original, "", "x"), /search text/i);
+  assert.throws(() => prepareExactTextReplacement("src/example.ts", original, "missing", "x"), /not found/i);
+  assert.throws(() => prepareExactTextReplacement("src/example.ts", original, "alpha", "x".repeat(6000)), /replacement text/i);
+});
+
 async function verifyExecution() {
   const plan = {
     id: "dependency-test",
