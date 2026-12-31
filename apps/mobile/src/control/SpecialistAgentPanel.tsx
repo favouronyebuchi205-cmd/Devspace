@@ -2,10 +2,12 @@ import React, { useMemo, useState } from "react";
 import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import {
   createSpecialistPlan,
+  reviewDeveloperFile,
   runAgentPlan,
   type AgentAuditEvent,
   type AgentPlan,
-  type AgentTool
+  type AgentTool,
+  type DeveloperFileReview
 } from "../../../../packages/agent/src";
 import type { PermissionGrant } from "../../../../packages/shared/src";
 import type { SandboxFile } from "../../../../packages/sandbox/src";
@@ -19,6 +21,7 @@ type Props = {
 type InspectInput = { path: string };
 type FileSnapshot = { path: string; content: string; characters: number; lines: number };
 type PrepareInput = { search: string; replacement: string };
+type ReviewInput = Record<string, never>;
 type DeveloperChange = {
   path: string;
   content: string;
@@ -28,6 +31,7 @@ type DeveloperChange = {
 };
 
 export default function SpecialistAgentPanel({ files, onCreateProposal, onAudit }: Props) {
+  const [mode, setMode] = useState<"review" | "replace">("review");
   const [goal, setGoal] = useState("");
   const [targetPath, setTargetPath] = useState("");
   const [searchText, setSearchText] = useState("");
@@ -36,6 +40,7 @@ export default function SpecialistAgentPanel({ files, onCreateProposal, onAudit 
   const [busy, setBusy] = useState(false);
   const [output, setOutput] = useState("");
   const [proposal, setProposal] = useState<DeveloperChange | null>(null);
+  const [reviewReport, setReviewReport] = useState<DeveloperFileReview | null>(null);
   const [events, setEvents] = useState<AgentAuditEvent[]>([]);
 
   const tools = useMemo<AgentTool[]>(() => [
@@ -60,6 +65,21 @@ export default function SpecialistAgentPanel({ files, onCreateProposal, onAudit 
           characters: file.content.length,
           lines: file.content.length ? file.content.split("\n").length : 1
         } satisfies FileSnapshot;
+      }
+    },
+    {
+      id: "workspace.review",
+      description: "Run bounded local source-pattern checks on the inspected file",
+      scope: "read_files",
+      sensitive: true,
+      validate(input: unknown): input is ReviewInput {
+        return !!input && typeof input === "object" && Object.keys(input).length === 0;
+      },
+      execute(_input, context) {
+        const inspection = context.results.get("developer-1");
+        if (!inspection || inspection.status !== "completed") throw new Error("The source file must be inspected before review.");
+        const file = inspection.output as FileSnapshot;
+        return reviewDeveloperFile(file.path, file.content);
       }
     },
     {
@@ -105,28 +125,36 @@ export default function SpecialistAgentPanel({ files, onCreateProposal, onAudit 
   const prepare = () => {
     const taskGoal = goal.trim();
     const path = targetPath.trim();
-    if (!taskGoal || !path || !searchText) {
-      setOutput("Enter the task, target file path, and exact text to find. The replacement may be empty.");
+    if (!taskGoal || !path || (mode === "replace" && !searchText)) {
+      setOutput(mode === "review"
+        ? "Enter a task and a target file path."
+        : "Enter the task, target file path, and exact text to find. The replacement may be empty.");
       setProposal(null);
+      setReviewReport(null);
       return;
     }
     try {
-      const next = createSpecialistPlan({
-        agentId: "developer",
-        goal: taskGoal,
-        steps: [
-          { toolId: "workspace.inspect", input: { path } },
-          {
-            toolId: "workspace.prepare-change",
-            input: { search: searchText, replacement: replacementText },
-            dependsOn: ["developer-1"]
-          }
-        ]
-      });
+      const steps = mode === "review"
+        ? [
+            { toolId: "workspace.inspect", input: { path } },
+            { toolId: "workspace.review", input: {}, dependsOn: ["developer-1"] }
+          ]
+        : [
+            { toolId: "workspace.inspect", input: { path } },
+            {
+              toolId: "workspace.prepare-change",
+              input: { search: searchText, replacement: replacementText },
+              dependsOn: ["developer-1"]
+            }
+          ];
+      const next = createSpecialistPlan({ agentId: "developer", goal: taskGoal, steps });
       setPlan(next);
       setProposal(null);
+      setReviewReport(null);
       setEvents([]);
-      setOutput("Review the two-step plan. The agent will inspect the selected file, prepare the exact replacement, and leave the workspace untouched.");
+      setOutput(mode === "review"
+        ? "Review the two-step plan. It will inspect the selected source and return line-numbered heuristic findings without writing."
+        : "Review the two-step plan. It will inspect the selected file and prepare the exact replacement while leaving the workspace untouched.");
     } catch (error) {
       setPlan(null);
       setOutput(error instanceof Error ? error.message : "Could not prepare the developer task.");
@@ -137,7 +165,9 @@ export default function SpecialistAgentPanel({ files, onCreateProposal, onAudit 
     if (!plan || busy) return;
     Alert.alert(
       "Approve developer inspection?",
-      "SABI will read " + targetPath.trim() + " and prepare the exact text replacement shown in your request. It will not write to the workspace.",
+      "SABI will read " + targetPath.trim() + (mode === "review"
+        ? " and run local source-pattern checks."
+        : " and prepare the exact text replacement shown in your request.") + " It will not write to the workspace.",
       [
         { text: "Cancel", style: "cancel" },
         { text: "Allow once", onPress: () => { void run(); } }
@@ -149,7 +179,8 @@ export default function SpecialistAgentPanel({ files, onCreateProposal, onAudit 
     if (!plan || busy) return;
     setBusy(true);
     setProposal(null);
-    setOutput("Inspecting source and preparing the proposed change…");
+    setReviewReport(null);
+    setOutput(mode === "review" ? "Inspecting source and reviewing local patterns…" : "Inspecting source and preparing the proposed change…");
     const audit: AgentAuditEvent[] = [];
     const grant: PermissionGrant = { scope: "read_files", granted: true, grantedAt: Date.now() };
     try {
@@ -164,8 +195,13 @@ export default function SpecialistAgentPanel({ files, onCreateProposal, onAudit 
       setEvents(audit);
       const finalStep = results.find((item) => item.stepId === "developer-2");
       if (finalStep?.status === "completed") {
-        setProposal(finalStep.output as DeveloperChange);
-        setOutput("The proposed change is ready. Nothing has been written. Review the original and proposed excerpts, then approve or discard it.");
+        if (mode === "review") {
+          setReviewReport(finalStep.output as DeveloperFileReview);
+          setOutput("Source review complete. Findings are heuristic and should be checked by a developer.");
+        } else {
+          setProposal(finalStep.output as DeveloperChange);
+          setOutput("The proposed change is ready. Nothing has been written. Review the excerpts, then submit it for approval.");
+        }
       } else {
         setOutput(JSON.stringify(results, null, 2));
       }
@@ -204,16 +240,29 @@ export default function SpecialistAgentPanel({ files, onCreateProposal, onAudit 
     <View style={styles.panel}>
       <Text style={styles.eyebrow}>SPECIALIST EXECUTION · APPROVAL GATED</Text>
       <Text style={styles.title}>Developer specialist</Text>
-      <Text style={styles.description}>Builds a two-step plan to inspect one local file and prepare an exact text replacement. The agent does not invent code or write files. You review the prepared full-file change and approve it separately before the app applies it.</Text>
+      <Text style={styles.description}>Inspect a local source file and either run bounded quality heuristics or prepare an exact text replacement as a pending proposal. Review and write approval remain separate.</Text>
+
+      <View style={styles.modeRow}>
+        <TouchableOpacity onPress={() => { setMode("review"); setPlan(null); setProposal(null); setReviewReport(null); }} style={[styles.modeButton, mode === "review" && styles.modeSelected]}>
+          <Text style={[styles.modeText, mode === "review" && styles.modeTextSelected]}>Review source</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => { setMode("replace"); setPlan(null); setProposal(null); setReviewReport(null); }} style={[styles.modeButton, mode === "replace" && styles.modeSelected]}>
+          <Text style={[styles.modeText, mode === "replace" && styles.modeTextSelected]}>Prepare change</Text>
+        </TouchableOpacity>
+      </View>
 
       <Text style={styles.fieldLabel}>Task</Text>
-      <TextInput value={goal} onChangeText={(value) => { setGoal(value); setPlan(null); setProposal(null); }} multiline placeholder="Example: update the old API route in this file" style={styles.input} />
+      <TextInput value={goal} onChangeText={(value) => { setGoal(value); setPlan(null); setProposal(null); setReviewReport(null); }} multiline placeholder={mode === "review" ? "Example: review this file for debugging leftovers" : "Example: update the old API route in this file"} style={styles.input} />
       <Text style={styles.fieldLabel}>Target file</Text>
-      <TextInput value={targetPath} onChangeText={(value) => { setTargetPath(value); setPlan(null); setProposal(null); }} placeholder="src/App.tsx" autoCapitalize="none" style={styles.input} />
-      <Text style={styles.fieldLabel}>Exact text to find</Text>
-      <TextInput value={searchText} onChangeText={(value) => { setSearchText(value); setPlan(null); setProposal(null); }} multiline placeholder="Paste the exact existing text…" style={styles.input} />
-      <Text style={styles.fieldLabel}>Replace with</Text>
-      <TextInput value={replacementText} onChangeText={(value) => { setReplacementText(value); setPlan(null); setProposal(null); }} multiline placeholder="Paste the replacement text…" style={styles.input} />
+      <TextInput value={targetPath} onChangeText={(value) => { setTargetPath(value); setPlan(null); setProposal(null); setReviewReport(null); }} placeholder="src/App.tsx" autoCapitalize="none" style={styles.input} />
+      {mode === "replace" ? (
+        <>
+          <Text style={styles.fieldLabel}>Exact text to find</Text>
+          <TextInput value={searchText} onChangeText={(value) => { setSearchText(value); setPlan(null); setProposal(null); }} multiline placeholder="Paste the exact existing text…" style={styles.input} />
+          <Text style={styles.fieldLabel}>Replace with</Text>
+          <TextInput value={replacementText} onChangeText={(value) => { setReplacementText(value); setPlan(null); setProposal(null); }} multiline placeholder="Paste the replacement text…" style={styles.input} />
+        </>
+      ) : null}
 
       <View style={styles.actions}>
         <TouchableOpacity onPress={prepare} disabled={busy} style={[styles.button, busy && styles.disabled]}>
@@ -229,8 +278,24 @@ export default function SpecialistAgentPanel({ files, onCreateProposal, onAudit 
           <Text style={styles.previewTitle}>REVIEWABLE PLAN · {plan.steps.length} STEPS</Text>
           <Text style={styles.goal}>{plan.goal}</Text>
           {plan.steps.map((step, index) => (
-            <Text key={step.id} style={styles.step}>{index + 1}. {step.toolId === "workspace.inspect" ? "Inspect " + targetPath.trim() : "Prepare exact replacement" } · one-time approval required</Text>
+            <Text key={step.id} style={styles.step}>
+              {index + 1}. {step.toolId === "workspace.inspect" ? "Inspect " + targetPath.trim() : mode === "review" ? "Review source patterns and report findings" : "Prepare exact replacement"} · one-time approval required
+            </Text>
           ))}
+        </View>
+      ) : null}
+
+      {reviewReport ? (
+        <View style={styles.proposal}>
+          <Text style={styles.previewTitle}>LOCAL SOURCE REVIEW</Text>
+          <Text style={styles.goal}>{reviewReport.path} · {reviewReport.language} · {reviewReport.lines} lines · {reviewReport.characters} characters</Text>
+          <Text style={styles.sectionLabel}>{reviewReport.findings.length} FINDINGS</Text>
+          {reviewReport.findings.length ? reviewReport.findings.map((finding, index) => (
+            <Text key={finding.code + "-" + finding.line + "-" + index} style={styles.finding}>
+              {finding.severity.toUpperCase()} · Line {finding.line} · {finding.message}
+            </Text>
+          )) : <Text style={styles.description}>No supported text-pattern findings were detected.</Text>}
+          {reviewReport.limitations.map((limitation) => <Text key={limitation} style={styles.limit}>{limitation}</Text>)}
         </View>
       ) : null}
 
@@ -261,6 +326,11 @@ const styles = StyleSheet.create({
   eyebrow: { color: "#5577A5", fontSize: 9, fontWeight: "800", letterSpacing: 1.1 },
   title: { color: "#172B4D", fontSize: 17, fontWeight: "800", marginTop: 5 },
   description: { color: "#748197", fontSize: 10, lineHeight: 16, marginTop: 6 },
+  modeRow: { flexDirection: "row", gap: 7, marginTop: 10 },
+  modeButton: { borderWidth: 1, borderColor: "#E2E8EF", borderRadius: 8, paddingVertical: 8, paddingHorizontal: 11 },
+  modeSelected: { borderColor: "#203B60", backgroundColor: "#EEF3FA" },
+  modeText: { color: "#718096", fontSize: 9, fontWeight: "700" },
+  modeTextSelected: { color: "#203B60" },
   fieldLabel: { color: "#52647C", fontSize: 9, fontWeight: "800", marginTop: 9 },
   input: { minHeight: 38, borderWidth: 1, borderColor: "#E2E8EF", borderRadius: 9, padding: 9, color: "#30425A", fontSize: 10, textAlignVertical: "top", marginTop: 4 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 7, marginTop: 9 },
@@ -274,6 +344,8 @@ const styles = StyleSheet.create({
   proposal: { borderWidth: 1, borderColor: "#D9E7DD", borderRadius: 9, padding: 10, marginTop: 10 },
   sectionLabel: { color: "#7C8A9D", fontSize: 8, fontWeight: "800", marginTop: 9 },
   code: { color: "#33465F", backgroundColor: "#F7F9FC", borderRadius: 7, padding: 9, fontSize: 9, lineHeight: 14, marginTop: 4 },
+  finding: { color: "#40516A", fontSize: 9, lineHeight: 14, marginTop: 6 },
+  limit: { color: "#8B98A8", fontSize: 8, lineHeight: 12, marginTop: 6 },
   approveButton: { backgroundColor: "#2D6A4F", padding: 11, borderRadius: 9 },
   discardButton: { backgroundColor: "#F8EEEE", padding: 11, borderRadius: 9 },
   discardText: { color: "#A04B4B", fontSize: 9, fontWeight: "800" },
