@@ -52,7 +52,7 @@ export function makeSandboxRunnerDocument(source: string): string {
     "    error: (...values) => postResult('error', values.map(String).join(' '))",
     "  };",
     "  try {",
-    '    const run = new Function("console", "postResult", "return (async () => { " + source + "\\n })()");',
+    "    const run = new Function(\"console\", \"postResult\", \"return (async () => { \" + source + String.fromCharCode(10) + \" })()\");",
     "    Promise.resolve(run(safeConsole, postResult))",
     "      .then((value) => postResult('done', value === undefined ? 'Execution finished.' : value))",
     "      .catch((error) => postResult('error', error && error.message ? error.message : error));",
