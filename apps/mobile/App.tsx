@@ -14,6 +14,7 @@ import WorkspaceManagerPanel from "./src/control/WorkspaceManagerPanel";
 import { addMemory as addLocalMemory, normalizeMemories, removeMemory } from "./src/memory/localMemory";
 import MemorySpecialistPanel from "./src/control/MemorySpecialistPanel";
 import { detectEditorLanguage, findTextMatch, getEditorMetrics, getLineStartOffset, replaceAllLiteral } from "./src/editor/editorUtils";
+import { createEditorHistory, recordEditorChange, undoEditorChange, redoEditorChange, type EditorHistory } from "./src/editor/editorHistory";
 
 const STORAGE_KEY = "devspace.workspace.v1";
 const CHAT_KEY = "sabi.chat-history.v1";
@@ -47,7 +48,31 @@ export default function App() {
   const [replaceText, setReplaceText] = useState("");
   const [goToLine, setGoToLine] = useState("");
   const [editorSelection, setEditorSelection] = useState({ start: 0, end: 0 });
+  const [editorHistory, setEditorHistory] = useState<EditorHistory>(createEditorHistory());
   const editorRef = useRef<TextInput>(null);
+
+  const updateEditorDraft = (next: string) => {
+    setEditorHistory((current) => recordEditorChange(current, draft, next));
+    setDraft(next);
+  };
+
+  const undoEditor = () => {
+    const result = undoEditorChange(editorHistory, draft);
+    if (result.value === null) return;
+    setEditorHistory(result.history);
+    setDraft(result.value);
+    setNotice("Last editor change undone.");
+    editorRef.current?.focus();
+  };
+
+  const redoEditor = () => {
+    const result = redoEditorChange(editorHistory, draft);
+    if (result.value === null) return;
+    setEditorHistory(result.history);
+    setDraft(result.value);
+    setNotice("Editor change restored.");
+    editorRef.current?.focus();
+  };
   const [agentMode, setAgentMode] = useState("general");
   const [screenContext, setScreenContext] = useState("");
   const selectedSavedFile = files.find((file) => file.path === selectedPath);
@@ -199,6 +224,7 @@ export default function App() {
   const selectFile = (file: SandboxFile) => {
     setSelectedPath(file.path);
     setDraft(file.content);
+    setEditorHistory(createEditorHistory());
     setEditorSelection({ start: 0, end: 0 });
     setNotice("Editing " + file.path);
   };
@@ -234,7 +260,7 @@ export default function App() {
       setNotice("No matches found in " + selectedPath + ".");
       return;
     }
-    setDraft(result.content);
+    updateEditorDraft(result.content);
     setNotice("Replaced " + result.matches + " occurrence" + (result.matches === 1 ? "" : "s") + " in the unsaved draft. Save to keep the changes.");
   };
 
@@ -269,7 +295,7 @@ export default function App() {
   const indentCurrentLine = () => {
     const lineStart = draft.lastIndexOf("\n", Math.max(0, editorSelection.start - 1)) + 1;
     const nextDraft = draft.slice(0, lineStart) + "  " + draft.slice(lineStart);
-    setDraft(nextDraft);
+    updateEditorDraft(nextDraft);
     setEditorSelection({
       start: editorSelection.start + 2,
       end: editorSelection.end + 2
@@ -373,6 +399,7 @@ export default function App() {
   const discardDraft = () => {
     if (!selectedSavedFile) return;
     setDraft(selectedSavedFile.content);
+    setEditorHistory(createEditorHistory());
     setNotice("Unsaved changes discarded.");
   };
 
@@ -691,6 +718,8 @@ export default function App() {
             <View style={{ flex: 1 }}><Text style={styles.editorTitle}>{selectedPath}</Text><Text style={[styles.editorSub, isDraftDirty && styles.editorDirty]}>{isDraftDirty ? "UNSAVED CHANGES" : "SAVED DRAFT"} · {draft.length} {editorLanguage.toUpperCase()} · {editorMetrics.lines} LINES · {editorMetrics.characters} CHARS · {editorMetrics.words} WORDS</Text></View>
             <View style={styles.actions}>
               {isDraftDirty ? <TouchableOpacity onPress={discardDraft} style={styles.smallButton}><Text style={styles.smallButtonText}>Discard</Text></TouchableOpacity> : null}
+              <TouchableOpacity onPress={undoEditor} disabled={editorHistory.past.length === 0} style={[styles.smallButton, editorHistory.past.length === 0 && styles.disabledButton]}><Text style={styles.smallButtonText}>Undo</Text></TouchableOpacity>
+              <TouchableOpacity onPress={redoEditor} disabled={editorHistory.future.length === 0} style={[styles.smallButton, editorHistory.future.length === 0 && styles.disabledButton]}><Text style={styles.smallButtonText}>Redo</Text></TouchableOpacity>
               <TouchableOpacity onPress={duplicateSelectedFile} style={styles.smallButton}><Text style={styles.smallButtonText}>Copy</Text></TouchableOpacity>
               <TouchableOpacity onPress={deleteFile} style={styles.deleteButton}><Text style={styles.deleteText}>Delete</Text></TouchableOpacity>
               <TouchableOpacity onPress={saveFile} style={styles.saveButton}><Text style={styles.saveText}>Save</Text></TouchableOpacity>
@@ -717,7 +746,7 @@ export default function App() {
           <TextInput
             ref={editorRef}
             value={draft}
-            onChangeText={setDraft}
+            onChangeText={updateEditorDraft}
             selection={editorSelection}
             onSelectionChange={({ nativeEvent }) => setEditorSelection(nativeEvent.selection)}
             multiline
@@ -803,6 +832,7 @@ const styles = StyleSheet.create({
   deleteText: { color: "#A04B4B", fontSize: 10, fontWeight: "700" },
   saveButton: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 8, backgroundColor: "#203B60" },
   saveText: { color: "#FFFFFF", fontSize: 10, fontWeight: "700" },
+  disabledButton: { opacity: 0.35 },
   codeInput: { minHeight: 180, backgroundColor: "#F7F9FC", borderRadius: 10, padding: 12, color: "#30425A", fontSize: 12, lineHeight: 19, fontFamily: "monospace" },
   notice: { color: "#8793A5", fontSize: 9, marginTop: 9 },
   featureCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 15, padding: 15, marginTop: 4, marginBottom: 15 },
