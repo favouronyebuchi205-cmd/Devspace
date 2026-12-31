@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Alert, AppState, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { LocalSandbox, SandboxFile, SandboxFolder } from "../../packages/sandbox/src";
+import { LocalSandbox, SandboxFile, SandboxFolder, suggestCopyPath } from "../../packages/sandbox/src";
 import { ChatMessage } from "../../packages/shared/src";
 import OfflineAISection from "./src/ai/OfflineAISection";
 import "./src/ai/backgroundVoiceTask";
@@ -386,8 +386,7 @@ export default function App() {
     if (isDraftDirty) { setNotice("Save or discard your unsaved edits before copying this file."); return; }
     const current = workspace.read(selectedPath);
     if (!current) return;
-    const dot = selectedPath.lastIndexOf(".");
-    const nextPath = (dot > 0 ? selectedPath.slice(0, dot) : selectedPath) + "-copy" + (dot > 0 ? selectedPath.slice(dot) : ".txt");
+    const nextPath = suggestCopyPath(selectedPath, files.map((file) => file.path));
     try {
       const copy = workspace.copy(selectedPath, nextPath);
       if (!copy) throw new Error("The selected file no longer exists.");
