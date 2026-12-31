@@ -61,6 +61,7 @@ export interface AgentTool<I = unknown, O = unknown> {
 export interface AgentExecutionContext {
   readonly signal?: AbortSignal;
   readonly now: () => number;
+  readonly results: ReadonlyMap<string, AgentStepResult>;
   readonly log: (event: AgentAuditEvent) => void;
 }
 
@@ -77,6 +78,7 @@ export interface AgentStep {
   id: string;
   toolId: string;
   input: unknown;
+  dependsOn?: readonly string[];
   requiresConfirmation?: boolean;
 }
 
@@ -91,7 +93,7 @@ export interface AgentPlan {
 export type AgentStepResult =
   | { stepId: string; status: "completed"; output: unknown }
   | { stepId: string; status: "awaiting_confirmation"; reason: "confirmation_required" }
-  | { stepId: string; status: "blocked"; reason: "permission_missing" | "unknown_tool" | "invalid_input" | "invalid_plan" }
+  | { stepId: string; status: "blocked"; reason: "permission_missing" | "unknown_tool" | "invalid_input" | "invalid_plan" | "dependency_failed" }
   | { stepId: string; status: "failed"; error: string }
   | { stepId: string; status: "cancelled" };
 
@@ -116,6 +118,15 @@ export function validateAgentPlan(plan: AgentPlan, tools: readonly AgentTool[]):
     if (!step || typeof step !== "object" || typeof step.id !== "string" || typeof step.toolId !== "string" || !step.id.trim() || !step.toolId.trim()) return "Every plan step needs an id and tool id.";
     if (step.id.length > 128 || step.toolId.length > 128) return "Plan step identifiers exceed the allowed size.";
     if (stepIds.has(step.id)) return "Plan step ids must be unique.";
+    const dependencies = step.dependsOn ?? [];
+    if (!Array.isArray(dependencies) || dependencies.length > 50) return "Step dependencies must be a bounded list.";
+    const dependencyIds = new Set<string>();
+    for (const dependencyId of dependencies) {
+      if (typeof dependencyId !== "string" || !dependencyId.trim() || dependencyId === step.id) return "Step dependencies must reference earlier step ids.";
+      if (dependencyIds.has(dependencyId)) return "A step cannot depend on the same step more than once.";
+      if (!stepIds.has(dependencyId)) return "Step dependencies must reference earlier steps in the plan.";
+      dependencyIds.add(dependencyId);
+    }
     stepIds.add(step.id);
   }
   if (!Array.isArray(tools)) return "A valid tool registry is required.";
@@ -152,16 +163,37 @@ export async function runAgentPlan(
   const registry = new Map(tools.map((tool) => [tool.id, tool]));
   const confirmed = new Set(options.confirmedStepIds ?? []);
   const results: AgentStepResult[] = [];
+  const resultsById = new Map<string, AgentStepResult>();
+  const recordResult = (result: AgentStepResult) => {
+    results.push(result);
+    resultsById.set(result.stepId, result);
+  };
 
   for (const step of plan.steps) {
     if (options.signal?.aborted) {
-      results.push({ stepId: step.id, status: "cancelled" });
+      recordResult({ stepId: step.id, status: "cancelled" });
+      continue;
+    }
+
+    const dependencies = step.dependsOn ?? [];
+    const unmetDependency = dependencies.find((id) => resultsById.get(id)?.status !== "completed");
+    if (unmetDependency) {
+      const blocked: AgentStepResult = { stepId: step.id, status: "blocked", reason: "dependency_failed" };
+      recordResult(blocked);
+      options.onAudit?.({
+        id: `${plan.id}:${step.id}:dependency_failed`,
+        at: now(),
+        agentId: plan.agentId,
+        toolId: step.toolId,
+        outcome: "blocked",
+        detail: "Required step " + unmetDependency + " did not complete."
+      });
       continue;
     }
 
     const tool = registry.get(step.toolId);
     if (!tool) {
-      results.push({ stepId: step.id, status: "blocked", reason: "unknown_tool" });
+      recordResult({ stepId: step.id, status: "blocked", reason: "unknown_tool" });
       continue;
     }
     let inputIsValid = false;
@@ -171,7 +203,7 @@ export async function runAgentPlan(
       inputIsValid = false;
     }
     if (!inputIsValid) {
-      results.push({ stepId: step.id, status: "blocked", reason: "invalid_input" });
+      recordResult({ stepId: step.id, status: "blocked", reason: "invalid_input" });
       options.onAudit?.({
         id: `${plan.id}:${step.id}:invalid_input`, at: now(), agentId: plan.agentId,
         toolId: tool.id, outcome: "blocked", detail: "Tool input validation failed."
@@ -190,7 +222,7 @@ export async function runAgentPlan(
       const result: AgentStepResult = status === "awaiting_confirmation"
         ? { stepId: step.id, status, reason: "confirmation_required" }
         : { stepId: step.id, status, reason: "permission_missing" };
-      results.push(result);
+      recordResult(result);
       options.onAudit?.({
         id: `${plan.id}:${step.id}:blocked`, at: now(), agentId: plan.agentId,
         toolId: tool.id, outcome: "blocked", detail: decision.reason
@@ -207,13 +239,14 @@ export async function runAgentPlan(
       const output = await tool.execute(step.input, {
         signal: options.signal,
         now,
+        results: new Map(resultsById),
         log: (event) => options.onAudit?.(event)
       });
-      results.push({ stepId: step.id, status: "completed", output });
+      recordResult({ stepId: step.id, status: "completed", output });
       log("completed", "Tool completed.");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Tool failed.";
-      results.push({ stepId: step.id, status: "failed", error: message });
+      recordResult({ stepId: step.id, status: "failed", error: message });
       log("failed", message);
     }
   }
@@ -273,3 +306,7 @@ export * from "./specialists";
 export * from "./research";
 
 export * from "./routing";
+
+export * from "./planner";
+
+export * from "./developer";
