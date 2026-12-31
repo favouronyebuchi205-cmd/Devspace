@@ -12,7 +12,7 @@ import type { SandboxFile } from "../../../../packages/sandbox/src";
 
 type Props = {
   files: SandboxFile[];
-  onApplyProposal: (path: string, content: string) => void;
+  onCreateProposal: (path: string, content: string, note: string) => void;
   onAudit?: (event: string, detail: string) => void;
 };
 
@@ -27,7 +27,7 @@ type DeveloperChange = {
   proposedExcerpt: string;
 };
 
-export default function SpecialistAgentPanel({ files, onApplyProposal, onAudit }: Props) {
+export default function SpecialistAgentPanel({ files, onCreateProposal, onAudit }: Props) {
   const [goal, setGoal] = useState("");
   const [targetPath, setTargetPath] = useState("");
   const [searchText, setSearchText] = useState("");
@@ -176,21 +176,24 @@ export default function SpecialistAgentPanel({ files, onApplyProposal, onAudit }
     }
   };
 
-  const approveProposal = () => {
+  const submitProposal = () => {
     if (!proposal) return;
     Alert.alert(
-      "Approve file change?",
-      "Apply " + proposal.matches + " exact replacement(s) to " + proposal.path + "? The app will still protect any unsaved editor draft.",
+      "Send change for approval?",
+      "Add " + proposal.matches + " exact replacement(s) for " + proposal.path + " to the Self-Development Proposals queue. Nothing will be written yet.",
       [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Approve & apply",
-          style: "default",
+          text: "Submit proposal",
           onPress: () => {
-            onApplyProposal(proposal.path, proposal.content);
-            onAudit?.("Developer proposal approved", proposal.path + " · " + proposal.matches + " replacements");
+            onCreateProposal(
+              proposal.path,
+              proposal.content,
+              "Developer specialist prepared " + proposal.matches + " exact text replacement(s)."
+            );
+            onAudit?.("Developer proposal submitted", proposal.path + " · " + proposal.matches + " replacements");
             setProposal(null);
-            setOutput("Approved change sent to the workspace. Check the editor status for the save result.");
+            setOutput("Submitted to Self-Development Proposals. Enable workspace write permission, approve the proposal, then apply it there.");
           }
         }
       ]
@@ -239,9 +242,9 @@ export default function SpecialistAgentPanel({ files, onApplyProposal, onAudit }
           <Text selectable style={styles.code}>{proposal.originalExcerpt || "(empty file)"}</Text>
           <Text style={styles.sectionLabel}>AFTER</Text>
           <Text selectable style={styles.code}>{proposal.proposedExcerpt || "(empty file)"}</Text>
-          <Text style={styles.description}>The full proposed file content is ready, but the live workspace remains unchanged until you approve.</Text>
+          <Text style={styles.description}>The full proposed file content is ready. It will enter the approval queue; the live workspace remains unchanged.</Text>
           <View style={styles.actions}>
-            <TouchableOpacity onPress={approveProposal} style={styles.approveButton}><Text style={styles.buttonText}>Approve & apply</Text></TouchableOpacity>
+            <TouchableOpacity onPress={submitProposal} style={styles.approveButton}><Text style={styles.buttonText}>Submit for approval</Text></TouchableOpacity>
             <TouchableOpacity onPress={() => { setProposal(null); setOutput("Developer proposal discarded. Workspace was not changed."); }} style={styles.discardButton}><Text style={styles.discardText}>Discard proposal</Text></TouchableOpacity>
           </View>
         </View>
