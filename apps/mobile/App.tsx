@@ -88,6 +88,7 @@ export default function App() {
         setFolders(workspace.listFolders());
         setSelectedPath(updated.path);
         setDraft(updated.content);
+        setEditorHistory(createEditorHistory());
         setNotice("Approved proposal applied to " + path + ".");
       } catch (error) {
         setNotice(error instanceof Error ? error.message : "Could not apply the approved proposal.");
@@ -147,6 +148,7 @@ export default function App() {
         if (restoredFiles.length) {
           setSelectedPath(restoredFiles[0].path);
           setDraft(restoredFiles[0].content);
+          setEditorHistory(createEditorHistory());
         }
         setNotice(registryResult.migrated
           ? "Your existing DevSpace data is now the default named workspace."
@@ -224,6 +226,7 @@ export default function App() {
   const selectFile = (file: SandboxFile) => {
     setSelectedPath(file.path);
     setDraft(file.content);
+    setEditorHistory(createEditorHistory());
     setEditorHistory(createEditorHistory());
     setEditorSelection({ start: 0, end: 0 });
     setNotice("Editing " + file.path);
@@ -370,6 +373,7 @@ export default function App() {
       setFolders(workspace.listFolders());
       setSelectedPath(nextPath);
       setDraft(moved.content);
+      setEditorHistory(createEditorHistory());
       setRenamePath("");
       setNotice("Renamed file to " + nextPath + ".");
     } catch (error) {
@@ -399,6 +403,7 @@ export default function App() {
   const discardDraft = () => {
     if (!selectedSavedFile) return;
     setDraft(selectedSavedFile.content);
+    setEditorHistory(createEditorHistory());
     setEditorHistory(createEditorHistory());
     setNotice("Unsaved changes discarded.");
   };
@@ -451,6 +456,7 @@ export default function App() {
         const selected = workspace.read(nextSelectedPath);
         setSelectedPath(selected?.path ?? "");
         setDraft(selected?.content ?? "");
+        setEditorHistory(createEditorHistory());
       }
       setNotice("Moved folder to " + toPath + ".");
       return true;
@@ -501,6 +507,7 @@ export default function App() {
           if (selectedIsInside) {
             setSelectedPath(remaining[0]?.path ?? "");
             setDraft(remaining[0]?.content ?? "");
+            setEditorHistory(createEditorHistory());
           }
           setNotice("Deleted folder " + path + " and its contents.");
         } catch (error) {
@@ -541,6 +548,7 @@ export default function App() {
         setFolders(nextWorkspace.listFolders());
         setSelectedPath(nextFiles[0]?.path ?? "");
         setDraft(nextFiles[0]?.content ?? "");
+        setEditorHistory(createEditorHistory());
         setFindText("");
         setReplaceText("");
         setGoToLine("");
@@ -590,6 +598,7 @@ export default function App() {
         setFolders(nextWorkspace.listFolders());
         setSelectedPath(initialFiles[0].path);
         setDraft(initialFiles[0].content);
+        setEditorHistory(createEditorHistory());
         setFindText("");
         setReplaceText("");
         setGoToLine("");
@@ -653,6 +662,7 @@ export default function App() {
               setFolders(nextWorkspace.listFolders());
               setSelectedPath(nextFiles[0]?.path ?? "");
               setDraft(nextFiles[0]?.content ?? "");
+              setEditorHistory(createEditorHistory());
               setNotice("Deleted " + record.name + " and switched to another workspace.");
             } else {
               setNotice("Deleted workspace " + record.name + ".");
