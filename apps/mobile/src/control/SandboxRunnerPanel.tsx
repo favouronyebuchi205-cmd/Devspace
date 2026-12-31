@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { DEFAULT_EXECUTION_POLICY, preflightSandboxSource, type SandboxFile } from "../../../../packages/sandbox/src";
-import { isHTMLPreviewPath, isRunnableSandboxPath, makeHTMLPreviewDocument, resolveProjectEntrypoint } from "./htmlPreview";
+import { getHTMLPreviewWorkspaceBytes, isHTMLPreviewPath, isRunnableSandboxPath, makeHTMLPreviewDocument, MAX_HTML_PREVIEW_WORKSPACE_BYTES, resolveProjectEntrypoint } from "./htmlPreview";
 import { makeSandboxRunnerDocument, parseSandboxRunnerMessage } from "./sandboxExecution";
 
 type Props = { files: SandboxFile[]; permissionEnabled: boolean; onAudit?: (event: string, detail: string) => void };
@@ -51,6 +51,14 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
       return;
     }
     const isHTML = isHTMLPreviewPath(selected.path);
+    if (isHTML) {
+      const projectBytes = getHTMLPreviewWorkspaceBytes(files);
+      if (projectBytes > MAX_HTML_PREVIEW_WORKSPACE_BYTES) {
+        setOutput(["Blocked: the complete HTML project is " + projectBytes + " bytes; the preview limit is " + MAX_HTML_PREVIEW_WORKSPACE_BYTES + " bytes. Remove unused or large assets and try again."]);
+        onAudit?.("Sandbox HTML preview blocked", "Workspace preview bundle exceeds size limit");
+        return;
+      }
+    }
     if (!isHTML) {
       const preflight = preflightSandboxSource(selected.content);
       if (!preflight.accepted) {
