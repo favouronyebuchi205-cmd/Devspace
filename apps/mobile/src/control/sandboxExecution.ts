@@ -43,7 +43,7 @@ export function makeSandboxRunnerDocument(source: string): string {
 
   const childScript = [
     "(() => {",
-    \`  const source = \${safeSource};\`,
+    "  const source = " + safeSource + ";",
     "  const postResult = (type, value) => parent.postMessage({ type, value: String(value).slice(0, 4000) }, '*');",
     "  const safeConsole = {",
     "    log: (...values) => postResult('log', values.map(String).join(' ')),",
@@ -84,7 +84,6 @@ export function makeSandboxRunnerDocument(source: string): string {
     escapeAttribute(childDocument) + '"></iframe><script>' +
     outerScript + SCRIPT_END_TAG + '</body></html>';
 }
-
 
 export type SandboxRunnerMessage = {
   type: "log" | "warn" | "error" | "done";
