@@ -3,7 +3,7 @@ const fs = require("node:fs");
 
 try {
   execSync(
-    "tsc --target ES2022 --module commonjs --moduleResolution node --strict --skipLibCheck --outDir .test-build src/index.ts ../../apps/mobile/src/storage/workspaceStorage.ts ../../apps/mobile/src/editor/editorUtils.ts ../../apps/mobile/src/control/htmlPreview.ts ../../apps/mobile/src/control/sandboxExecution.ts",
+    "tsc --target ES2022 --module commonjs --moduleResolution node --strict --skipLibCheck --outDir .test-build src/index.ts ../../apps/mobile/src/storage/workspaceStorage.ts ../../apps/mobile/src/editor/editorUtils.ts ../../apps/mobile/src/control/htmlPreview.ts ../../apps/mobile/src/control/sandboxExecution.ts ../agent/src/index.ts ../agent/src/planner.ts",
     { stdio: "inherit" }
   );
   execSync("node tests/local-sandbox.test.cjs", { stdio: "inherit" });
@@ -12,6 +12,7 @@ try {
   execSync("node tests/sandbox-execution.test.cjs", { stdio: "inherit" });
   execSync("node tests/execution-policy.test.cjs", { stdio: "inherit" });
   execSync("node tests/workspace-manager.test.cjs", { stdio: "inherit" });
+  execSync("node tests/agent-engine.test.cjs", { stdio: "inherit" });
 } finally {
   fs.rmSync(".test-build", { recursive: true, force: true });
 }
