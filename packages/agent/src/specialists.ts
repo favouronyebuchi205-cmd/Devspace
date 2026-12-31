@@ -22,7 +22,7 @@ export const SPECIALIST_AGENTS: readonly SpecialistAgent[] = [
 export interface SpecialistTask {
   goal: string;
   agentId: SpecialistAgentId;
-  steps: Array<{ toolId: string; input: unknown; requiresConfirmation?: boolean }>;
+  steps: Array<{ toolId: string; input: unknown; dependsOn?: readonly string[]; requiresConfirmation?: boolean }>;
 }
 
 /** Builds a transparent plan only. It never executes tools or grants permissions. */
@@ -40,6 +40,7 @@ export function createSpecialistPlan(task: SpecialistTask, now = Date.now()): Ag
       id: `${task.agentId}-${index + 1}`,
       toolId: step.toolId,
       input: step.input,
+      ...(step.dependsOn ? { dependsOn: [...step.dependsOn] } : {}),
       // Specialists that can alter state always require per-step confirmation.
       requiresConfirmation: agent.approvalRequired || !!step.requiresConfirmation
     };

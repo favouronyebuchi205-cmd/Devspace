@@ -1,17 +1,19 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Alert, AppState, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { LocalSandbox, SandboxFile } from "../../packages/sandbox/src";
+import { LocalSandbox, SandboxFile, SandboxFolder } from "../../packages/sandbox/src";
 import { ChatMessage } from "../../packages/shared/src";
 import OfflineAISection from "./src/ai/OfflineAISection";
 import "./src/ai/backgroundVoiceTask";
 import AssistantControlCenter from "./src/control/AssistantControlCenter";
 import FileExplorerPanel from "./src/control/FileExplorerPanel";
-import SpecialistAgentPanel from "./src/control/SpecialistAgentPanel";
 import ResearchNotebook from "./src/research/ResearchNotebook";
-import { restoreWorkspaceSnapshot, saveWorkspaceSnapshot } from "./src/storage/workspaceStorage";
-import { addMemory as addLocalMemory, normalizeMemories, removeMemory } from "./src/memory/localMemory";
+import { addWorkspaceToRegistry, createDefaultWorkspaceRegistry, DEFAULT_WORKSPACE_REGISTRY_KEY, removeWorkspaceFromRegistry, renameWorkspaceInRegistry, restoreWorkspaceRegistry, restoreWorkspaceSnapshot, saveWorkspaceRegistry, saveWorkspaceSnapshot, selectWorkspaceInRegistry, type WorkspaceRegistry } from "./src/storage/workspaceStorage";
+import WorkspaceManagerPanel from "./src/control/WorkspaceManagerPanel";
+import { addMemory as addLocalMemory, normalizeMemories, removeMemory, updateMemory as updateLocalMemory } from "./src/memory/localMemory";
+import MemorySpecialistPanel from "./src/control/MemorySpecialistPanel";
+import { detectEditorLanguage, findTextMatch, getEditorMetrics, getLineStartOffset, replaceAllLiteral } from "./src/editor/editorUtils";
 
 const STORAGE_KEY = "devspace.workspace.v1";
 const CHAT_KEY = "sabi.chat-history.v1";
@@ -24,8 +26,13 @@ const starterFiles: SandboxFile[] = [
 
 export default function App() {
   const [workspace, setWorkspace] = useState(() => new LocalSandbox(starterFiles));
+  const [workspaceRegistry, setWorkspaceRegistry] = useState<WorkspaceRegistry>(() => createDefaultWorkspaceRegistry(STORAGE_KEY));
+  const activeWorkspaceRecord = workspaceRegistry.workspaces.find((item) => item.id === workspaceRegistry.activeId) ?? workspaceRegistry.workspaces[0];
+  const activeWorkspaceStorageKey = activeWorkspaceRecord?.storageKey ?? STORAGE_KEY;
   const [files, setFiles] = useState<SandboxFile[]>(() => workspace.list());
+  const [folders, setFolders] = useState<SandboxFolder[]>(() => workspace.listFolders());
   const [hydrated, setHydrated] = useState(false);
+  const [restoreBlocked, setRestoreBlocked] = useState(false);
   const [selectedPath, setSelectedPath] = useState("README.md");
   const [draft, setDraft] = useState(starterFiles[0].content);
   const [notice, setNotice] = useState("Loading your local workspace...");
@@ -34,24 +41,66 @@ export default function App() {
   const [memories, setMemories] = useState<string[]>([]);
   const [memoryDraft, setMemoryDraft] = useState("");
   const [memorySearch, setMemorySearch] = useState("");
+  const [editingMemoryIndex, setEditingMemoryIndex] = useState<number | null>(null);
+  const [memoryEditDraft, setMemoryEditDraft] = useState("");
   const [newFilePath, setNewFilePath] = useState("");
   const [renamePath, setRenamePath] = useState("");
+  const [findText, setFindText] = useState("");
+  const [replaceText, setReplaceText] = useState("");
+  const [goToLine, setGoToLine] = useState("");
+  const [editorSelection, setEditorSelection] = useState({ start: 0, end: 0 });
+  const editorRef = useRef<TextInput>(null);
   const [agentMode, setAgentMode] = useState("general");
   const [screenContext, setScreenContext] = useState("");
+  const selectedSavedFile = files.find((file) => file.path === selectedPath);
+  const isDraftDirty = !!selectedSavedFile && selectedSavedFile.content !== draft;
+  const editorMetrics = getEditorMetrics(draft);
+  const editorLanguage = detectEditorLanguage(selectedPath);
   const handleModeChange = useCallback((mode: string) => setAgentMode(mode), []);
   const applyDevelopmentProposal = useCallback((path: string, content: string) => {
-    const updated = workspace.write(path, content);
-    setFiles(workspace.list());
-    setSelectedPath(updated.path);
-    setDraft(updated.content);
-    setNotice("Approved proposal applied to " + path + ".");
-  }, [workspace]);
+    const applyApprovedProposal = () => {
+      try {
+        const updated = workspace.write(path, content);
+        setFiles(workspace.list());
+        setFolders(workspace.listFolders());
+        setSelectedPath(updated.path);
+        setDraft(updated.content);
+        setNotice("Approved proposal applied to " + path + ".");
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Could not apply the approved proposal.");
+      }
+    };
+
+    if (!isDraftDirty) {
+      applyApprovedProposal();
+      return;
+    }
+
+    Alert.alert("Unsaved changes", "Save or discard your current edits before applying this approved change?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Discard & apply", style: "destructive", onPress: applyApprovedProposal },
+      { text: "Save & apply", onPress: () => {
+        try {
+          workspace.write(selectedPath, draft);
+          setFiles(workspace.list());
+          setFolders(workspace.listFolders());
+          applyApprovedProposal();
+        } catch (error) {
+          setNotice(error instanceof Error ? error.message : "Could not save the current file.");
+        }
+      } }
+    ]);
+  }, [workspace, isDraftDirty, selectedPath, draft]);
 
   useEffect(() => {
     let active = true;
     const restore = async () => {
       try {
-        const [saved, savedChats, savedMemories] = await Promise.all([AsyncStorage.getItem(STORAGE_KEY), AsyncStorage.getItem(CHAT_KEY), AsyncStorage.getItem(MEMORY_KEY)]);
+        const [registryResult, savedChats, savedMemories] = await Promise.all([
+          restoreWorkspaceRegistry(AsyncStorage, DEFAULT_WORKSPACE_REGISTRY_KEY, STORAGE_KEY),
+          AsyncStorage.getItem(CHAT_KEY),
+          AsyncStorage.getItem(MEMORY_KEY)
+        ]);
         if (!active) return;
         if (savedChats) {
           const parsedChats: unknown = JSON.parse(savedChats);
@@ -61,24 +110,29 @@ export default function App() {
           const parsedMemories: unknown = JSON.parse(savedMemories);
           setMemories(normalizeMemories(parsedMemories));
         }
-        if (saved) {
-          const restoredResult = restoreWorkspaceSnapshot(saved);
-          const restored = restoredResult.workspace;
-          setWorkspace(restored);
-          const restoredFiles = restored.list();
-          setFiles(restoredFiles);
-          if (restoredFiles.length) {
-            setSelectedPath(restoredFiles[0].path);
-            setDraft(restoredFiles[0].content);
-          }
-          setNotice(restoredResult.migrated
-            ? "Older workspace format restored. It will be upgraded safely on the next save."
-            : "Workspace restored from this device.");
-        } else {
-          setNotice("Workspace is ready. Changes save on this device.");
+
+        const restoredRegistry = registryResult.registry;
+        const activeRecord = restoredRegistry.workspaces.find((item) => item.id === restoredRegistry.activeId) ?? restoredRegistry.workspaces[0];
+        const saved = await AsyncStorage.getItem(activeRecord.storageKey);
+        if (!active) return;
+        const restored = saved ? restoreWorkspaceSnapshot(saved).workspace : new LocalSandbox(starterFiles);
+        const restoredFiles = restored.list();
+        setWorkspaceRegistry(restoredRegistry);
+        setWorkspace(restored);
+        setFiles(restoredFiles);
+        setFolders(restored.listFolders());
+        if (restoredFiles.length) {
+          setSelectedPath(restoredFiles[0].path);
+          setDraft(restoredFiles[0].content);
         }
+        setNotice(registryResult.migrated
+          ? "Your existing DevSpace data is now the default named workspace."
+          : saved ? "Workspace restored from this device." : "Workspace is ready. Changes save on this device.");
       } catch {
-        if (active) setNotice("Saved workspace could not be read. Your starter workspace is available.");
+        if (active) {
+          setRestoreBlocked(true);
+          setNotice("Saved workspace data could not be read. Automatic saving is paused to protect the original data.");
+        }
       } finally {
         if (active) setHydrated(true);
       }
@@ -88,17 +142,18 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || restoreBlocked) return;
     const persist = async () => {
       try {
-        await saveWorkspaceSnapshot(AsyncStorage, STORAGE_KEY, files);
-        setNotice("Saved on this device.");
+        await saveWorkspaceRegistry(AsyncStorage, workspaceRegistry, DEFAULT_WORKSPACE_REGISTRY_KEY);
+        await saveWorkspaceSnapshot(AsyncStorage, activeWorkspaceStorageKey, files, folders);
+        setNotice("Saved in " + activeWorkspaceRecord.name + ".");
       } catch {
-        setNotice("Could not save to device storage. Check available storage.");
+        setNotice("Could not save workspace data. Check available device storage.");
       }
     };
     void persist();
-  }, [files, hydrated]);
+  }, [files, folders, hydrated, restoreBlocked, workspaceRegistry, activeWorkspaceStorageKey, activeWorkspaceRecord.name]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -143,9 +198,22 @@ export default function App() {
     }
   };
 
+  const saveEditedMemory = () => {
+    if (editingMemoryIndex === null) return;
+    try {
+      setMemories((current) => updateLocalMemory(current, editingMemoryIndex, memoryEditDraft));
+      setEditingMemoryIndex(null);
+      setMemoryEditDraft("");
+      setNotice("Local memory note updated.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not update memory.");
+    }
+  };
+
   const selectFile = (file: SandboxFile) => {
     setSelectedPath(file.path);
     setDraft(file.content);
+    setEditorSelection({ start: 0, end: 0 });
     setNotice("Editing " + file.path);
   };
 
@@ -161,6 +229,7 @@ export default function App() {
         try {
           workspace.write(selectedPath, draft);
           setFiles(workspace.list());
+          setFolders(workspace.listFolders());
           selectFile(file);
         } catch (error) {
           setNotice(error instanceof Error ? error.message : "Could not save the current file.");
@@ -169,17 +238,72 @@ export default function App() {
     ]);
   };
 
+  const replaceAllInDraft = () => {
+    if (!findText) {
+      setNotice("Enter text to find before replacing.");
+      return;
+    }
+    const result = replaceAllLiteral(draft, findText, replaceText);
+    if (!result.matches) {
+      setNotice("No matches found in " + selectedPath + ".");
+      return;
+    }
+    setDraft(result.content);
+    setNotice("Replaced " + result.matches + " occurrence" + (result.matches === 1 ? "" : "s") + " in the unsaved draft. Save to keep the changes.");
+  };
+
+  const navigateSearch = (direction: 1 | -1) => {
+    if (!findText) {
+      setNotice("Enter text to find before navigating.");
+      return;
+    }
+    const fromIndex = direction === 1 ? editorSelection.end : editorSelection.start;
+    const match = findTextMatch(draft, findText, fromIndex, direction);
+    if (!match) {
+      setNotice('No matches for "' + findText + '" in ' + selectedPath + ".");
+      return;
+    }
+    setEditorSelection(match);
+    editorRef.current?.focus();
+    setNotice("Found match at line " + (draft.slice(0, match.start).split("\n").length) + ".");
+  };
+
+  const jumpToLine = () => {
+    const requestedLine = Number(goToLine);
+    const offset = getLineStartOffset(draft, requestedLine);
+    if (offset === null) {
+      setNotice("Enter a line number between 1 and " + editorMetrics.lines + ".");
+      return;
+    }
+    setEditorSelection({ start: offset, end: offset });
+    editorRef.current?.focus();
+    setNotice("Cursor moved to line " + requestedLine + ".");
+  };
+
+  const indentCurrentLine = () => {
+    const lineStart = draft.lastIndexOf("\n", Math.max(0, editorSelection.start - 1)) + 1;
+    const nextDraft = draft.slice(0, lineStart) + "  " + draft.slice(lineStart);
+    setDraft(nextDraft);
+    setEditorSelection({
+      start: editorSelection.start + 2,
+      end: editorSelection.end + 2
+    });
+    editorRef.current?.focus();
+    setNotice("Indented the current line. Save to keep the change.");
+  };
+
   const saveFile = () => {
     try {
       workspace.write(selectedPath, draft);
       setFiles(workspace.list());
+      setFolders(workspace.listFolders());
       setNotice("Saving to this device...");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not save file.");
     }
   };
 
-  const createFile = () => {
+  const performCreateFile = () => {
     const path = newFilePath.trim() || ("notes-" + (files.length + 1) + ".md");
     try {
       if (workspace.read(path)) throw new Error("A file with that path already exists.");
@@ -188,12 +312,35 @@ export default function App() {
         : path.toLowerCase().endsWith(".js") ? 'console.log("Hello from DevSpace");'
         : "# New file\\n\\nWrite your ideas here.");
       setFiles(workspace.list());
+      setFolders(workspace.listFolders());
       setNewFilePath("");
       selectFile(file);
       setNotice("Created " + path + " locally.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not create file.");
     }
+  };
+
+  const createFile = () => {
+    if (!isDraftDirty) {
+      performCreateFile();
+      return;
+    }
+
+    Alert.alert("Unsaved changes", "Save or discard your current edits before creating another file?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Discard & create", style: "destructive", onPress: performCreateFile },
+      { text: "Save & create", onPress: () => {
+        try {
+          workspace.write(selectedPath, draft);
+          setFiles(workspace.list());
+          setFolders(workspace.listFolders());
+          performCreateFile();
+        } catch (error) {
+          setNotice(error instanceof Error ? error.message : "Could not save the current file.");
+        }
+      } }
+    ]);
   };
 
   const renameSelectedFile = () => {
@@ -208,6 +355,7 @@ export default function App() {
       if (!moved) throw new Error("The selected file no longer exists.");
       const updated = workspace.list();
       setFiles(updated);
+      setFolders(workspace.listFolders());
       setSelectedPath(nextPath);
       setDraft(moved.content);
       setRenamePath("");
@@ -219,6 +367,7 @@ export default function App() {
 
   const duplicateSelectedFile = () => {
     if (!selectedPath) return;
+    if (isDraftDirty) { setNotice("Save or discard your unsaved edits before copying this file."); return; }
     const current = workspace.read(selectedPath);
     if (!current) return;
     const dot = selectedPath.lastIndexOf(".");
@@ -227,6 +376,7 @@ export default function App() {
       const copy = workspace.copy(selectedPath, nextPath);
       if (!copy) throw new Error("The selected file no longer exists.");
       setFiles(workspace.list());
+      setFolders(workspace.listFolders());
       selectFile(copy);
       setNotice("Duplicated file to " + nextPath + ".");
     } catch (error) {
@@ -234,8 +384,6 @@ export default function App() {
     }
   };
 
-  const selectedSavedFile = files.find((file) => file.path === selectedPath);
-  const isDraftDirty = !!selectedSavedFile && selectedSavedFile.content !== draft;
   const discardDraft = () => {
     if (!selectedSavedFile) return;
     setDraft(selectedSavedFile.content);
@@ -243,6 +391,7 @@ export default function App() {
   };
 
   const deleteFile = () => {
+    if (isDraftDirty) { setNotice("Save or discard your unsaved edits before deleting this file."); return; }
     if (files.length <= 1) {
       setNotice("Keep at least one file in your workspace.");
       return;
@@ -254,11 +403,255 @@ export default function App() {
         workspace.remove(pathToDelete);
         const remaining = workspace.list();
         setFiles(remaining);
+        setFolders(workspace.listFolders());
         selectFile(remaining[0]);
         setNotice("Deleted " + pathToDelete);
       } }
     ]);
   };
+
+  const createFolder = (path: string): boolean => {
+    try {
+      workspace.createFolder(path);
+      setFolders(workspace.listFolders());
+      setNotice("Created folder " + path + " locally.");
+      return true;
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not create folder.");
+      return false;
+    }
+  };
+
+  const renameFolder = (fromPath: string, toPath: string): boolean => {
+    const selectedIsInside = selectedPath === fromPath || selectedPath.startsWith(fromPath + "/");
+    if (selectedIsInside && isDraftDirty) {
+      setNotice("Save or discard your unsaved file edits before moving this folder.");
+      return false;
+    }
+    try {
+      const moved = workspace.moveFolder(fromPath, toPath);
+      if (!moved) throw new Error("The selected folder no longer exists.");
+      setFiles(workspace.list());
+      setFolders(workspace.listFolders());
+      if (selectedIsInside) {
+        const nextSelectedPath = toPath + selectedPath.slice(fromPath.length);
+        const selected = workspace.read(nextSelectedPath);
+        setSelectedPath(selected?.path ?? "");
+        setDraft(selected?.content ?? "");
+      }
+      setNotice("Moved folder to " + toPath + ".");
+      return true;
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not rename folder.");
+      return false;
+    }
+  };
+
+  const copyFolder = (fromPath: string, toPath: string): boolean => {
+    const selectedIsInside = selectedPath === fromPath || selectedPath.startsWith(fromPath + "/");
+    if (selectedIsInside && isDraftDirty) {
+      setNotice("Save or discard your unsaved file edits before copying this folder.");
+      return false;
+    }
+    try {
+      const copied = workspace.copyFolder(fromPath, toPath);
+      if (!copied) throw new Error("The selected folder no longer exists.");
+      setFiles(workspace.list());
+      setFolders(workspace.listFolders());
+      setNotice("Copied folder to " + toPath + ".");
+      return true;
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not copy folder.");
+      return false;
+    }
+  };
+
+  const deleteFolder = (path: string) => {
+    const selectedIsInside = selectedPath === path || selectedPath.startsWith(path + "/");
+    if (selectedIsInside && isDraftDirty) {
+      setNotice("Save or discard your unsaved file edits before deleting this folder.");
+      return;
+    }
+    const filesOutsideFolder = files.filter((file) => !file.path.startsWith(path + "/"));
+    if (selectedIsInside && filesOutsideFolder.length === 0) {
+      setNotice("Create or keep at least one file outside this folder before deleting it.");
+      return;
+    }
+    Alert.alert("Delete folder and contents?", "This permanently removes " + path + " and everything inside it from this device.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => {
+        try {
+          workspace.removeFolder(path, true);
+          const remaining = workspace.list();
+          setFiles(remaining);
+          setFolders(workspace.listFolders());
+          if (selectedIsInside) {
+            setSelectedPath(remaining[0]?.path ?? "");
+            setDraft(remaining[0]?.content ?? "");
+          }
+          setNotice("Deleted folder " + path + " and its contents.");
+        } catch (error) {
+          setNotice(error instanceof Error ? error.message : "Could not delete folder.");
+        }
+      } }
+    ]);
+  };
+
+
+
+  const switchWorkspace = (id: string) => {
+    if (id === workspaceRegistry.activeId) return;
+    const performSwitch = async (saveDraft: boolean) => {
+      const currentRecord = workspaceRegistry.workspaces.find((item) => item.id === workspaceRegistry.activeId);
+      const nextRecord = workspaceRegistry.workspaces.find((item) => item.id === id);
+      if (!currentRecord || !nextRecord) return;
+      try {
+        let currentFiles = files;
+        let currentFolders = folders;
+        if (saveDraft && isDraftDirty) {
+          workspace.write(selectedPath, draft);
+          currentFiles = workspace.list();
+          currentFolders = workspace.listFolders();
+        }
+        await saveWorkspaceSnapshot(AsyncStorage, currentRecord.storageKey, currentFiles, currentFolders);
+
+        const raw = await AsyncStorage.getItem(nextRecord.storageKey);
+        const nextWorkspace = raw ? restoreWorkspaceSnapshot(raw).workspace : new LocalSandbox(starterFiles);
+        if (!raw) await saveWorkspaceSnapshot(AsyncStorage, nextRecord.storageKey, nextWorkspace.list(), nextWorkspace.listFolders());
+
+        const nextRegistry = selectWorkspaceInRegistry(workspaceRegistry, id);
+        await saveWorkspaceRegistry(AsyncStorage, nextRegistry, DEFAULT_WORKSPACE_REGISTRY_KEY);
+        setWorkspaceRegistry(nextRegistry);
+        setWorkspace(nextWorkspace);
+        const nextFiles = nextWorkspace.list();
+        setFiles(nextFiles);
+        setFolders(nextWorkspace.listFolders());
+        setSelectedPath(nextFiles[0]?.path ?? "");
+        setDraft(nextFiles[0]?.content ?? "");
+        setFindText("");
+        setReplaceText("");
+        setGoToLine("");
+        setEditorSelection({ start: 0, end: 0 });
+        setNotice("Switched to " + nextRecord.name + ".");
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Could not switch workspaces.");
+      }
+    };
+
+    if (isDraftDirty) {
+      Alert.alert("Unsaved changes", "Save or discard the current editor draft before switching workspaces.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Discard & switch", style: "destructive", onPress: () => { void performSwitch(false); } },
+        { text: "Save & switch", onPress: () => { void performSwitch(true); } }
+      ]);
+    } else {
+      void performSwitch(false);
+    }
+  };
+
+  const createWorkspace = (name: string) => {
+    const performCreate = async (saveDraft: boolean) => {
+      const currentRecord = workspaceRegistry.workspaces.find((item) => item.id === workspaceRegistry.activeId);
+      if (!currentRecord) return;
+      try {
+        let currentFiles = files;
+        let currentFolders = folders;
+        if (saveDraft && isDraftDirty) {
+          workspace.write(selectedPath, draft);
+          currentFiles = workspace.list();
+          currentFolders = workspace.listFolders();
+        }
+        await saveWorkspaceSnapshot(AsyncStorage, currentRecord.storageKey, currentFiles, currentFolders);
+
+        const now = Date.now();
+        const nextRegistry = addWorkspaceToRegistry(workspaceRegistry, name, now);
+        const nextRecord = nextRegistry.workspaces.find((item) => item.id === nextRegistry.activeId)!;
+        const initialFiles = starterFiles.map((file) => ({ ...file, updatedAt: now }));
+        const nextWorkspace = new LocalSandbox(initialFiles);
+        await saveWorkspaceSnapshot(AsyncStorage, nextRecord.storageKey, nextWorkspace.list(), nextWorkspace.listFolders());
+        await saveWorkspaceRegistry(AsyncStorage, nextRegistry, DEFAULT_WORKSPACE_REGISTRY_KEY);
+
+        setWorkspaceRegistry(nextRegistry);
+        setWorkspace(nextWorkspace);
+        setFiles(nextWorkspace.list());
+        setFolders(nextWorkspace.listFolders());
+        setSelectedPath(initialFiles[0].path);
+        setDraft(initialFiles[0].content);
+        setFindText("");
+        setReplaceText("");
+        setGoToLine("");
+        setEditorSelection({ start: 0, end: 0 });
+        setNotice("Created workspace " + nextRecord.name + ".");
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Could not create workspace.");
+      }
+    };
+
+    if (isDraftDirty) {
+      Alert.alert("Unsaved changes", "Save or discard the current editor draft before creating a workspace.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Discard & create", style: "destructive", onPress: () => { void performCreate(false); } },
+        { text: "Save & create", onPress: () => { void performCreate(true); } }
+      ]);
+    } else {
+      void performCreate(false);
+    }
+  };
+
+  const renameActiveWorkspace = async (name: string) => {
+    try {
+      const nextRegistry = renameWorkspaceInRegistry(workspaceRegistry, workspaceRegistry.activeId, name);
+      await saveWorkspaceRegistry(AsyncStorage, nextRegistry, DEFAULT_WORKSPACE_REGISTRY_KEY);
+      setWorkspaceRegistry(nextRegistry);
+      setNotice("Workspace renamed to " + name.trim() + ".");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not rename workspace.");
+    }
+  };
+
+  const deleteWorkspace = (id: string) => {
+    if (id === workspaceRegistry.activeId && isDraftDirty) {
+      setNotice("Save or discard your unsaved editor changes before deleting this workspace.");
+      return;
+    }
+    const record = workspaceRegistry.workspaces.find((item) => item.id === id);
+    if (!record) return;
+    Alert.alert("Delete workspace?", "This permanently removes " + record.name + " and its local files from this device.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete workspace", style: "destructive", onPress: () => {
+        void (async () => {
+          try {
+            const result = removeWorkspaceFromRegistry(workspaceRegistry, id);
+            const switchingActive = id === workspaceRegistry.activeId;
+            let nextWorkspace: LocalSandbox | null = null;
+            if (switchingActive) {
+              const nextRecord = result.registry.workspaces.find((item) => item.id === result.registry.activeId)!;
+              const raw = await AsyncStorage.getItem(nextRecord.storageKey);
+              nextWorkspace = raw ? restoreWorkspaceSnapshot(raw).workspace : new LocalSandbox(starterFiles);
+              if (!raw) await saveWorkspaceSnapshot(AsyncStorage, nextRecord.storageKey, nextWorkspace.list(), nextWorkspace.listFolders());
+            }
+            await saveWorkspaceRegistry(AsyncStorage, result.registry, DEFAULT_WORKSPACE_REGISTRY_KEY);
+            await AsyncStorage.removeItem(record.storageKey);
+            setWorkspaceRegistry(result.registry);
+            if (switchingActive && nextWorkspace) {
+              const nextFiles = nextWorkspace.list();
+              setWorkspace(nextWorkspace);
+              setFiles(nextFiles);
+              setFolders(nextWorkspace.listFolders());
+              setSelectedPath(nextFiles[0]?.path ?? "");
+              setDraft(nextFiles[0]?.content ?? "");
+              setNotice("Deleted " + record.name + " and switched to another workspace.");
+            } else {
+              setNotice("Deleted workspace " + record.name + ".");
+            }
+          } catch (error) {
+            setNotice(error instanceof Error ? error.message : "Could not delete workspace.");
+          }
+        })();
+      } }
+    ]);
+  };
+
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -284,15 +677,32 @@ export default function App() {
           </View>
         </View>
 
+        <WorkspaceManagerPanel
+          workspaces={workspaceRegistry.workspaces}
+          activeWorkspaceId={workspaceRegistry.activeId}
+          onSwitch={switchWorkspace}
+          onCreate={createWorkspace}
+          onRename={renameActiveWorkspace}
+          onDelete={deleteWorkspace}
+        />
         <View style={styles.createRow}>
           <TextInput value={newFilePath} onChangeText={setNewFilePath} placeholder="New path, e.g. pages/home.html" style={styles.pathInput} autoCapitalize="none" />
           <TouchableOpacity style={styles.smallButton} onPress={createFile}><Text style={styles.smallButtonText}>+ Create</Text></TouchableOpacity>
         </View>
-        <FileExplorerPanel files={files} selectedPath={selectedPath} onSelect={requestSelectFile} />
+        <FileExplorerPanel
+          files={files}
+          folders={folders}
+          selectedPath={selectedPath}
+          onSelect={requestSelectFile}
+          onCreateFolder={createFolder}
+          onRenameFolder={renameFolder}
+          onCopyFolder={copyFolder}
+          onDeleteFolder={deleteFolder}
+        />
 
         <View style={styles.editor}>
           <View style={styles.editorHeader}>
-            <View style={{ flex: 1 }}><Text style={styles.editorTitle}>{selectedPath}</Text><Text style={[styles.editorSub, isDraftDirty && styles.editorDirty]}>{isDraftDirty ? "UNSAVED CHANGES" : "SAVED DRAFT"} · {draft.length} CHARACTERS · {draft.trim() ? draft.trim().split(/\s+/).length : 0} WORDS</Text></View>
+            <View style={{ flex: 1 }}><Text style={styles.editorTitle}>{selectedPath}</Text><Text style={[styles.editorSub, isDraftDirty && styles.editorDirty]}>{isDraftDirty ? "UNSAVED CHANGES" : "SAVED DRAFT"} · {draft.length} {editorLanguage.toUpperCase()} · {editorMetrics.lines} LINES · {editorMetrics.characters} CHARS · {editorMetrics.words} WORDS</Text></View>
             <View style={styles.actions}>
               {isDraftDirty ? <TouchableOpacity onPress={discardDraft} style={styles.smallButton}><Text style={styles.smallButtonText}>Discard</Text></TouchableOpacity> : null}
               <TouchableOpacity onPress={duplicateSelectedFile} style={styles.smallButton}><Text style={styles.smallButtonText}>Copy</Text></TouchableOpacity>
@@ -304,9 +714,26 @@ export default function App() {
             <TextInput value={renamePath} onChangeText={setRenamePath} placeholder="Rename / move path…" style={styles.pathInput} autoCapitalize="none" />
             <TouchableOpacity onPress={renameSelectedFile} style={styles.smallButton}><Text style={styles.smallButtonText}>Rename</Text></TouchableOpacity>
           </View>
+          <View style={styles.renameRow}>
+            <TextInput value={findText} onChangeText={setFindText} placeholder="Find text…" style={styles.pathInput} autoCapitalize="none" />
+            <TouchableOpacity onPress={() => navigateSearch(-1)} style={styles.smallButton}><Text style={styles.smallButtonText}>Prev</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => navigateSearch(1)} style={styles.smallButton}><Text style={styles.smallButtonText}>Next</Text></TouchableOpacity>
+          </View>
+          <View style={styles.renameRow}>
+            <TextInput value={replaceText} onChangeText={setReplaceText} placeholder="Replace with…" style={styles.pathInput} autoCapitalize="none" />
+            <TouchableOpacity onPress={replaceAllInDraft} style={styles.smallButton}><Text style={styles.smallButtonText}>Replace all</Text></TouchableOpacity>
+          </View>
+          <View style={styles.renameRow}>
+            <TextInput value={goToLine} onChangeText={setGoToLine} placeholder="Go to line…" keyboardType="number-pad" style={styles.pathInput} />
+            <TouchableOpacity onPress={jumpToLine} style={styles.smallButton}><Text style={styles.smallButtonText}>Go</Text></TouchableOpacity>
+            <TouchableOpacity onPress={indentCurrentLine} style={styles.smallButton}><Text style={styles.smallButtonText}>Indent line</Text></TouchableOpacity>
+          </View>
           <TextInput
+            ref={editorRef}
             value={draft}
             onChangeText={setDraft}
+            selection={editorSelection}
+            onSelectionChange={({ nativeEvent }) => setEditorSelection(nativeEvent.selection)}
             multiline
             textAlignVertical="top"
             autoCapitalize="none"
@@ -318,6 +745,12 @@ export default function App() {
         </View>
 
         <View style={styles.featureCard}>
+          <MemorySpecialistPanel
+            memories={memories}
+            onUseContext={(context) => setChatDraft((current) => current
+              ? current + "\n\nRelevant saved context (review before sending):\n" + context
+              : "Relevant saved context (review before sending):\n" + context)}
+          />
           <Text style={styles.section}>LOCAL MEMORY CONTROLS</Text>
           <Text style={styles.cardDetail}>Add notes for SABI AI to use when its local model is connected. Notes remain on this device. Remove any note or clear all notes whenever you want.</Text>
           <TextInput value={memoryDraft} onChangeText={setMemoryDraft} placeholder="Add a memory note..." multiline style={styles.chatInput} />
@@ -325,7 +758,20 @@ export default function App() {
           <TextInput value={memorySearch} onChangeText={setMemorySearch} placeholder="Search saved memories..." style={styles.pathInput} autoCapitalize="none" />
           {memories.length === 0 ? <Text style={styles.emptyText}>No local memory notes saved.</Text> : memories.map((memory, index) => ({ memory, index })).filter(({ memory }) => !memorySearch.trim() || memory.toLocaleLowerCase().includes(memorySearch.trim().toLocaleLowerCase())).map(({ memory, index }) => (
             <View key={String(index) + memory} style={styles.memoryRow}>
-              <Text style={styles.memoryText}>{memory}</Text>
+              {editingMemoryIndex === index ? (
+                <View style={{ flex: 1 }}>
+                  <TextInput value={memoryEditDraft} onChangeText={setMemoryEditDraft} multiline style={styles.chatInput} />
+                  <View style={styles.memoryActions}>
+                    <TouchableOpacity onPress={saveEditedMemory}><Text style={styles.memoryAction}>Save</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={() => { setEditingMemoryIndex(null); setMemoryEditDraft(""); }}><Text style={styles.deleteText}>Cancel</Text></TouchableOpacity>
+                  </View>
+                </View>
+              ) : (
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.memoryText}>{memory}</Text>
+                  <TouchableOpacity onPress={() => { setEditingMemoryIndex(index); setMemoryEditDraft(memory); }}><Text style={styles.memoryAction}>Edit note</Text></TouchableOpacity>
+                </View>
+              )}
               <TouchableOpacity onPress={() => setMemories((current) => removeMemory(current, index))}><Text style={styles.deleteText}>Remove</Text></TouchableOpacity>
             </View>
           ))}
@@ -334,7 +780,6 @@ export default function App() {
         </View>
 
         <OfflineAISection messages={messages} setMessages={setMessages} memories={memories} agentMode={agentMode} workspaceFiles={files} screenContext={screenContext} />
-        <SpecialistAgentPanel files={files} onAudit={(event, detail) => setNotice(event + ": " + detail)} />
         <ResearchNotebook />
         <AssistantControlCenter files={files} onApplyProposal={applyDevelopmentProposal} onModeChange={handleModeChange} onScreenText={setScreenContext} />
         <Text style={styles.footer}>DEVSPACE · LOCAL WORKSPACE PREVIEW</Text>
@@ -394,6 +839,8 @@ const styles = StyleSheet.create({
   messageText: { color: "#30425A", fontSize: 12, lineHeight: 18 },
   chatInput: { minHeight: 65, backgroundColor: "#F7F9FC", borderRadius: 10, padding: 11, color: "#30425A", fontSize: 12, marginTop: 12, marginBottom: 10 },
   memoryRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, borderBottomWidth: 1, borderBottomColor: "#EEF1F5", paddingVertical: 11 },
+  memoryActions: { flexDirection: "row", gap: 12, marginTop: 6 },
+  memoryAction: { color: "#5375A4", fontSize: 9, fontWeight: "800", marginTop: 6 },
   memoryText: { color: "#40516A", fontSize: 11, flex: 1 },
   clearMemory: { alignSelf: "flex-start", paddingTop: 12 },
   nextCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 15, padding: 15, marginTop: 4 },

@@ -67,3 +67,20 @@ export function selectRelevantMemories(memories: readonly string[], prompt: stri
 export function removeMemory(memories: readonly string[], index: number): string[] {
   return normalizeMemories(memories).filter((_, itemIndex) => itemIndex !== index);
 }
+
+
+/** Replace one saved note while preserving uniqueness and size limits. */
+export function updateMemory(memories: readonly string[], index: number, draft: string): string[] {
+  if (!Number.isInteger(index) || index < 0 || index >= memories.length) {
+    throw new Error("The selected memory note no longer exists.");
+  }
+  const text = draft.trim();
+  if (!text) throw new Error("Memory notes cannot be empty.");
+  if (text.length > MAX_MEMORY_LENGTH) throw new Error("Memory notes must be 2,000 characters or fewer.");
+  const current = normalizeMemories(memories);
+  const duplicate = current.some((item, itemIndex) =>
+    itemIndex !== index && item.toLocaleLowerCase() === text.toLocaleLowerCase()
+  );
+  if (duplicate) throw new Error("Another memory already contains this note.");
+  return current.map((item, itemIndex) => itemIndex === index ? text : item);
+}

@@ -68,7 +68,7 @@ includeBuild(expoAutolinking.reactNativeGradlePlugin)
     const rewritten = lines.map((line) => {
       const trimmed = line.trim();
       if (trimmed.startsWith("entryFile = file([")) {
-        return '  entryFile = file("../../../../node_modules/expo/AppEntry.js")';
+        return '  entryFile = file("../../index.js")';
       }
       if (trimmed.startsWith("reactNativeDir = new File([")) {
         return '  reactNativeDir = file("../../../../node_modules/react-native")';
