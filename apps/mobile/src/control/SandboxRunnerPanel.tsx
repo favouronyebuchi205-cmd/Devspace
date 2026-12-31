@@ -30,6 +30,18 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
 
   useEffect(() => () => { if (executionTimeout.current) clearTimeout(executionTimeout.current); }, []);
 
+  // Revoking the run permission must terminate an already-open runner as well
+  // as prevent the next run. Clearing the document unmounts the WebView frame.
+  useEffect(() => {
+    if (permissionEnabled || !document) return;
+    if (executionTimeout.current) clearTimeout(executionTimeout.current);
+    executionTimeout.current = null;
+    setDocument("");
+    setDocumentIsHTML(false);
+    setOutput((current) => [...current, "Stopped: Run local code permission was revoked."].slice(-40));
+    onAudit?.("Sandbox run stopped", "Run local code permission revoked");
+  }, [permissionEnabled, document, onAudit]);
+
   const stop = () => {
     if (executionTimeout.current) clearTimeout(executionTimeout.current);
     executionTimeout.current = null;
