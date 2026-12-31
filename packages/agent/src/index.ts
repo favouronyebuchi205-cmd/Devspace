@@ -181,7 +181,7 @@ export async function runAgentPlan(
       const blocked: AgentStepResult = { stepId: step.id, status: "blocked", reason: "dependency_failed" };
       recordResult(blocked);
       options.onAudit?.({
-        id: \`${plan.id}:${step.id}:dependency_failed\`,
+        id: `${plan.id}:${step.id}:dependency_failed`,
         at: now(),
         agentId: plan.agentId,
         toolId: step.toolId,
