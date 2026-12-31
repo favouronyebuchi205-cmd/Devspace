@@ -3,7 +3,7 @@ const fs = require("node:fs");
 
 try {
   execSync(
-    "tsc --target ES2022 --module commonjs --moduleResolution node --strict --skipLibCheck --outDir .test-build src/index.ts ../../apps/mobile/src/storage/workspaceStorage.ts ../../apps/mobile/src/editor/editorUtils.ts ../../apps/mobile/src/control/htmlPreview.ts ../../apps/mobile/src/control/sandboxExecution.ts",
+    "tsc --target ES2022 --module commonjs --moduleResolution node --strict --skipLibCheck --outDir .test-build src/index.ts ../../apps/mobile/src/storage/workspaceStorage.ts ../../apps/mobile/src/editor/editorUtils.ts ../../apps/mobile/src/editor/editorHistory.ts ../../apps/mobile/src/control/htmlPreview.ts ../../apps/mobile/src/control/sandboxExecution.ts",
     { stdio: "inherit" }
   );
   execSync("node tests/local-sandbox.test.cjs", { stdio: "inherit" });
