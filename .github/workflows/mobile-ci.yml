@@ -10,7 +10,7 @@ on:
       - "package-lock.json"
       - ".github/workflows/mobile-ci.yml"
   pull_request:
-    branches: [main, feature/research-agents-background-hardening, feature/android-voice-service-recovery, feature/local-specialist-execution, feature/persistent-workspace-storage, feature/intelligent-local-memory, feature/html-preview-reliability]
+    branches: [main, feature/research-agents-background-hardening, feature/android-voice-service-recovery, feature/local-specialist-execution, feature/persistent-workspace-storage, feature/intelligent-local-memory, feature/html-preview-reliability, feature/phase1-mobile-entrypoint-fix]
     paths:
       - "apps/mobile/**"
       - "packages/**"
