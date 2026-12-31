@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { preflightSandboxSource, type SandboxFile } from "../../../../packages/sandbox/src";
+import { isHTMLPreviewPath, isRunnableSandboxPath, makeHTMLPreviewDocument } from "./htmlPreview";
 
 type Props = { files: SandboxFile[]; permissionEnabled: boolean; onAudit?: (event: string, detail: string) => void };
 
@@ -45,43 +46,9 @@ function makeRunnerDocument(source: string): string {
   <\\/script></body></html>`;
 }
 
-function makeHTMLPreviewDocument(source: string): string {
-  const policy = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
-  const bridge = `<script>
-    (() => {
-      const send = (type, value) => parent.postMessage({ type, value: String(value).slice(0, 4000) }, "*");
-      console.log = (...values) => send("log", values.map(String).join(" "));
-      console.info = (...values) => send("log", values.map(String).join(" "));
-      console.warn = (...values) => send("warn", values.map(String).join(" "));
-      console.error = (...values) => send("error", values.map(String).join(" "));
-      window.addEventListener("error", (event) => send("error", event.message || "HTML preview error"));
-      window.addEventListener("unhandledrejection", (event) => {
-        const reason = event.reason;
-        send("error", reason && reason.message ? reason.message : reason || "Unhandled promise rejection");
-      });
-    })();
-  <\\/script>`;
-  const security = `<meta http-equiv="Content-Security-Policy" content="${policy}">${bridge}`;
-  let child = source;
-  if (/<head[^>]*>/i.test(child)) {
-    child = child.replace(/<head[^>]*>/i, (match) => match + security);
-  } else if (/<html[^>]*>/i.test(child)) {
-    child = child.replace(/<html[^>]*>/i, (match) => match + "<head>" + security + "</head>");
-  } else {
-    child = "<!doctype html><html><head>" + security + "</head><body>" + child + "</body></html>";
-  }
-  const escapedChild = child.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"></head><body style="margin:0"><iframe id="runner" sandbox="allow-scripts" style="width:100%;height:100%;border:0" srcdoc="${escapedChild}"></iframe><script>
-    const frame = document.getElementById("runner");
-    window.addEventListener("message", (event) => {
-      if (event.source !== frame.contentWindow || !event.data || typeof event.data !== "object") return;
-      if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(event.data));
-    });
-  <\\/script></body></html>`;
-}
 
 export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }: Props) {
-  const runnableFiles = useMemo(() => files.filter((file) => /\\.(js|html)$/i.test(file.path)), [files]);
+  const runnableFiles = useMemo(() => files.filter((file) => isRunnableSandboxPath(file.path)), [files]);
   const [selectedPath, setSelectedPath] = useState("");
   const [document, setDocument] = useState("");
   const [documentIsHTML, setDocumentIsHTML] = useState(false);
@@ -112,7 +79,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
       setOutput(["Blocked: source exceeds the 32 KB runner limit."]);
       return;
     }
-    const isHTML = selected.path.toLowerCase().endsWith(".html");
+    const isHTML = isHTMLPreviewPath(selected.path);
     if (!isHTML) {
       const preflight = preflightSandboxSource(selected.content);
       if (!preflight.accepted) {
@@ -144,7 +111,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
       if (payload.type === "done" || payload.type === "error") {
         if (executionTimeout.current) clearTimeout(executionTimeout.current);
         executionTimeout.current = null;
-        onAudit?.("Sandbox execution " + payload.type, selected?.path ?? "Workspace script");
+        onAudit?.("Sandbox " + (documentIsHTML ? "HTML preview " : "execution ") + payload.type, selected?.path ?? "Workspace script");
       }
     } catch {
       setOutput((current) => [...current, "Runner returned an unreadable result."].slice(-40));
@@ -154,7 +121,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
   return (
     <View style={styles.panel}>
       <Text style={styles.title}>DEVSPACE SANDBOX RUNNER</Text>
-      <Text style={styles.description}>Runs JavaScript or previews HTML in a sandboxed WebView iframe with an opaque origin, no native bridge inside the frame, and a restrictive content-security policy that blocks network requests and external resources. It is not a substitute for OS-level isolation against hostile code; execution is limited to small local files.</Text>
+      <Text style={styles.description}>Runs saved JavaScript or previews saved HTML in a sandboxed WebView iframe with an opaque origin, no native bridge inside the frame, and a restrictive content-security policy that blocks network requests and external resources. Save your editor changes before previewing. This is not a substitute for OS-level isolation against hostile code.</Text>
       {!permissionEnabled ? <Text style={styles.notice}>Enable Run local code in Privacy & Permissions before executing a workspace script.</Text> : null}
       {runnableFiles.length === 0 ? (
         <Text style={styles.notice}>Create or add a .js file to run code or a .html file to preview a page.</Text>
@@ -168,7 +135,7 @@ export default function SandboxRunnerPanel({ files, permissionEnabled, onAudit }
             ))}
           </View>
           <TouchableOpacity onPress={run} style={styles.runButton}>
-            <Text style={styles.runText}>{selected?.path.toLowerCase().endsWith(".html") ? "Preview selected HTML" : "Run selected JavaScript"}</Text>
+            <Text style={styles.runText}>{selected && isHTMLPreviewPath(selected.path) ? "Preview selected HTML" : "Run selected JavaScript"}</Text>
           </TouchableOpacity>
         </>
       )}
