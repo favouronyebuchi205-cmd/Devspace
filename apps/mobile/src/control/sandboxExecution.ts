@@ -68,9 +68,12 @@ export function makeSandboxRunnerDocument(source: string): string {
 
   const outerScript = [
     "const frame = document.getElementById('runner');",
+    "const allowedTypes = ['log', 'warn', 'error', 'done'];",
     "window.addEventListener('message', (event) => {",
     "  if (event.source !== frame.contentWindow || !event.data || typeof event.data !== 'object') return;",
-    "  if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(event.data));",
+    "  if (!allowedTypes.includes(event.data.type) || typeof event.data.value !== 'string') return;",
+    "  const payload = { type: event.data.type, value: event.data.value.slice(0, 4000) };",
+    "  if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(payload));",
     "});"
   ].join("\n");
 
@@ -80,4 +83,31 @@ export function makeSandboxRunnerDocument(source: string): string {
     '<iframe id="runner" sandbox="allow-scripts" style="width:0;height:0;border:0" srcdoc="' +
     escapeAttribute(childDocument) + '"></iframe><script>' +
     outerScript + SCRIPT_END_TAG + '</body></html>';
+}
+
+
+export type SandboxRunnerMessage = {
+  type: "log" | "warn" | "error" | "done";
+  value: string;
+};
+
+const RUNNER_MESSAGE_TYPES = new Set(["log", "warn", "error", "done"]);
+
+/** Validate and bound messages before they enter React Native state. */
+export function parseSandboxRunnerMessage(raw: string): SandboxRunnerMessage | null {
+  if (typeof raw !== "string" || raw.length > 8192) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const payload = value as Record<string, unknown>;
+  if (typeof payload.type !== "string" || !RUNNER_MESSAGE_TYPES.has(payload.type)) return null;
+  if (typeof payload.value !== "string") return null;
+  return {
+    type: payload.type as SandboxRunnerMessage["type"],
+    value: payload.value.slice(0, 4000)
+  };
 }
