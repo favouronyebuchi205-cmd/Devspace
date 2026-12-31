@@ -11,7 +11,7 @@ import FileExplorerPanel from "./src/control/FileExplorerPanel";
 import ResearchNotebook from "./src/research/ResearchNotebook";
 import { addWorkspaceToRegistry, createDefaultWorkspaceRegistry, DEFAULT_WORKSPACE_REGISTRY_KEY, removeWorkspaceFromRegistry, renameWorkspaceInRegistry, restoreWorkspaceRegistry, restoreWorkspaceSnapshot, saveWorkspaceRegistry, saveWorkspaceSnapshot, selectWorkspaceInRegistry, type WorkspaceRegistry } from "./src/storage/workspaceStorage";
 import WorkspaceManagerPanel from "./src/control/WorkspaceManagerPanel";
-import { addMemory as addLocalMemory, normalizeMemories, removeMemory } from "./src/memory/localMemory";
+import { addMemory as addLocalMemory, normalizeMemories, removeMemory, updateMemory as updateLocalMemory } from "./src/memory/localMemory";
 import MemorySpecialistPanel from "./src/control/MemorySpecialistPanel";
 import { detectEditorLanguage, findTextMatch, getEditorMetrics, getLineStartOffset, replaceAllLiteral } from "./src/editor/editorUtils";
 
@@ -41,6 +41,8 @@ export default function App() {
   const [memories, setMemories] = useState<string[]>([]);
   const [memoryDraft, setMemoryDraft] = useState("");
   const [memorySearch, setMemorySearch] = useState("");
+  const [editingMemoryIndex, setEditingMemoryIndex] = useState<number | null>(null);
+  const [memoryEditDraft, setMemoryEditDraft] = useState("");
   const [newFilePath, setNewFilePath] = useState("");
   const [renamePath, setRenamePath] = useState("");
   const [findText, setFindText] = useState("");
@@ -193,6 +195,18 @@ export default function App() {
       setNotice("Memory saved locally and ready for relevant retrieval.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not save memory.");
+    }
+  };
+
+  const saveEditedMemory = () => {
+    if (editingMemoryIndex === null) return;
+    try {
+      setMemories((current) => updateLocalMemory(current, editingMemoryIndex, memoryEditDraft));
+      setEditingMemoryIndex(null);
+      setMemoryEditDraft("");
+      setNotice("Local memory note updated.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not update memory.");
     }
   };
 
@@ -744,7 +758,20 @@ export default function App() {
           <TextInput value={memorySearch} onChangeText={setMemorySearch} placeholder="Search saved memories..." style={styles.pathInput} autoCapitalize="none" />
           {memories.length === 0 ? <Text style={styles.emptyText}>No local memory notes saved.</Text> : memories.map((memory, index) => ({ memory, index })).filter(({ memory }) => !memorySearch.trim() || memory.toLocaleLowerCase().includes(memorySearch.trim().toLocaleLowerCase())).map(({ memory, index }) => (
             <View key={String(index) + memory} style={styles.memoryRow}>
-              <Text style={styles.memoryText}>{memory}</Text>
+              {editingMemoryIndex === index ? (
+                <View style={{ flex: 1 }}>
+                  <TextInput value={memoryEditDraft} onChangeText={setMemoryEditDraft} multiline style={styles.chatInput} />
+                  <View style={styles.memoryActions}>
+                    <TouchableOpacity onPress={saveEditedMemory}><Text style={styles.memoryAction}>Save</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={() => { setEditingMemoryIndex(null); setMemoryEditDraft(""); }}><Text style={styles.deleteText}>Cancel</Text></TouchableOpacity>
+                  </View>
+                </View>
+              ) : (
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.memoryText}>{memory}</Text>
+                  <TouchableOpacity onPress={() => { setEditingMemoryIndex(index); setMemoryEditDraft(memory); }}><Text style={styles.memoryAction}>Edit note</Text></TouchableOpacity>
+                </View>
+              )}
               <TouchableOpacity onPress={() => setMemories((current) => removeMemory(current, index))}><Text style={styles.deleteText}>Remove</Text></TouchableOpacity>
             </View>
           ))}
@@ -812,6 +839,8 @@ const styles = StyleSheet.create({
   messageText: { color: "#30425A", fontSize: 12, lineHeight: 18 },
   chatInput: { minHeight: 65, backgroundColor: "#F7F9FC", borderRadius: 10, padding: 11, color: "#30425A", fontSize: 12, marginTop: 12, marginBottom: 10 },
   memoryRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, borderBottomWidth: 1, borderBottomColor: "#EEF1F5", paddingVertical: 11 },
+  memoryActions: { flexDirection: "row", gap: 12, marginTop: 6 },
+  memoryAction: { color: "#5375A4", fontSize: 9, fontWeight: "800", marginTop: 6 },
   memoryText: { color: "#40516A", fontSize: 11, flex: 1 },
   clearMemory: { alignSelf: "flex-start", paddingTop: 12 },
   nextCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 15, padding: 15, marginTop: 4 },
