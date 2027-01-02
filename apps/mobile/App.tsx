@@ -10,8 +10,8 @@ import AssistantControlCenter from "./src/control/AssistantControlCenter";
 import FileExplorerPanel from "./src/control/FileExplorerPanel";
 
 const STORAGE_KEY = "devspace.workspace.v1";
-const CHAT_KEY = "sabi.chat-history.v1";
-const MEMORY_KEY = "sabi.local-memory.v1";
+const CHAT_KEY = "modi.chat-history.v1";
+const MEMORY_KEY = "modi.local-memory.v1";
 
 const starterFiles: SandboxFile[] = [
   { path: "README.md", content: "# My DevSpace\\n\\nThis is your private local workspace. Start by editing this file.", updatedAt: Date.now() },
@@ -255,16 +255,16 @@ export default function App() {
       <StatusBar style="dark" />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
-          <View style={styles.mark}><Text style={styles.markText}>S</Text></View>
+          <View style={styles.mark}><Text style={styles.markText}>M</Text></View>
           <View>
-            <Text style={styles.brand}>SABI AI</Text>
+            <Text style={styles.brand}>Modi AI</Text>
             <Text style={styles.subtitle}>Your assistant. Your control.</Text>
           </View>
           <View style={styles.localBadge}><Text style={styles.localText}>LOCAL-FIRST</Text></View>
         </View>
 
         <View style={styles.hero}>
-          <Text style={styles.eyebrow}>DEVSPACE WORKSPACE</Text>
+          <Text style={styles.eyebrow}>MODI AI WORKSPACE</Text>
           <Text style={styles.heading}>Build something useful.</Text>
           <Text style={styles.body}>Your local project area stores files on this device. You can edit files and run small JavaScript scripts in the restricted DevSpace runner; broader project builds and hardened code isolation are still being developed.</Text>
           <View style={styles.stats}>
@@ -309,7 +309,7 @@ export default function App() {
 
         <View style={styles.featureCard}>
           <Text style={styles.section}>LOCAL MEMORY CONTROLS</Text>
-          <Text style={styles.cardDetail}>Add notes for SABI AI to use when its local model is connected. Notes remain on this device. Remove any note or clear all notes whenever you want.</Text>
+          <Text style={styles.cardDetail}>Add notes for Modi AI to use when its local model is connected. Notes remain on this device. Remove any note or clear all notes whenever you want.</Text>
           <TextInput value={memoryDraft} onChangeText={setMemoryDraft} placeholder="Add a memory note..." multiline style={styles.chatInput} />
           <TouchableOpacity style={styles.saveButton} onPress={addMemory}><Text style={styles.saveText}>+ Add memory</Text></TouchableOpacity>
           {memories.length === 0 ? <Text style={styles.emptyText}>No local memory notes saved.</Text> : memories.map((memory, index) => (
@@ -323,67 +323,67 @@ export default function App() {
 
         <OfflineAISection messages={messages} setMessages={setMessages} memories={memories} agentMode={agentMode} workspaceFiles={files} screenContext={screenContext} />
         <AssistantControlCenter files={files} onApplyProposal={applyDevelopmentProposal} onModeChange={handleModeChange} onScreenText={setScreenContext} />
-        <Text style={styles.footer}>DEVSPACE · LOCAL WORKSPACE PREVIEW</Text>
+        <Text style={styles.footer}>MODI AI · YOUR SMART AI ASSISTANT</Text>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F5F7FA" },
+  safe: { flex: 1, backgroundColor: "#090909" },
   content: { padding: 18, paddingTop: 24, paddingBottom: 40 },
   header: { flexDirection: "row", alignItems: "center", gap: 11, marginBottom: 22 },
-  mark: { width: 42, height: 42, borderRadius: 13, backgroundColor: "#172B4D", alignItems: "center", justifyContent: "center" },
-  markText: { color: "#FFFFFF", fontSize: 23, fontWeight: "800" },
-  brand: { color: "#172B4D", fontSize: 17, fontWeight: "800", letterSpacing: 1 },
-  subtitle: { color: "#738096", fontSize: 11, marginTop: 2 },
-  localBadge: { marginLeft: "auto", borderRadius: 20, backgroundColor: "#E7F3EC", paddingHorizontal: 9, paddingVertical: 6 },
-  localText: { color: "#28734B", fontSize: 9, fontWeight: "800", letterSpacing: 0.5 },
-  hero: { backgroundColor: "#FFFFFF", borderRadius: 20, padding: 19, borderWidth: 1, borderColor: "#E5EAF0", marginBottom: 23 },
-  eyebrow: { color: "#5375A4", fontSize: 9, fontWeight: "800", letterSpacing: 1.3, marginBottom: 9 },
-  heading: { color: "#172B4D", fontSize: 25, fontWeight: "800", marginBottom: 8 },
-  body: { color: "#65738A", fontSize: 12, lineHeight: 19 },
-  stats: { flexDirection: "row", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: "#EEF1F5", marginTop: 18, paddingTop: 14 },
-  statValue: { color: "#203653", fontSize: 15, fontWeight: "800" },
-  statLabel: { color: "#94A0B0", fontSize: 8, fontWeight: "700", marginTop: 4, letterSpacing: 0.6 },
+  mark: { width: 42, height: 42, borderRadius: 13, backgroundColor: "#F5F5F5", alignItems: "center", justifyContent: "center" },
+  markText: { color: "#151515", fontSize: 23, fontWeight: "800" },
+  brand: { color: "#F5F5F5", fontSize: 17, fontWeight: "800", letterSpacing: 1 },
+  subtitle: { color: "#A5A5A5", fontSize: 11, marginTop: 2 },
+  localBadge: { marginLeft: "auto", borderRadius: 20, backgroundColor: "#2A1111", paddingHorizontal: 9, paddingVertical: 6 },
+  localText: { color: "#F04444", fontSize: 9, fontWeight: "800", letterSpacing: 0.5 },
+  hero: { backgroundColor: "#151515", borderRadius: 20, padding: 19, borderWidth: 1, borderColor: "#292929", marginBottom: 23 },
+  eyebrow: { color: "#F04444", fontSize: 9, fontWeight: "800", letterSpacing: 1.3, marginBottom: 9 },
+  heading: { color: "#F5F5F5", fontSize: 25, fontWeight: "800", marginBottom: 8 },
+  body: { color: "#B5B5B5", fontSize: 12, lineHeight: 19 },
+  stats: { flexDirection: "row", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: "#292929", marginTop: 18, paddingTop: 14 },
+  statValue: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },
+  statLabel: { color: "#858585", fontSize: 8, fontWeight: "700", marginTop: 4, letterSpacing: 0.6 },
   sectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
-  section: { color: "#8793A5", fontSize: 9, fontWeight: "800", letterSpacing: 1.2 },
-  smallButton: { backgroundColor: "#E9EFF8", borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 },
-  smallButtonText: { color: "#2F5687", fontSize: 11, fontWeight: "700" },
-  fileSearch: { minHeight: 40, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 10, paddingHorizontal: 11, color: "#30425A", fontSize: 11, marginBottom: 8 },
+  section: { color: "#999999", fontSize: 9, fontWeight: "800", letterSpacing: 1.2 },
+  smallButton: { backgroundColor: "#351313", borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 },
+  smallButtonText: { color: "#FF4B4B", fontSize: 11, fontWeight: "700" },
+  fileSearch: { minHeight: 40, backgroundColor: "#151515", borderWidth: 1, borderColor: "#292929", borderRadius: 10, paddingHorizontal: 11, color: "#E6E6E6", fontSize: 11, marginBottom: 8 },
   createRow: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 8 },
   renameRow: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 10 },
-  pathInput: { flex: 1, minHeight: 38, backgroundColor: "#F7F9FC", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 8, paddingHorizontal: 9, color: "#30425A", fontSize: 10 },
-  fileList: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 14, padding: 6, marginBottom: 15 },
+  pathInput: { flex: 1, minHeight: 38, backgroundColor: "#101010", borderWidth: 1, borderColor: "#292929", borderRadius: 8, paddingHorizontal: 9, color: "#E6E6E6", fontSize: 10 },
+  fileList: { backgroundColor: "#151515", borderWidth: 1, borderColor: "#292929", borderRadius: 14, padding: 6, marginBottom: 15 },
   fileRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 11, paddingVertical: 12, borderRadius: 9 },
-  fileSelected: { backgroundColor: "#EEF3FA" },
-  fileIcon: { color: "#6381A9", fontSize: 16, width: 25 },
-  fileName: { color: "#526176", fontSize: 12, flex: 1 },
-  fileNameSelected: { color: "#203B60", fontWeight: "700" },
-  fileArrow: { color: "#9AA6B6", fontSize: 20 },
-  editor: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 15, padding: 13, marginBottom: 15 },
+  fileSelected: { backgroundColor: "#301313" },
+  fileIcon: { color: "#FF5555", fontSize: 16, width: 25 },
+  fileName: { color: "#BDBDBD", fontSize: 12, flex: 1 },
+  fileNameSelected: { color: "#D71920", fontWeight: "700" },
+  fileArrow: { color: "#888888", fontSize: 20 },
+  editor: { backgroundColor: "#151515", borderWidth: 1, borderColor: "#292929", borderRadius: 15, padding: 13, marginBottom: 15 },
   editorHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
-  editorTitle: { color: "#243852", fontSize: 12, fontWeight: "800" },
-  editorSub: { color: "#A0AABA", fontSize: 8, letterSpacing: 0.5, marginTop: 3 },
-  editorDirty: { color: "#B77932", fontWeight: "800" },
+  editorTitle: { color: "#F2F2F2", fontSize: 12, fontWeight: "800" },
+  editorSub: { color: "#888888", fontSize: 8, letterSpacing: 0.5, marginTop: 3 },
+  editorDirty: { color: "#FF7777", fontWeight: "800" },
   actions: { flexDirection: "row", gap: 7 },
-  deleteButton: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: "#F8EEEE" },
-  deleteText: { color: "#A04B4B", fontSize: 10, fontWeight: "700" },
-  saveButton: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 8, backgroundColor: "#203B60" },
-  saveText: { color: "#FFFFFF", fontSize: 10, fontWeight: "700" },
-  codeInput: { minHeight: 180, backgroundColor: "#F7F9FC", borderRadius: 10, padding: 12, color: "#30425A", fontSize: 12, lineHeight: 19, fontFamily: "monospace" },
-  notice: { color: "#8793A5", fontSize: 9, marginTop: 9 },
-  featureCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 15, padding: 15, marginTop: 4, marginBottom: 15 },
-  emptyText: { color: "#9AA6B6", fontSize: 11, marginTop: 12 },
-  messageBubble: { backgroundColor: "#F4F7FB", borderRadius: 10, padding: 11, marginTop: 10 },
-  messageRole: { color: "#7B8CA4", fontSize: 8, fontWeight: "800", marginBottom: 5 },
-  messageText: { color: "#30425A", fontSize: 12, lineHeight: 18 },
-  chatInput: { minHeight: 65, backgroundColor: "#F7F9FC", borderRadius: 10, padding: 11, color: "#30425A", fontSize: 12, marginTop: 12, marginBottom: 10 },
-  memoryRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, borderBottomWidth: 1, borderBottomColor: "#EEF1F5", paddingVertical: 11 },
-  memoryText: { color: "#40516A", fontSize: 11, flex: 1 },
+  deleteButton: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: "#351313" },
+  deleteText: { color: "#FF6666", fontSize: 10, fontWeight: "700" },
+  saveButton: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 8, backgroundColor: "#D71920" },
+  saveText: { color: "#151515", fontSize: 10, fontWeight: "700" },
+  codeInput: { minHeight: 180, backgroundColor: "#101010", borderRadius: 10, padding: 12, color: "#E6E6E6", fontSize: 12, lineHeight: 19, fontFamily: "monospace" },
+  notice: { color: "#999999", fontSize: 9, marginTop: 9 },
+  featureCard: { backgroundColor: "#151515", borderWidth: 1, borderColor: "#292929", borderRadius: 15, padding: 15, marginTop: 4, marginBottom: 15 },
+  emptyText: { color: "#888888", fontSize: 11, marginTop: 12 },
+  messageBubble: { backgroundColor: "#241010", borderRadius: 10, padding: 11, marginTop: 10 },
+  messageRole: { color: "#E25A5A", fontSize: 8, fontWeight: "800", marginBottom: 5 },
+  messageText: { color: "#E6E6E6", fontSize: 12, lineHeight: 18 },
+  chatInput: { minHeight: 65, backgroundColor: "#101010", borderRadius: 10, padding: 11, color: "#E6E6E6", fontSize: 12, marginTop: 12, marginBottom: 10 },
+  memoryRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, borderBottomWidth: 1, borderBottomColor: "#292929", paddingVertical: 11 },
+  memoryText: { color: "#D0D0D0", fontSize: 11, flex: 1 },
   clearMemory: { alignSelf: "flex-start", paddingTop: 12 },
-  nextCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5EAF0", borderRadius: 15, padding: 15, marginTop: 4 },
+  nextCard: { backgroundColor: "#151515", borderWidth: 1, borderColor: "#292929", borderRadius: 15, padding: 15, marginTop: 4 },
   cardTitle: { color: "#263A55", fontSize: 13, fontWeight: "700", marginTop: 9 },
   cardDetail: { color: "#7C899B", fontSize: 11, lineHeight: 17, marginTop: 6 },
-  footer: { color: "#A0AABA", fontSize: 8, letterSpacing: 1, textAlign: "center", marginTop: 22 }
+  footer: { color: "#888888", fontSize: 8, letterSpacing: 1, textAlign: "center", marginTop: 22 }
 });
